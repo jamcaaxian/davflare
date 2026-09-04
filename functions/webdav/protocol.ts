@@ -5,7 +5,6 @@ export interface WebDavEnv {
   WEBDAV_USERNAME: string;
   WEBDAV_PASSWORD: string;
   WEBDAV_PUBLIC_READ?: string;
-  WEBDAV_READ_ONLY?: string;
   BUCKET: R2Bucket;
   [binding: string]: any;
 }
@@ -32,7 +31,6 @@ const SUPPORT_METHODS = [
   "LOCK",
   "UNLOCK",
 ];
-const READ_ONLY_METHODS = ["OPTIONS", "PROPFIND", "GET", "HEAD"];
 
 type DavProperties = {
   creationdate: string | undefined;
@@ -2080,12 +2078,11 @@ async function handlePost({
   });
 }
 
-function handleOptions(readOnly = false): Response {
-  const methods = readOnly ? READ_ONLY_METHODS : SUPPORT_METHODS;
+function handleOptions(): Response {
   return new Response(null, {
     status: 200,
     headers: {
-      Allow: methods.join(", "),
+      Allow: SUPPORT_METHODS.join(", "),
       DAV: DAV_CLASS,
     },
   });
@@ -2102,16 +2099,7 @@ async function dispatchHandler(
   bucket: R2Bucket,
   path: string,
   request: Request,
-  readOnly = false,
 ): Promise<Response> {
-  const methods = readOnly ? READ_ONLY_METHODS : SUPPORT_METHODS;
-  if (!methods.includes(request.method)) {
-    return new Response("Method Not Allowed", {
-      status: 405,
-      headers: { Allow: methods.join(", "), DAV: DAV_CLASS },
-    });
-  }
-
   if (path.startsWith(INTERNAL_PREFIX)) {
     if (!path.startsWith(THUMBNAIL_PREFIX)) {
       return new Response("Not Found", { status: 404 });
@@ -2123,7 +2111,7 @@ async function dispatchHandler(
 
   switch (request.method) {
     case "OPTIONS":
-      return handleOptions(readOnly);
+      return handleOptions();
     case "HEAD":
       return handleHead({ bucket, path, request });
     case "GET":
@@ -2194,9 +2182,7 @@ async function handleRequest(context: PagesContext): Promise<Response> {
     }
   }
 
-  const isWebUi = request.headers.get("X-Davflare-UI") === "1";
-  const readOnly = env.WEBDAV_READ_ONLY === "1" && !isWebUi;
-  return dispatchHandler(bucket, path, request, readOnly);
+  return dispatchHandler(bucket, path, request);
 }
 
 function addCorsHeaders(response: Response, request: Request): Response {
