@@ -12,7 +12,7 @@ import { translate } from "./strings";
 import { processTransferTask } from "./transfer";
 import { TransferTask } from "./types";
 
-const CONCURRENCY = 8;
+const CONCURRENCY = 16;
 const AUTO_RETRY_MAX = 1;
 const AUTO_RETRY_DELAY_MS = 3000;
 
