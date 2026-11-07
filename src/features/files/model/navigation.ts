@@ -17,6 +17,28 @@ export interface FolderTarget {
   reveal?: string
 }
 
+/** `/files/a/b` → `a/b` (decoded); "" for the root and for any other page. */
+export function folderFromPathname(pathname: string): string {
+  if (pathname !== "/files" && !pathname.startsWith("/files/")) return ""
+  return pathname
+    .slice("/files".length)
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment)
+      } catch {
+        return segment
+      }
+    })
+    .join("/")
+}
+
+/** The folder on screen, for actions run from outside the browser (palette, shell). */
+export function currentFolder(): string {
+  return typeof window === "undefined" ? "" : folderFromPathname(window.location.pathname)
+}
+
 let navigator: ((target: FolderTarget) => void) | null = null
 let pendingReveal: { folder: string; key: string } | null = null
 
