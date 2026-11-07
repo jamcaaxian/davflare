@@ -28,6 +28,7 @@ function zipResponse(archive: ArchiveStream): Response {
   return new Response(readable, {
     headers: {
       "Content-Type": "application/zip",
+      "Content-Length": String(archive.size),
       "Content-Disposition": contentDisposition(archive.filename, "attachment", "archive.zip"),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
