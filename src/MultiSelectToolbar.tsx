@@ -13,6 +13,13 @@ import {
   Edit as RenameIcon,
   SelectAll as SelectAllIcon,
   Share as ShareIcon,
+  Language as PublishIcon,
+  PhotoLibrary as AlbumIcon,
+  FolderShared as PublishDirIcon,
+  MenuBook as PublishDocsIcon,
+  Podcasts as PublishPodcastIcon,
+  Inventory2 as PublishDownloadsIcon,
+  AutoStories as PublishBookshelfIcon,
 } from "@mui/icons-material";
 
 function ActionButton({
@@ -53,6 +60,19 @@ function MultiSelectToolbar({
   onCopy,
   onCut,
   onMove,
+  onPublish,
+  canPublish = false,
+  onPublishDir,
+  onPublishDocs,
+  canPublishDocs = false,
+  onPublishAlbum,
+  canPublishAlbum = false,
+  onPublishPodcast,
+  canPublishPodcast = false,
+  onPublishDownloads,
+  canPublishDownloads = false,
+  onPublishBookshelf,
+  canPublishBookshelf = false,
 }: {
   selectedKeys: string[];
   onClose: () => void;
@@ -64,6 +84,24 @@ function MultiSelectToolbar({
   onCopy: () => void;
   onCut: () => void;
   onMove: () => void;
+  onPublish?: () => void;
+  canPublish?: boolean;
+  /** 发布为公开目录：与「发布为静态站」同样只在单选文件夹时可用（共用 canPublish）。 */
+  onPublishDir?: () => void;
+  /** 发布为文档站：多选里有 .md，或单选了一个文件夹（取当前层 .md）。 */
+  onPublishDocs?: () => void;
+  canPublishDocs?: boolean;
+  onPublishAlbum?: () => void;
+  canPublishAlbum?: boolean;
+  /** 发布为播客：单选文件夹且当前层有音视频时可用。 */
+  onPublishPodcast?: () => void;
+  canPublishPodcast?: boolean;
+  /** 发布为软件下载页：单选文件夹。 */
+  onPublishDownloads?: () => void;
+  canPublishDownloads?: boolean;
+  /** 发布为 PDF 资料库：单选文件夹。 */
+  onPublishBookshelf?: () => void;
+  canPublishBookshelf?: boolean;
 }) {
   const count = selectedKeys.length;
 
@@ -130,6 +168,62 @@ function MultiSelectToolbar({
           disabled={count !== 1}
           onClick={onShare}
         />
+        {onPublish ? (
+          <ActionButton
+            icon={<PublishIcon />}
+            label={strings.publishAsSite}
+            disabled={!canPublish}
+            onClick={onPublish}
+          />
+        ) : null}
+        {onPublishDir ? (
+          <ActionButton
+            icon={<PublishDirIcon />}
+            label={strings.publishAsDir}
+            disabled={!canPublish}
+            onClick={onPublishDir}
+          />
+        ) : null}
+        {onPublishDocs ? (
+          <ActionButton
+            icon={<PublishDocsIcon />}
+            label={strings.publishAsDocs}
+            disabled={!canPublishDocs}
+            onClick={onPublishDocs}
+          />
+        ) : null}
+        {onPublishAlbum ? (
+          <ActionButton
+            icon={<AlbumIcon />}
+            label={strings.publishAsAlbum}
+            disabled={!canPublishAlbum}
+            onClick={onPublishAlbum}
+          />
+        ) : null}
+        {onPublishPodcast ? (
+          <ActionButton
+            icon={<PublishPodcastIcon />}
+            label={strings.publishAsPodcast}
+            disabled={!canPublishPodcast}
+            onClick={onPublishPodcast}
+          />
+        ) : null}
+        {onPublishDownloads ? (
+          <ActionButton
+            icon={<PublishDownloadsIcon />}
+            label={strings.publishAsDownloads}
+            disabled={!canPublishDownloads}
+            onClick={onPublishDownloads}
+          />
+        ) : null}
+        {onPublishBookshelf ? (
+          <ActionButton
+            icon={<PublishBookshelfIcon />}
+            label={strings.publishAsBookshelf}
+            disabled={!canPublishBookshelf}
+            onClick={onPublishBookshelf}
+          />
+        ) : null}
         <ActionButton
           icon={<DeleteIcon />}
           label={strings.delete}

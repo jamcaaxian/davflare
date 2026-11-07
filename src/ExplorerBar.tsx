@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { alpha } from "@mui/material/styles";
+import { useState } from "react";
 import {
   Box,
   Button,
@@ -15,12 +16,14 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  MoreHoriz,
   ArrowDropDown as ArrowDropDownIcon,
   CloudUpload as CloudUploadIcon,
   ContentPaste as PasteIcon,
   CreateNewFolder as CreateNewFolderIcon,
   GridView as GridViewIcon,
   NoteAdd as NoteAddIcon,
+  ContentPasteGo as PasteShareIcon,
   Sort as SortIcon,
   DensityMedium as DensityMediumIcon,
   DensitySmall as DensitySmallIcon,
@@ -30,13 +33,15 @@ import {
   ViewList as ViewListIcon,
 } from "@mui/icons-material";
 
+import QuickAccessMenu from "./QuickAccessMenu";
+import { FolderShortcut } from "./app/shortcuts";
 import { useFeatures } from "./app/features";
 import { Density, FileTypeFilter, SortField, SortPref, ViewMode } from "./app/prefs";
 import { RecentEntry } from "./app/recent";
 import { strings, translate } from "./app/strings";
 import { warmShadow } from "./app/theme";
 
-export type ExplorerSection = "folder" | "shares" | "trash" | "sites" | "images" | "settings";
+export type ExplorerSection = "folder" | "shares" | "trash" | "sites" | "images" | "settings" | "setup" | "mcp";
 
 // labelKey 延迟到渲染时取 strings，避免模块级快照导致语言切换后标签不变。
 const TYPE_FILTERS: Array<{ value: FileTypeFilter; labelKey: string }> = [
@@ -48,12 +53,15 @@ const TYPE_FILTERS: Array<{ value: FileTypeFilter; labelKey: string }> = [
 ];
 
 function ExplorerBar({
+  showSections = true,
+  onOpenShortcut,
   section,
   onSectionChange,
   onUploadFile,
   onUploadFolder,
   onCreateFolder,
   onOpenTextPad,
+  onOpenPasteShare,
   onPaste,
   canPaste,
   clipboardCount,
@@ -73,12 +81,15 @@ function ExplorerBar({
   recents,
   onOpenRecent,
 }: {
+  showSections?: boolean;
+  onOpenShortcut?: (item: FolderShortcut) => void;
   section: ExplorerSection;
   onSectionChange: (section: ExplorerSection) => void;
   onUploadFile: () => void;
   onUploadFolder: () => void;
   onCreateFolder: () => void;
   onOpenTextPad: () => void;
+  onOpenPasteShare: () => void;
   onPaste: () => void;
   canPaste: boolean;
   clipboardCount: number;
@@ -98,6 +109,7 @@ function ExplorerBar({
   recents: RecentEntry[];
   onOpenRecent: (entry: RecentEntry) => void;
 }) {
+  const [secondaryAnchor, setSecondaryAnchor] = useState<HTMLElement | null>(null);
   const [uploadAnchor, setUploadAnchor] = useState<null | HTMLElement>(null);
   const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
   const [recentAnchor, setRecentAnchor] = useState<null | HTMLElement>(null);
@@ -131,7 +143,7 @@ function ExplorerBar({
           gap: 1,
         }}
       >
-        <ToggleButtonGroup
+        {showSections && <ToggleButtonGroup
           exclusive
           size="small"
           value={section}
@@ -140,6 +152,9 @@ function ExplorerBar({
           }}
           aria-label={strings.pageSwitch}
           sx={{
+            maxWidth: "100%",
+            overflowX: "auto",
+            flexShrink: 1,
             backgroundColor: "background.default",
             "& .MuiToggleButton-root": {
               border: "none",
@@ -172,14 +187,15 @@ function ExplorerBar({
           <ToggleButton value="trash" aria-label={strings.trash}>
             {strings.trash}
           </ToggleButton>
-        </ToggleButtonGroup>
+        </ToggleButtonGroup>}
 
+        {showSections && onOpenShortcut && <QuickAccessMenu onOpen={onOpenShortcut} />}
         <Button
           size="small"
           variant="text"
           startIcon={<HistoryIcon />}
           onClick={(event) => setRecentAnchor(event.currentTarget)}
-          sx={{ color: "text.secondary" }}
+          sx={{ color: "text.secondary", display: { xs: "none", sm: "inline-flex" } }}
         >
           {strings.recent}
         </Button>
@@ -214,7 +230,7 @@ function ExplorerBar({
             variant="text"
             startIcon={<WebDavIcon />}
             onClick={onOpenWebDav}
-            sx={{ color: "text.secondary" }}
+            sx={{ color: "text.secondary", display: { xs: "none", sm: "inline-flex" } }}
           >
             {strings.webdav}
           </Button>
@@ -225,12 +241,18 @@ function ExplorerBar({
             variant="text"
             startIcon={<ApiIcon />}
             onClick={onOpenApi}
-            sx={{ color: "text.secondary" }}
+            sx={{ color: "text.secondary", display: { xs: "none", sm: "inline-flex" } }}
           >
             {strings.api}
           </Button>
         )}
 
+        <IconButton aria-label={strings.more} onClick={event => setSecondaryAnchor(event.currentTarget)} sx={{ display: { sm: "none" } }}><MoreHoriz /></IconButton>
+        <Menu open={Boolean(secondaryAnchor)} anchorEl={secondaryAnchor} onClose={() => setSecondaryAnchor(null)}>
+          <MenuItem onClick={() => { setRecentAnchor(secondaryAnchor); setSecondaryAnchor(null); }}>{strings.recent}</MenuItem>
+          {flags.webdav && <MenuItem onClick={() => { setSecondaryAnchor(null); onOpenWebDav(); }}>{strings.webdav}</MenuItem>}
+          {flags.apiKey && <MenuItem onClick={() => { setSecondaryAnchor(null); onOpenApi(); }}>{strings.api}</MenuItem>}
+        </Menu>
         {inFolder && (
           <Box
             sx={{
@@ -295,6 +317,14 @@ function ExplorerBar({
               onClick={onOpenTextPad}
             >
               {strings.openTextPad}
+            </Button>
+            <Button
+              size="small"
+              startIcon={<PasteShareIcon />}
+              onClick={onOpenPasteShare}
+              data-testid="paste-share-open"
+            >
+              {strings.pasteShareTitle}
             </Button>
             {canPaste && (
               <Button
@@ -427,9 +457,9 @@ function ExplorerBar({
                 borderRadius: "999px",
                 height: 28,
                 fontWeight: 700,
-                boxShadow:
+                boxShadow: (t) =>
                   active && filtering
-                    ? "0 0 0 2px rgba(243, 128, 32, 0.45)"
+                    ? `0 0 0 2px ${alpha(t.palette.primary.main, 0.45)}`
                     : "none",
                 "& .MuiChip-label": { px: 1.25 },
               }}
@@ -443,7 +473,7 @@ function ExplorerBar({
                 size="small"
                 checked={showHidden}
                 onChange={(event) => onShowHiddenChange(event.target.checked)}
-                inputProps={{ "aria-label": strings.showHidden }}
+                slotProps={{ input: { "aria-label": strings.showHidden } }}
               />
             }
             label={

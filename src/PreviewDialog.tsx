@@ -22,7 +22,10 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import RotateRightIcon from "@mui/icons-material/RotateRight";
 import DownloadIcon from "@mui/icons-material/Download";
 import EditIcon from "@mui/icons-material/Edit";
+import EditNoteIcon from "@mui/icons-material/EditNote";
 import ShareIcon from "@mui/icons-material/Share";
+
+import ConfirmDialog from "./ConfirmDialog";
 
 import { authFetch } from "./app/auth";
 import {
@@ -33,6 +36,7 @@ import {
   tokensToLines,
 } from "./app/highlight";
 import { NotifyFn } from "./app/notify";
+import { withPdfTitle } from "./app/pdfTitle";
 import {
   fileExtension,
   fileIconKind,
@@ -45,13 +49,15 @@ import {
   TEXT_PREVIEW_MAX_BYTES,
 } from "./app/preview";
 import { strings, translate } from "./app/strings";
-import { Z_INDEX, warmShadow } from "./app/theme";
+import { MOTION, Z_INDEX, warmShadow } from "./app/theme";
 import { FileItem } from "./app/types";
 import { downloadFile } from "./app/transfer";
-import { encodeKey, humanReadableSize } from "./app/utils";
+import { encodeKey, errorMessage, humanReadableSize } from "./app/utils";
 
 const LINE_NUMBER_CAP = 2000;
 const HIGHLIGHT_MAX_BYTES = 1024 * 1024;
+// 在线编辑上限：文本预览本身允许 2MB，编辑再保守一档（>1MB 建议走下载+本机编辑）
+const EDIT_MAX_BYTES = 1024 * 1024;
 
 // 亮暗两套 token 配色（对 surface.code 背景均满足可读性）
 const TOKEN_COLORS = {
@@ -185,6 +191,7 @@ function PreviewDialog({
   onShare,
   onRename,
   onDelete,
+  onSaved,
 }: {
   file: FileItem | null;
   siblings?: FileItem[];
@@ -194,10 +201,25 @@ function PreviewDialog({
   onShare: () => void;
   onRename: () => void;
   onDelete: () => void;
+  /** 文本编辑保存成功后回调（刷新文件列表的大小/时间） */
+  onSaved?: () => void;
 }) {
   const isPhone = useMediaQuery("(max-width:600px)");
-  const [url, setUrl] = useState<string | null>(null);
+  // 预览用的 object URL 和它属于哪个文件绑在一起（#185）：切换文件的那一帧里，
+  // 新文件绝不会拿到上一个文件（已回收）的 URL。
+  // PDF 预览用的是补了 Title 的副本（#149 附带问题）；originalUrl 是原文件，下载用它
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    url: string;
+    originalUrl: string | null;
+  } | null>(null);
+  const url = loaded && file && loaded.key === file.key ? loaded.url : null;
   const [loading, setLoading] = useState(false);
+  // #190：带 Title 的 blob 就绪后，Chrome 阅读器仍可能先用 blob UUID 填工具栏再去解析 Title。
+  // 大文件刚拆掉时这段空窗约 1 秒。iframe 先盖住，等 load + 按体积估算的解析缓冲后再揭开。
+  const [pdfCovered, setPdfCovered] = useState(false);
+  const prevPdfBytesRef = useRef(0);
+  const pdfRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -216,6 +238,13 @@ function PreviewDialog({
   const [tooLarge, setTooLarge] = useState(false);
   const [largeSize, setLargeSize] = useState(0);
   const [jsonError, setJsonError] = useState(false);
+  // —— 文本在线编辑 ——
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // 加载/保存响应中的 ETag，保存时作 If-Match 做冲突检测
+  const etagRef = useRef<string | null>(null);
 
   const index = file
     ? siblings.findIndex((item) => item.key === file.key)
@@ -234,7 +263,12 @@ function PreviewDialog({
 
   useEffect(() => {
     if (!file) {
-      setUrl(null);
+      setLoaded(null);
+      setPdfCovered(false);
+      if (pdfRevealTimerRef.current) {
+        clearTimeout(pdfRevealTimerRef.current);
+        pdfRevealTimerRef.current = null;
+      }
       setText(null);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
@@ -243,13 +277,24 @@ function PreviewDialog({
       setJsonError(false);
       setRotation(0);
       setRate(1);
+      setEditing(false);
+      setDraft("");
+      setSaving(false);
+      setConfirmDiscard(false);
+      etagRef.current = null;
       return;
     }
     let objectUrl: string | null = null;
+    let originalObjectUrl: string | null = null;
     let canceled = false;
     const controller = new AbortController();
     setLoading(true);
-    setUrl(null);
+    setLoaded(null);
+    setPdfCovered(false);
+    if (pdfRevealTimerRef.current) {
+      clearTimeout(pdfRevealTimerRef.current);
+      pdfRevealTimerRef.current = null;
+    }
     setText(null);
     setTooLarge(false);
     setLargeSize(0);
@@ -258,6 +303,11 @@ function PreviewDialog({
     setOffset({ x: 0, y: 0 });
     setRotation(0);
     setRate(1);
+    setEditing(false);
+    setDraft("");
+    setSaving(false);
+    setConfirmDiscard(false);
+    etagRef.current = null;
 
     const media = isMediaPreviewable(file);
     const asText = !media && isTextPreviewable(file);
@@ -276,6 +326,7 @@ function PreviewDialog({
         });
         if (!response.ok) throw new Error(translate("openFileFailed"));
         if (asText) {
+          etagRef.current = response.headers.get("ETag");
           const result = await readResponseTextCapped(response);
           if (canceled) return;
           if (!result.ok) {
@@ -294,11 +345,22 @@ function PreviewDialog({
         }
         const blob = await response.blob();
         if (canceled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
+        if (mimeType(file.contentType) === "application/pdf") {
+          // 内置阅读器的标题栏默认显示 blob URL 里的 UUID；给预览副本写上文件名作为文档标题
+          const titled = await withPdfTitle(blob, file.name);
+          if (canceled) return;
+          if (titled !== blob) originalObjectUrl = URL.createObjectURL(blob);
+          objectUrl = URL.createObjectURL(titled);
+          // 先盖住阅读器，等 onLoad + 解析缓冲再揭开（#190）
+          setPdfCovered(true);
+        } else {
+          objectUrl = URL.createObjectURL(blob);
+          setPdfCovered(false);
+        }
+        setLoaded({ key: file.key, url: objectUrl, originalUrl: originalObjectUrl });
       } catch (error) {
         if (canceled || (error as Error).name === "AbortError") return;
-        onNotify((error as Error).message, "error");
+        onNotify(errorMessage(error), "error");
       } finally {
         if (!canceled) setLoading(false);
       }
@@ -307,7 +369,12 @@ function PreviewDialog({
     return () => {
       canceled = true;
       controller.abort();
+      if (pdfRevealTimerRef.current) {
+        clearTimeout(pdfRevealTimerRef.current);
+        pdfRevealTimerRef.current = null;
+      }
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (originalObjectUrl) URL.revokeObjectURL(originalObjectUrl);
     };
   }, [file]);
 
@@ -350,7 +417,7 @@ function PreviewDialog({
       }
       if (url) {
         const a = document.createElement("a");
-        a.href = url;
+        a.href = loaded?.originalUrl ?? url;
         a.download = file.name;
         document.body.appendChild(a);
         a.click();
@@ -359,7 +426,7 @@ function PreviewDialog({
       }
       await downloadFile(file.key);
     } catch (error) {
-      onNotify((error as Error).message, "error");
+      onNotify(errorMessage(error), "error");
     }
   };
 
@@ -374,9 +441,72 @@ function PreviewDialog({
   };
 
   const closePreview = () => {
+    // 编辑中有未保存修改：先确认放弃，不直接关闭
+    if (editing && draft !== text) {
+      setConfirmDiscard(true);
+      return;
+    }
     onClose();
     const active = document.activeElement;
     if (active instanceof HTMLElement) active.blur();
+  };
+
+  // —— 文本在线编辑 ——
+  const canEdit =
+    text != null && !tooLarge && (file?.size ?? Infinity) <= EDIT_MAX_BYTES;
+
+  const startEdit = () => {
+    if (text == null) return;
+    setDraft(text);
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    if (draft === text) {
+      setEditing(false);
+      return;
+    }
+    setConfirmDiscard(true);
+  };
+
+  const finishClose = () => {
+    setConfirmDiscard(false);
+    setEditing(false);
+    onClose();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  };
+
+  const saveEdit = async () => {
+    if (!file || text == null || saving) return;
+    setSaving(true);
+    try {
+      const response = await authFetch("/webdav/" + encodeKey(file.key), {
+        method: "PUT",
+        // If-Match 冲突检测：他人已改动时服务端返回 412，本地修改不被覆盖
+        headers: etagRef.current ? { "If-Match": etagRef.current } : undefined,
+        body: draft,
+      });
+      if (response.status === 412 || response.status === 409) {
+        onNotify(translate("previewConflictToast"), "error");
+        return;
+      }
+      if (!response.ok) {
+        throw new Error((await response.text()) || translate("previewSaveFailed"));
+      }
+      // PUT 响应带新 ETag，下次保存可直接续用
+      const nextEtag = response.headers.get("ETag");
+      if (nextEtag) etagRef.current = nextEtag;
+      // JSON 预览展示的是格式化后的文本，保存所见即所得（格式化版本写回）
+      setText(draft);
+      setEditing(false);
+      onNotify(translate("previewSavedToast"), "success");
+      onSaved?.();
+    } catch (error) {
+      onNotify(errorMessage(error), "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const contentType = mimeType(file?.contentType);
@@ -514,7 +644,7 @@ function PreviewDialog({
       fullWidth
       fullScreen={isPhone}
       maxWidth="xl"
-      transitionDuration={0}
+      transitionDuration={MOTION.base}
       disableRestoreFocus
       PaperProps={{
         sx: {
@@ -527,7 +657,7 @@ function PreviewDialog({
           opacity: 1,
         },
       }}
-      BackdropProps={{ transitionDuration: 0 }}
+      BackdropProps={{ transitionDuration: MOTION.fast }}
     >
       <DialogTitle
         sx={{
@@ -608,12 +738,44 @@ function PreviewDialog({
           </Box>
         ) : text != null ? (
           <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-            {jsonError && (
+            {jsonError && !editing && (
               <Alert severity="warning" sx={{ borderRadius: 0 }}>
                 {strings.jsonParseFailed}
               </Alert>
             )}
-            <TextPane text={text} highlightLang={highlightLang} />
+            {editing ? (
+              <Box
+                component="textarea"
+                aria-label={strings.renameTitle}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+                    event.preventDefault();
+                    saveEdit();
+                  }
+                }}
+                spellCheck={false}
+                sx={{
+                  flex: 1,
+                  minHeight: 0,
+                  width: "100%",
+                  resize: "none",
+                  border: "none",
+                  outline: "none",
+                  backgroundColor: "surface.code",
+                  color: "surface.codeText",
+                  fontFamily:
+                    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+                  fontSize: 13,
+                  lineHeight: 1.65,
+                  padding: 2,
+                  tabSize: 2,
+                }}
+              />
+            ) : (
+              <TextPane text={text} highlightLang={highlightLang} />
+            )}
           </Box>
         ) : url ? (
           isImage ? (
@@ -690,67 +852,138 @@ function PreviewDialog({
           ) : isAudio ? (
             <audio src={url} controls style={{ width: "100%" }} />
           ) : isPdf ? (
-            <iframe
-              src={url}
-              title={file?.name}
-              style={{ width: "100%", height: "100%", border: "none" }}
-            />
+            <Box sx={{ position: "relative", width: "100%", height: "100%", flex: 1, minHeight: 0 }}>
+              {pdfCovered && (
+                <Box
+                  sx={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    bgcolor: "background.paper",
+                  }}
+                >
+                  <CircularProgress />
+                </Box>
+              )}
+              <iframe
+                // 每份文档一个新的 iframe，不在同一个 iframe 里从旧 blob 跳到新 blob
+                key={url}
+                src={url}
+                title={file?.name}
+                onLoad={() => {
+                  if (pdfRevealTimerRef.current) clearTimeout(pdfRevealTimerRef.current);
+                  const nextBytes = file?.size || 0;
+                  // 大文件拆掉后阅读器进程还在消化时，小文件也会先闪 UUID；按「上一份/这一份」体积估缓冲
+                  const settleMs = Math.min(
+                    1500,
+                    Math.ceil(Math.max(prevPdfBytesRef.current, nextBytes) / 25_000)
+                  );
+                  prevPdfBytesRef.current = nextBytes;
+                  if (settleMs <= 0) {
+                    setPdfCovered(false);
+                    return;
+                  }
+                  pdfRevealTimerRef.current = setTimeout(() => {
+                    pdfRevealTimerRef.current = null;
+                    setPdfCovered(false);
+                  }, settleMs);
+                }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  border: "none",
+                  visibility: pdfCovered ? "hidden" : "visible",
+                }}
+              />
+            </Box>
           ) : (
             <Typography>{strings.unsupportedPreview}</Typography>
           )
         ) : null}
       </DialogContent>
       <DialogActions sx={{ flexWrap: "wrap", gap: 0.5, px: 2, py: 1.25 }}>
-        {showPager && (
+        {editing ? (
           <>
-            <Button disabled={!hasPrev} onClick={() => goSibling(-1)}>
-              {strings.prevFile}
-            </Button>
-            <Button disabled={!hasNext} onClick={() => goSibling(1)}>
-              {strings.nextFile}
-            </Button>
-          </>
-        )}
-        {url && isImage && (
-          <>
-            <Tooltip title={strings.rotate}>
-              <Button onClick={() => setRotation((prev) => (prev + 90) % 360)}>
-                <RotateRightIcon />
-              </Button>
-            </Tooltip>
-            {/* 当前显示比例，点击复位为 100% */}
+            <Button onClick={cancelEdit}>{strings.cancel}</Button>
             <Button
-              size="small"
-              variant={zoom !== 1 || rotFit !== 1 ? "outlined" : "text"}
-              onClick={() => {
-                setZoom(1);
-                setOffset({ x: 0, y: 0 });
-              }}
-              sx={{ minWidth: 64, fontVariantNumeric: "tabular-nums" }}
+              variant="contained"
+              disableElevation
+              disabled={saving || draft === text}
+              onClick={saveEdit}
             >
-              {Math.round(zoom * rotFit * 100)}%
+              {saving ? strings.loading : strings.save}
             </Button>
           </>
+        ) : (
+          <>
+            {showPager && (
+              <>
+                <Button disabled={!hasPrev} onClick={() => goSibling(-1)}>
+                  {strings.prevFile}
+                </Button>
+                <Button disabled={!hasNext} onClick={() => goSibling(1)}>
+                  {strings.nextFile}
+                </Button>
+              </>
+            )}
+            {url && isImage && (
+              <>
+                <Tooltip title={strings.rotate}>
+                  <Button onClick={() => setRotation((prev) => (prev + 90) % 360)}>
+                    <RotateRightIcon />
+                  </Button>
+                </Tooltip>
+                {/* 当前显示比例，点击复位为 100% */}
+                <Button
+                  size="small"
+                  variant={zoom !== 1 || rotFit !== 1 ? "outlined" : "text"}
+                  onClick={() => {
+                    setZoom(1);
+                    setOffset({ x: 0, y: 0 });
+                  }}
+                  sx={{ minWidth: 64, fontVariantNumeric: "tabular-nums" }}
+                >
+                  {Math.round(zoom * rotFit * 100)}%
+                </Button>
+              </>
+            )}
+            {text != null && (
+              <Button startIcon={<ContentCopyIcon />} onClick={copyAll}>
+                {strings.copyAll}
+              </Button>
+            )}
+            {canEdit && (
+              <Button startIcon={<EditNoteIcon />} onClick={startEdit}>
+                {translate("previewEdit")}
+              </Button>
+            )}
+            <Button startIcon={<ShareIcon />} onClick={onShare}>
+              {strings.share}
+            </Button>
+            <Button startIcon={<EditIcon />} onClick={onRename}>
+              {strings.rename}
+            </Button>
+            <Button color="error" startIcon={<DeleteIcon />} onClick={onDelete}>
+              {strings.delete}
+            </Button>
+            <Button startIcon={<DownloadIcon />} onClick={download}>
+              {strings.download}
+            </Button>
+            <Button onClick={closePreview}>{strings.close}</Button>
+          </>
         )}
-        {text != null && (
-          <Button startIcon={<ContentCopyIcon />} onClick={copyAll}>
-            {strings.copyAll}
-          </Button>
-        )}
-        <Button startIcon={<ShareIcon />} onClick={onShare}>
-          {strings.share}
-        </Button>
-        <Button startIcon={<EditIcon />} onClick={onRename}>
-          {strings.rename}
-        </Button>
-        <Button color="error" startIcon={<DeleteIcon />} onClick={onDelete}>
-          {strings.delete}
-        </Button>
-        <Button startIcon={<DownloadIcon />} onClick={download}>
-          {strings.download}
-        </Button>
-        <Button onClick={closePreview}>{strings.close}</Button>
       </DialogActions>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={translate("previewDiscardTitle")}
+        message={translate("previewDiscardMessage")}
+        confirmText={translate("previewDiscardConfirm")}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={finishClose}
+      />
     </Dialog>
   );
 }

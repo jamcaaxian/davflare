@@ -10,6 +10,8 @@
 
 拥有者功能开关存在 R2（`_$flaredrive$/config.json`）。`GET /api/config`（会话）返回 `username`、`publicRead`、`sitesHost` 以及 `webdav` / `mcp` / `apiKey` / `sites` / `imageHost`（默认全部 **true**）。`PATCH /api/config` 提交这些布尔字段，**仅允许 Basic 会话** —— 带 `Bearer` 或 `X-Api-Key` 返回 **403**。
 
+`GET /api/setup`（仅 Basic 会话）跑部署后检查清单（R2、WebDAV PROPFIND、功能开关、`SITES_HOST`、MCP `tools/list`），供 `#/setup` 使用。见 [deploy.zh-CN.md](./deploy.zh-CN.md)。
+
 内部 `_$flaredrive$/` 路径会被拒绝。单次操作覆盖超过 1000 个对象会返回 **400**，需要分批处理。
 
 ### 上传
@@ -61,7 +63,7 @@ curl -X DELETE "https://<your-domain.com>/api/upload?path=folder/big.bin&uploadI
 
 ### 列出、下载、创建目录
 
-同一把密钥可以列出文件夹并逐个下载文件（`/api/download` 不会把文件夹打成 zip；目录 zip 请走目录分享）。
+同一把密钥可以列出文件夹并逐个下载文件。单文件仍用 `/api/download`。要把目录打成 zip **且不**创建公开分享链接，用已鉴权的 `/api/archive`（或 MCP `zip` 工具）。需要外链时目录分享照旧可用。
 
 ```bash
 # Depth-1 list (empty path = root). Does not recurse.
@@ -77,11 +79,25 @@ curl -L "https://<your-domain.com>/api/download?path=folder/notes.txt" \
 curl -L "https://<your-domain.com>/api/download?path=folder/notes.txt" \
   -H "X-Api-Key: <apiKey>" \
   -o notes.txt
+
+# 把目录（或单文件）打成 zip 流式下载；无公开分享链接
+curl -L "https://<your-domain.com>/api/archive?path=folder/" \
+  -H "Authorization: Bearer <apiKey>" \
+  -o folder.zip
+
+# 多选打包（与网页多选下载同一 body）；Basic 会话或 API Key
+curl -X POST "https://<your-domain.com>/api/archive" \
+  -H "Authorization: Bearer <apiKey>" \
+  -H "Content-Type: application/json" \
+  -d '{"keys":["folder/a.txt","folder/sub/"]}' \
+  -o archive.zip
 ```
 
 `GET /api/list` 只返回当前文件夹的 `{ items: [{ key, name, size, isDir, uploaded, etag }] }`。文件始终包含数值 `size`、ISO `uploaded`（以及别名 `updated`）和 R2 `etag`。前缀分隔出来的文件夹为 `isDir: true`、`size: 0`、`uploaded: null`（未知；不会伪造 mtime）。嵌套目录：再用该项的 `key` 调用一次 `/api/list`。若 `path` 指向文件，列表接口返回 **400** 并提示改用 `/api/download`。目录不存在：**404**。密钥无效或过期：**401**。大目录可加 `limit=1..1000`（以及上一页返回的 `cursor`）做分页 —— 还有下一页时响应会带 `nextCursor`。
 
 `GET /api/download` 的 `path` 是对象 key。**HTTP 200** 会流式返回文件（`Content-Type` 来自 R2，否则为 `application/octet-stream`，`Content-Disposition: attachment`）。`path` 缺失/为空，或指向目录/前缀文件夹，返回 **400**；对象不存在 **404**；密钥无效或过期 **401**。内部 `_$flaredrive$/` 路径会被拒绝。
+
+`GET /api/archive?path=` 把单个目录或文件打成 zip，鉴权与其它开放接口相同（Bearer / `X-Api-Key`，或网页 Basic 会话）。**HTTP 200** 流式返回 `application/zip`。目录键会剥掉文件夹前缀（与目录分享一致）。缺 path **400**；路径不存在 **404**；密钥无效或过期 **401**。内部 `_$flaredrive$/` 路径会被拒绝。`POST /api/archive` 传 `{ "keys": [...] }` 可多选打包（网页多选下载）；鉴权与内部路径规则相同。可选 `"base": "folder/"`（选中项所在文件夹）：条目路径改为相对该文件夹，zip 名为 `<文件夹名>.zip`；不传则保持完整路径、名为 `archive.zip`。zip 条目标记为 Unix 来源并使用 UTF-8 文件名（bit 11），Linux `unzip` 可正确显示中文名。条目时间为各对象的上传时间，以 Info-ZIP 扩展时间戳（`0x5455`，UTC）写入，`unzip` / `zipinfo` / 7-Zip / macOS 会按本地时区显示；旧式 DOS 时间字段按 UTC 写入（不识别 `0x5455` 的工具，如 Windows 资源管理器，会显示 UTC 时间）。
 
 脚本创建文件夹（父目录会自动创建）：
 
@@ -123,7 +139,46 @@ curl -X DELETE "https://<your-domain.com>/api/delete?path=folder/sub" \
 
 ### 分享
 
-`POST /api/shares` 也接受文件夹 key —— 打开分享链接会把整棵子树以 zip 流式下载（提取码和过期时间照常生效）。分享管理（GET/POST/DELETE /api/shares）同时接受网页会话（Basic）和 API key。
+`POST /api/shares` 也接受文件夹 key，带不带尾斜杠均可（`"文件夹"` 与 `"文件夹/"` 指向同一目标，与 `/api/archive` 一致）。与文件分享一致，直接打开链接显示落地页（标注「文件夹（zip 下载）」）；点页面上的下载按钮，或直接请求 `GET /share/<token>?download=1`，会把整棵子树以 zip 流式下载（以该文件夹为根；提取码和过期时间照常生效）。分享管理（GET/POST/DELETE /api/shares）同时接受网页会话（Basic）和 API key。
+
+`GET /share/<token>`（无需鉴权）默认返回**服务端渲染的落地页**（`prefers-color-scheme` 亮暗双套，语言跟随 `Accept-Language`）：文件名、类型、大小、分享时间；图片/音视频/PDF 以及非 plain 的 `text/*` 用零脚本预览（`<img>` / `<video>` / `<audio>` / `<iframe>`）；**`text/plain` 改为等宽 `<pre>` 预览 + 一键复制**（截断上限约 512 KiB，完整内容请 `?download=1`），下载按钮仍指向 `?download=1`。网页「文本快传」即：写入 `.txt` 再 `POST /api/shares`，不新增接口。同一 URL 上的查询参数：
+
+- `?download=1` —— 原始字节 + `Content-Disposition: attachment`（ASCII `filename=` 回退 + UTF-8 `filename*`，`curl -OJ` 按文件名保存而不是 token；文件夹名为 `<文件夹名>.zip`）。**以前直接从分享链接下载的脚本必须改用这个参数** —— 文件和文件夹都一样（文件夹返回 `application/zip`；文件夹没有预览，`?raw=1` 同样返回 zip）。
+- `?raw=1` —— 原始字节内联返回（`Content-Disposition: inline`），仅对可预览类型（图片/音视频/PDF/文本）；其他类型仍是附件下载。响应保留既有安全加固 —— `Content-Security-Policy: sandbox`、`X-Content-Type-Options: nosniff` —— 并支持 `Range`（视频拖动/断点续传）。
+
+提取码门禁不变，对落地页与两个参数同样生效：旧式 `?code=` 查询参数继续可用，表单 POST 成功后种下 Path 限定的 `HttpOnly` cookie，落地页上渲染的链接会继承 `?code=`，旧式链接的预览同样能过门禁。过期 → **410**，撤销/不存在 → **404**，提取码错误 → **403** 表单。
+
+### 文件收集链接（匿名上传）
+
+文件收集链接让拿到链接的任何人往**一个文件夹**上传文件，但看不到、列不出、也下载不了里面的任何东西。它是独立的只写令牌：记录在 `_$flaredrive$/collects/<token>.json`（分享在 `_$flaredrive$/shares/`），收集令牌在 `/share/…` 上无效，分享令牌在 `/collect/…` 上也无效。
+
+管理端（Basic 会话或 API key，与分享相同）：
+
+```bash
+# 创建（文件夹须存在，且不在 sites/ 或内部目录下；文件夹路径 ≤ 774 字节 UTF-8）。有效期默认且最长 168 小时（7 天）
+curl -X POST "https://<your-domain.com>/api/collects" \
+  -H "Authorization: Bearer <apiKey>" -H "Content-Type: application/json" \
+  -d '{"folder":"inbox/作业","expiresInHours":72,"note":"请上传本周作业"}'
+# → 201 { token, url: "https://<your-domain.com>/collect/<token>", status, usage, limits, ... }
+
+curl "https://<your-domain.com>/api/collects" -H "Authorization: Bearer <apiKey>"             # 列表
+curl -X PATCH "https://<your-domain.com>/api/collects?token=<token>" \
+  -H "Authorization: Bearer <apiKey>" -H "Content-Type: application/json" -d '{"disabled":true}'  # 停用（不可恢复）
+curl -X DELETE "https://<your-domain.com>/api/collects?token=<token>" -H "Authorization: Bearer <apiKey>"  # 删除链接（已收到的文件保留）
+```
+
+停用或删除链接会中止它所有进行中的上传。
+
+匿名端（无需登录，令牌即凭据）：`GET /collect/<token>` 返回上传页（只有一段负责分块的内联脚本，CSP nonce 放行）。页面调用：
+
+| 端点 | 请求体 | 说明 |
+| --- | --- | --- |
+| `POST /collect/<token>/create` | `{ name, size, type }` | → `{ uploadId, partSize: 10485760, partCount }`。检查过期/停用、单文件 100 MiB、每链接 200 个文件与 2 GiB（含进行中的上传）、同时进行 ≤10 个（约 1 小时没有新分块、或开始超过 24 小时的上传不再占名额，并会被中止）、目标文件夹仍存在。 |
+| `PUT /collect/<token>/part?uploadId=&partNumber=` | 原始字节 | 必须带 `Content-Length`（411）；超过 10 MiB → 413；除最后一块外每块必须正好 10 MiB，最后一块正好是余数。`uploadId` 必须由**本令牌**创建，否则 404。 |
+| `POST /collect/<token>/complete` | `{ uploadId, parts }` | 按实际大小再查一次限额，然后以服务端选定的文件名直接存进目标文件夹。→ `{ ok, size, remainingFiles, remainingBytes }`（**不**返回最终文件名）。 |
+| `POST /collect/<token>/abort` | `{ uploadId }` | → 204。过期/停用后也允许。 |
+
+错误统一为 `{ "error": "<code>" }`（`not_found` 404，`expired`/`disabled`/`folder_gone` 410，`file_too_large`/`too_many_files`/`quota_exceeded`/`part_too_large` 413，`too_many_pending` 429，`busy` 503 …）。文件名会清洗（只取最后一段路径，去掉控制/双向/不可见字符和开头的点，`%XX` 转义与 Windows 保留字符替换成 `_`，最长 180 个字符 / 240 字节 UTF-8），且永不覆盖：`a.txt` → `a-2.txt` → `a-3.txt`。不在被动类型白名单（图片、音视频、PDF、纯文本、压缩包、Office）里的内容类型一律存成 `application/octet-stream`。
 
 ### 复制、stat、搜索
 
@@ -166,9 +221,11 @@ curl -X DELETE "https://<your-domain.com>/api/images?id=<id>" \
 
 公开地址：`https://<SITES_HOST>/i/{id}`。SVG 响应带 `Content-Disposition: attachment` 与 `X-Content-Type-Options: nosniff`。
 
+Markdown 编辑器：设置页 **图床客户端** 可导出 ShareX `.sxcu` 与 Typora 一行 curl（占位符 `YOUR_API_KEY`）。PicGo / PicList：[`picgo-plugin-davflare`](../picgo-plugin-davflare/)。见 [sites.zh-CN.md](./sites.zh-CN.md#10-分钟把-r2-变成-markdown-图床)。
+
 ### MCP
 
-同源 Streamable HTTP MCP：`POST /mcp`（JSON-RPC 2.0）。鉴权与其它开放接口相同（`Authorization: Bearer <apiKey>` 或 `X-Api-Key`；不走网页会话，无 OAuth）。**MCP 依赖 API Key 开关** —— API Key 关闭（或 MCP 关闭）时 `/mcp` 返回 **404**。密钥缺失或无效返回 **HTTP 401**。工具：`list`、`upload`、`download`、`mkdir`、`delete`、`search`、`move`、`copy`、`stat`、`share_create`、`share_list`、`share_revoke`、`sites_list`、`sites_config`、`sites_delete`、`pull`、`push`、`publish_site`、`image_upload`、`image_list`、`image_delete`（包装上方 Open API）。超过 1 MiB 的上传自动改走分块（上限 **25 MB**；再大返回工具错误，请用网页端或 davflare-cli）。下载超过 1 MiB 用 `part` / `partSize` 分页。`delete` 默认进回收站；`hard=true` 为永久删除。`sites_*` 管理 `sites/` 下的静态站；`upload` / `delete` 也可以直接操作 `sites/<slug>/`。`pull` 走 `agents/{global|agent|agent/project}/{skills|rules|mcp}/` 并返回分层文件（合并：project 覆盖 agent 覆盖 global）；大文件与 `download` 一样分页。`push` 写入该树（`mcp.json` 只能用 `${env:...}`，不要明文密钥）。`publish_site` 把网盘目录同步到 `sites/{slug}/`（同名覆盖，不删 SPA 配置；站点开关关闭时 404）。 `image_upload` / `image_list` / `image_delete` 包装 `/api/images`（公开地址 `https://<SITES_HOST>/i/{id}` 和 Markdown；上限 20 MB；图床开关关闭时 404）。
+同源 Streamable HTTP MCP：`POST /mcp`（JSON-RPC 2.0）。鉴权与其它开放接口相同（`Authorization: Bearer <apiKey>` 或 `X-Api-Key`；不走网页会话，无 OAuth）。**MCP 依赖 API Key 开关** —— API Key 关闭（或 MCP 关闭）时 `/mcp` 返回 **404**。密钥缺失或无效返回 **HTTP 401**。工具：`list`、`upload`、`download`、`zip`、`mkdir`、`delete`、`search`、`move`、`copy`、`stat`、`share_create`、`share_list`、`share_revoke`、`trash_list`、`trash_restore`、`trash_empty`、`sites_list`、`sites_config`、`sites_delete`、`pull`、`push`、`publish_site`、`image_upload`、`image_list`、`image_delete`（包装上方 Open API）。超过 1 MiB 的上传自动改走分块（上限 **25 MB**；再大返回工具错误，请用网页端或 davflare-cli）。下载超过 1 MiB 用 `part` / `partSize` 分页。`zip` 走 `/api/archive` 打包目录（base64；同样 1 MiB / `part` 分页；硬上限 25 MB —— 再大请用 curl 调 `/api/archive`）。`delete` 默认进回收站；`hard=true` 为永久删除。可用 `trash_list` / `trash_restore` 捞回；`trash_empty` 永久清空回收站。`sites_*` 管理 `sites/` 下的静态站；`upload` / `delete` 也可以直接操作 `sites/<slug>/`。`pull` 走 `agents/{global|agent|agent/project}/{skills|rules|mcp}/` 并返回分层文件（合并：project 覆盖 agent 覆盖 global）；大文件与 `download` 一样分页。`push` 写入该树（`mcp.json` 只能用 `${env:...}`，不要明文密钥）。`publish_site` 把网盘目录同步到 `sites/{slug}/`（同名覆盖，不删 SPA 配置；站点开关关闭时 404）。 `image_upload` / `image_list` / `image_delete` 包装 `/api/images`（公开地址 `https://<SITES_HOST>/i/{id}` 和 Markdown；上限 20 MB；图床开关关闭时 404）。
 
 ```bash
 # initialize
@@ -198,6 +255,34 @@ Cursor（`mcp.json`）：
   }
 }
 ```
+
+### 对话里发限时分享
+
+1. 让助手对某个文件/目录调用 `share_create`，并设 `expiresInHours=24`（可选 `extractCode`）。
+2. 把返回的分享 `url`（路径 `/share/{token}`）转发出去即可 —— 打开是带下载按钮的落地页；要直接下载（如 `curl -OJ`）请在末尾加 `?download=1`（文件夹得到 zip）。
+3. 用 `share_list` / `share_revoke`（传入 `token`）查看与撤销。
+
+### 对话里把某目录打成 zip 拉回本地
+
+1. 让助手对某个目录路径调用 `zip`（不必 `share_create`，无公开链接）。
+2. 小包（≤ 1 MiB）以 base64 返回 —— 解码后存成 `.zip`。
+3. 更大时传 `part=1`、`part=2`…（可选 `partSize`）拼接各片；或用 API Key curl `GET /api/archive?path=`。
+
+### 对话里误删再捞回来
+
+1. `delete` 默认进回收站（软删）。
+2. 用 `trash_list` 查看 `trashKey` / `originalKey`。
+3. 用 `trash_restore`（传入 `trashKey`）还原。
+4. 或 `trash_empty` 永久清空回收站。
+
+### 用 Cursor 试 MCP
+
+网页试玩台：打开 `#/mcp`（`#/settings` 也有入口），粘贴 API Key，点「列出工具」（`tools/list`）与「试一下」（只读 `list` 根目录），两项通过后复制 Cursor `mcp.json`。桌面客户端不想粘贴明文密钥时，用设置页 → **接入 Claude / Cursor MCP**（环境变量占位；Cursor `mcp.json` + Claude Desktop `mcp-remote` 桥接）。仍走现有 `POST /mcp`，不新增接口。
+
+1. `#/settings` 保持 **API Key**、**MCP**、**静态站点** 打开，创建一把密钥。
+2. 粘贴到 Cursor 的 `mcp.json`（换成你的域名和密钥）——与上方 JSON 相同。
+3. 打开本仓库 [`agents/examples/hello-site/`](../agents/examples/hello-site/)，让 Cursor 按 `SKILL.md` 做（只用现有 `publish_site`，可选 `image_upload`）。
+4. 跑完得到 `https://sites.<你的域>/hello/`（你真实的 `SITES_HOST`）。没有别人能打开的公共演示站。
 
 ### Agent 目录
 

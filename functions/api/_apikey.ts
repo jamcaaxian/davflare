@@ -53,6 +53,13 @@ export async function sha256Hex(value: string) {
     .join("");
 }
 
+export async function sha256Bytes(data: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export function timingSafeEqual(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -72,6 +79,33 @@ export function utf8ToBase64(value: string): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   return btoa(binary);
+}
+
+/** Inverse of utf8ToBase64 for parsing Basic Auth credentials. */
+export function utf8FromBase64(value: string): string {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/** Parse `Authorization: Basic …` into username/password (UTF-8 safe). */
+export function parseBasicAuthHeader(
+  authorization: string
+): { username: string; password: string } | null {
+  const match = /^Basic\s+(.+)$/i.exec(authorization.trim());
+  if (!match) return null;
+  try {
+    const decoded = utf8FromBase64(match[1].trim());
+    const colon = decoded.indexOf(":");
+    if (colon < 0) return null;
+    return {
+      username: decoded.slice(0, colon),
+      password: decoded.slice(colon + 1),
+    };
+  } catch {
+    return null;
+  }
 }
 
 // Basic 认证统一入口：常数时间比较整个 Authorization 头，
@@ -95,8 +129,8 @@ function isExpired(expiresAt: string | null | undefined) {
   return Number.isFinite(ts) && ts <= Date.now();
 }
 
-async function listStoredKeys(bucket: R2Bucket): Promise<StoredApiKey[]> {
-  const records: StoredApiKey[] = [];
+export async function listStoredKeys(bucket: R2Bucket): Promise<StoredApiKey[]> {
+  const jsonKeys: string[] = [];
   let cursor: string | undefined;
   do {
     const listing = await bucket.list({
@@ -104,19 +138,24 @@ async function listStoredKeys(bucket: R2Bucket): Promise<StoredApiKey[]> {
       cursor,
     });
     for (const object of listing.objects) {
-      if (!object.key.endsWith(".json")) continue;
-      const data = await bucket.get(object.key);
-      if (data === null) continue;
-      try {
-        records.push((await data.json()) as StoredApiKey);
-      } catch {
-        // skip corrupt metadata
-      }
+      if (object.key.endsWith(".json")) jsonKeys.push(object.key);
     }
     if (!listing.truncated) break;
     cursor = listing.cursor;
   } while (true);
-  return records;
+  // 每个密钥一次 get，并行取回；单个损坏的元数据跳过即可
+  const settled = await Promise.all(
+    jsonKeys.map(async (key): Promise<StoredApiKey | null> => {
+      const data = await bucket.get(key);
+      if (data === null) return null;
+      try {
+        return (await data.json()) as StoredApiKey;
+      } catch {
+        return null;
+      }
+    })
+  );
+  return settled.filter((record): record is StoredApiKey => record !== null);
 }
 
 export async function authorizeApiKey(
@@ -149,8 +188,15 @@ export async function authorizeApiKey(
   return matched;
 }
 
+// lastUsed 写节流：API 请求频繁时避免每个请求都产生一次 R2 put。
+const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+
 export async function touchLastUsed(bucket: R2Bucket, record: StoredApiKey) {
   try {
+    const last = record.lastUsedAt ? Date.parse(record.lastUsedAt) : NaN;
+    if (Number.isFinite(last) && Date.now() - last < LAST_USED_WRITE_INTERVAL_MS) {
+      return;
+    }
     const next = { ...record, lastUsedAt: new Date().toISOString() };
     await bucket.put(`${KEYS_PREFIX}${record.id}.json`, JSON.stringify(next), {
       httpMetadata: { contentType: "application/json" },
@@ -160,8 +206,31 @@ export async function touchLastUsed(bucket: R2Bucket, record: StoredApiKey) {
   }
 }
 
+/** Basic 会话与 API key 任一通过即可（MCP/脚本转发端点统一用这个）。 */
+export async function isSessionOrKeyAuthorized(
+  request: Request,
+  bucket: R2Bucket,
+  username: string,
+  password: string
+): Promise<boolean> {
+  if (verifyBasicAuth(request, username, password)) return true;
+  const keyAuth = await authorizeApiKey(request, bucket);
+  return !(keyAuth instanceof Response);
+}
+
 export function isInternalKey(key: string) {
-  return key.startsWith(INTERNAL_PREFIX) || key.includes("/_$flaredrive$/");
+  // normalizeDirKey strips a trailing slash, so the bare internal root
+  // ("_$flaredrive$") must match exactly — startsWith(INTERNAL_PREFIX)
+  // alone requires "_$flaredrive$/". Also catch nested bare roots after
+  // the same normalize (e.g. "wrap/_$flaredrive$"). Do NOT use a bare
+  // startsWith("_$flaredrive$") — that would false-positive user folders
+  // like "_$flaredrive$backup".
+  return (
+    key === "_$flaredrive$" ||
+    key.startsWith(INTERNAL_PREFIX) ||
+    key.includes("/_$flaredrive$/") ||
+    key.endsWith("/_$flaredrive$")
+  );
 }
 
 export function isCollectionObject(
@@ -174,13 +243,13 @@ export function isCollectionObject(
   );
 }
 
+/**
+ * 归一化 path 参数。**不再做 URL 解码**：查询参数经 URLSearchParams 已解码过一次，
+ * JSON 正文里本来就是原始键；再 decodeURIComponent 一次会把文件名里的字面量 `%XX`
+ * 当成转义（`%2e` → `.`、`a%2Fb` → `a/b`），指到别的对象上。
+ */
 export function decodeRawPath(raw: string | null): string {
-  let path = (raw || "").trim();
-  try {
-    path = decodeURIComponent(path);
-  } catch {
-    // keep raw
-  }
+  const path = (raw || "").trim();
   return path.replace(/\\/g, "/").replace(/^\/+/, "");
 }
 
@@ -242,7 +311,6 @@ export async function listDescendants(
     const listing = await bucket.list({
       prefix: `${dirKey}/`,
       cursor,
-      // @ts-ignore `include` is supported by R2 but missing from this types version.
       include: ["httpMetadata", "customMetadata"],
     });
     for (const object of listing.objects) {
@@ -381,7 +449,7 @@ export async function copyObject(
   bucket: R2Bucket,
   from: string,
   to: string,
-  options?: { overwrite?: boolean }
+  options?: { overwrite?: boolean; httpMetadata?: R2HTTPMetadata }
 ): Promise<Response | null> {
   if (!options?.overwrite) {
     const dest = await bucket.head(to);
@@ -395,7 +463,7 @@ export async function copyObject(
     return textResponse("只能操作文件，不能操作目录", 400);
   }
   await bucket.put(to, source.body, {
-    httpMetadata: source.httpMetadata,
+    httpMetadata: options?.httpMetadata ?? source.httpMetadata,
     customMetadata: source.customMetadata,
   });
   return null;

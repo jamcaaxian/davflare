@@ -17,7 +17,36 @@ export interface ListPage {
   nextCursor?: string | null;
 }
 
-const SINGLE_UPLOAD_LIMIT = 100 * 1000 * 1000; // 与服务端 413 阈值一致
+
+export interface SiteStats {
+  objects: number;
+  size: number;
+  cachedAt: string;
+  truncated?: boolean;
+}
+
+export interface SiteInfo {
+  slug: string;
+  spa: boolean;
+  passwordProtected?: boolean;
+  stats: SiteStats | null;
+}
+
+export interface SitesListResponse {
+  sitesHost: string | null;
+  sites: SiteInfo[];
+}
+
+export interface PublishSiteResult {
+  slug: string;
+  source: string;
+  copied: number;
+  sitesHost: string | null;
+}
+
+// 单次 PUT 的上限：10^8 字节（100 MB）。服务端 413 阈值是 100 MiB（104,857,600 字节），
+// 这里故意取得略低，留出余量：介于两者之间的文件也走分块，不会撞到 413。
+const SINGLE_UPLOAD_LIMIT = 100 * 1000 * 1000;
 const PART_SIZE = 8 * 1000 * 1000; // 三段式分块大小（服务端按 R2 multipart 转存）
 
 export class ApiError extends Error {
@@ -128,7 +157,7 @@ export class DavflareClient {
     return (await response.json()) as ListPage & { hasMore?: boolean };
   }
 
-  /** 上传本地文件。>100MB 自动走三段式分块；onProgress 上报已发送字节。 */
+  /** 上传本地文件。≥ SINGLE_UPLOAD_LIMIT（10^8 字节）自动走三段式分块；onProgress 上报已发送字节。 */
   async uploadFile(localPath: string, remoteKey: string, onProgress?: (sent: number, total: number) => void): Promise<void> {
     const body = await fs.promises.readFile(localPath);
     if (body.byteLength >= SINGLE_UPLOAD_LIMIT) {
@@ -136,6 +165,9 @@ export class DavflareClient {
       return;
     }
     // 单发原始体模式：path=目标目录 + X-File-Name=文件名
+    // Node fetch 的头值必须是 ByteString（码点 ≤255）。中文等非 Latin-1 文件名
+    // 直接塞进头会抛「Cannot convert argument to a ByteString」。统一百分号编码，
+    // 服务端 sanitizeFileName 仅在满分编码时 decode（字面量 %2e 保持原样）。
     const slash = remoteKey.lastIndexOf("/");
     const folder = slash >= 0 ? remoteKey.slice(0, slash + 1) : "";
     const fileName = slash >= 0 ? remoteKey.slice(slash + 1) : remoteKey;
@@ -145,7 +177,7 @@ export class DavflareClient {
       headers: {
         Authorization: `Bearer ${this.key}`,
         "Content-Type": "application/octet-stream",
-        "X-File-Name": fileName,
+        "X-File-Name": encodeURIComponent(fileName),
       },
       body: new Uint8Array(body),
     });
@@ -250,4 +282,26 @@ export class DavflareClient {
     const response = await this.request("DELETE", "/api/keys", { id });
     await response.arrayBuffer();
   }
+
+  async listSites(withStats = false): Promise<SitesListResponse> {
+    const params = withStats ? { stats: "1" } : undefined;
+    const response = await this.request("GET", "/api/sites", params);
+    return (await response.json()) as SitesListResponse;
+  }
+
+  /** Copy a drive folder onto sites/{slug}/ (overwrite same names; SPA config kept). */
+  async publishSite(source: string, slug: string): Promise<PublishSiteResult> {
+    const response = await this.request("POST", "/api/sites", undefined, {
+      json: { slug, source },
+    });
+    return (await response.json()) as PublishSiteResult;
+  }
+
+  async deleteSite(slug: string, purge = false): Promise<{ slug: string; deleted: number }> {
+    const params: Record<string, string> = { slug };
+    if (purge) params.purge = "1";
+    const response = await this.request("DELETE", "/api/sites", params);
+    return (await response.json()) as { slug: string; deleted: number };
+  }
+
 }

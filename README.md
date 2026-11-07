@@ -2,11 +2,13 @@
 
 [English](README.md) | [中文](README.zh-CN.md)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/fanchenggang/Davflare)
+[![Deploy to Cloudflare Pages](https://img.shields.io/badge/Deploy%20to%20Cloudflare-Pages-F38020?logo=cloudflare&logoColor=white)](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create) · [Deploy guide](docs/deploy.md)
 
-Cloudflare R2 file manager on Pages + Workers — free 10 GB storage and 100,000 Worker invocations per day. [R2 pricing](https://developers.cloudflare.com/r2/platform/pricing/)
+[![WebDAV litmus](https://img.shields.io/github/actions/workflow/status/fanchenggang/Davflare/ci.yml?branch=main&label=WebDAV%20litmus)](https://github.com/fanchenggang/Davflare/actions/workflows/ci.yml)
 
-基于 Cloudflare R2 的网盘：免费 10GB 存储、每天 10 万次 Worker 调用。[R2 定价](https://developers.cloudflare.com/r2/platform/pricing/)
+Cloudflare R2 file manager on **Cloudflare Pages** (API via Pages Functions) — free 10 GB storage and 100,000 invocations per day. [R2 pricing](https://developers.cloudflare.com/r2/platform/pricing/)
+
+> **Pages, not Workers.** This repo sets `pages_build_output_dir` in `wrangler.toml` and has no Worker `main`. Do **not** use the [Workers Deploy to Cloudflare](https://deploy.workers.cloudflare.com/) button or `wrangler deploy` — that looks for a Worker entry point and fails with «entry point not configured».
 
 ## Screenshots
 
@@ -28,240 +30,184 @@ Share (expiry + extract code):
 
 ## Features
 
-- Chunked web uploads for large files
-- Folders, search, drag-and-drop, image/video/PDF thumbnails
-- Share links with expiry or forever, extract code, and folder zip download
-- Recycle bin with `TRASH_RETENTION_DAYS` (default 30; `-1` disables; lazy purge up to 200 items when trash is opened)
-- WebDAV Class 1/2 at `/webdav` (can be switched off without affecting the web file manager)
-- API keys for scripted upload, download, and bidirectional sync
-- Remote MCP at `/mcp` (21 tools: files, search, move/copy, shares, sites, `pull` / `push` / `publish_site`, plus `image_upload` / `image_list` / `image_delete`). Uploads auto-chunk up to 25 MB; downloads page with `part`. **MCP requires an API Key** — if the API Key switch is off, `/mcp` is 404 even when the MCP switch is on
-- Sites manager in the UI (`#/sites`): zip deploy, SPA toggle, per-site delete
-- Static sites on a separate host (`SITES_HOST` + `sites/{slug}/`); [docs/sites.md](docs/sites.md)
-- Image host on the same sites hostname at `/i/{id}` (stored under `_$flaredrive$/img/`, not `sites/` or share links)
-- Owner Settings (`#/settings`) with five persistent feature switches (default all on)
-- `davflare-cli` for login / ls / mkdir / rm / mv / cp / sync ([cli/README.md](cli/README.md))
-- Optional Chrome MV3 extension in `extension/` (toolbar opens **your** instance; default zip does not change new tab)
-- Agent layouts on R2: `agents/{global|agent|agent/project}/{skills|rules|mcp}/` (`pull` / `push` tools; see [docs/agents.md](docs/agents.md)); reproducible demo in [`agents/examples/hello-site/`](agents/examples/hello-site/)
-- Chinese / English UI (globe icon in the header; defaults to browser language, persisted locally)
+- Chunked web uploads, folders, search, drag-and-drop, image/video/PDF thumbnails
+- Share links with expiry or forever, extract code, folder zip; zero-JS preview for media/PDF, monospace preview + copy for `text/plain`
+- **Quick paste**: toolbar paste → `.txt` + existing shares (expiry / extract code) — a self-hosted Pastebin
+- **Paste screenshot → CDN**: Ctrl/Cmd+V in the file manager, Image host page, or Settings — uploads via `POST /api/images`, toast copies `https://<SITES_HOST>/i/{id}`
+- **PDF library / bookshelf**: publish a PDF/EPUB folder to `sites/{slug}/` with open/download + optional covers
+- **Podcast / RSS**: publish an audio/video folder to `sites/{slug}/` with `feed.xml` + a simple player page — subscribe in any podcast app
+- **Download page / Releases on R2**: publish an installer/zip folder to `sites/{slug}/` with name, size, SHA-256 (optional README notes)
+- **Scheduled backup**: Settings card copies safe `davflare sync` crontab lines; examples + GitHub Actions
+- Recycle bin with configurable retention (`TRASH_RETENTION_DAYS`)
+- WebDAV Class 1/2 at `/webdav` (toggleable without affecting the web UI)
+- API keys for scripted upload / download / sync, plus remote MCP at `/mcp` (25 tools)
+- Static sites and image host on a separate hostname (`SITES_HOST`), plus a GitHub Action to deploy from CI
+- Owner Settings with five persistent feature switches
+- `davflare-cli`, optional Chrome MV3 extension, agent layouts on R2, and an **official Agent Skill** (`skills/davflare/`)
+- Chinese / English UI
 
-## Try it in Cursor (copy-paste)
+## Quick start
 
-1. Leave **API Key** + **MCP** + **Sites** on in `#/settings`. Create a key.
-2. Paste into Cursor `mcp.json` (replace host + key):
+1. Open [Workers & Pages → Create](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create) → **Pages** → **Connect to Git**, pick this repo (needs a Cloudflare account with R2 activated and a payment method on file).
+2. Framework preset **None**, build `npm run build`, output directory `build` (or rely on `wrangler.toml`'s `pages_build_output_dir`).
+3. Bind your R2 bucket to `BUCKET`, set `WEBDAV_USERNAME` and `WEBDAV_PASSWORD`, then retry deploy.
+4. Optional: `WEBDAV_PUBLIC_READ=1`, `TRASH_RETENTION_DAYS` (default `30`, `-1` disables), and for public sites/images bind `sites.<your-domain>` and set `SITES_HOST=sites.<your-domain>`. On that zone set **Caching → Browser Cache TTL** to **Respect Existing Headers** (the 4-hour default rewrites site css/images/fonts to `max-age=14400`); see [docs/sites.md#caching](docs/sites.md#caching).
+5. Optional: add a custom domain for the drive UI.
 
-```json
-{
-  "mcpServers": {
-    "davflare": {
-      "url": "https://<your-domain.com>/mcp",
-      "headers": { "Authorization": "Bearer <apiKey>" }
-    }
-  }
-}
-```
+Full Pages / Wrangler steps and the five feature switches: [docs/deploy.md](docs/deploy.md).
 
-3. Open this repo’s [`agents/examples/hello-site/`](agents/examples/hello-site/) and tell Cursor to follow `SKILL.md` (uses only `publish_site` / optional `image_upload`).
-4. When it finishes you get **`https://sites.<your-domain>/hello/`** (your real `SITES_HOST`). No public shared demo.
+## Free Obsidian sync in 10 minutes
 
-## Follow along
+Sync an Obsidian vault to Davflare's WebDAV (`/webdav`) with the community plugin [Remotely Save](https://github.com/remotely-save/remotely-save). Every device shares one copy, no extra server.
 
-Three short paths. Use **your** bound host — there is no public live demo other people can open.
+1. Deploy Davflare (see Quick start above) and keep the WebDAV switch on in `#/settings` (on by default).
+2. Open the drive → **WebDAV** in the top bar → **Obsidian sync** card, then click "Copy server address" (looks like `https://<your-domain>/webdav/`) and "Copy username". The password is `WEBDAV_PASSWORD` (your web sign-in password); the card never shows it.
+3. Obsidian → Settings → Community plugins. In a new vault, first click **Exit Restricted mode** (turns on community plugins); only then does **Browse** appear. Browse, install and enable **Remotely Save**.
+4. In Remotely Save settings:
+   - Choose A Remote Service: **Webdav**
+   - Server Address / Username / Password: from step 2
+   - Auth Type: **basic**
+   - Depth Header Sent To Servers: keep the default **only supports depth='1'**
+   - Remote Base Directory: leave empty (defaults to the vault name, created at the WebDAV root); if your devices use different vault names, set the same single-level name on all of them (no `/`), then click **Confirm** next to the field and **Confirm To Change** in the dialog that follows — the change is not saved otherwise
+5. Click "Check Connectivity" → "Check" and wait for the success notice.
+6. Click the Remotely Save icon in the left ribbon to sync once. Before the first sync the plugin shows "**HUGE updates on the sync algorithm**": tick both checkboxes and click **Agree** (**Do Not Agree** disables the plugin).
+7. Second device: create an **empty vault with the same name** first, configure it with steps 3–5, then sync once to pull down the same content.
 
-### Publish a static site from Cursor
+Tested (local `wrangler pages dev` plus the same `webdav` client the plugin uses, replaying Remotely Save 0.5.25's request sequence as two devices syncing both ways): Chinese file names, spaces, special characters such as `+ & ' % #`, nested folders, empty folders, PNG / PDF attachments, 5MB / 12MB files, deletes, file renames, folder renames, and both depth='1' and depth='infinity' listing.
 
-1. Wire MCP as in [Try it in Cursor](#try-it-in-cursor-copy-paste). Bind Pages env `SITES_HOST` and redeploy.
-2. Ask Cursor (copy-paste), with `agents/examples/hello-site/` in context:
+Limits: each file must be under 100MB (Cloudflare's request body limit). Requests over 100MB are stopped by Cloudflare with its generic 413 page, so set Remotely Save's **Skip Large Files** threshold below 100MB. Remotely Save syncs a rename as "delete old file + upload new file".
 
+
+## Connect Claude / Cursor MCP in 2 minutes
+
+Point Cursor or Claude Desktop at the same-origin `POST /mcp` with an API key. No new APIs.
+
+1. Deploy Davflare, open `#/settings`, leave **API Key** and **MCP** on, create a key.
+2. On the **Connect Claude / Cursor MCP** card, copy or download:
+   - **Cursor** → `mcp.json` (`url` + `Authorization: Bearer ${env:DAVFLARE_API_KEY}`)
+   - **Claude Desktop** → `claude_desktop_config.json` (`mcp-remote` bridge; set `DAVFLARE_API_KEY` in the environment before launch)
+3. Restart the client and ask it to call `tools/list`.
+
+Details and samples: [docs/agents.md#2-minutes-connect-davflare-to-an-ai-assistant](docs/agents.md#2-minutes-connect-davflare-to-an-ai-assistant) · [`agents/examples/mcp-export/`](agents/examples/mcp-export/).
+
+
+## Free R2 AI workspace in 2 minutes (official skill)
+
+Point Cursor / Claude / Codex at your Davflare drive so the agent can store files, create share links, and `publish_site` to `sites/{slug}/` — same-origin `/mcp` (~25 tools) + Open API, **no new APIs**.
+
+1. Deploy Davflare; `#/settings` → leave **API Key** + **MCP** on; create a key.
+2. Wire the client: Settings → **Connect Claude / Cursor MCP** (or [`agents/examples/mcp-export/`](agents/examples/mcp-export/)). Set `DAVFLARE_API_KEY` — never paste a raw `fd_…` into files.
+3. Install the skill:
+   ```bash
+   npx skills add fanchenggang/Davflare --skill davflare -g -a cursor
    ```
-   Follow agents/examples/hello-site/SKILL.md: upload index.html, then publish_site slug=hello from that folder. Done when https://<SITES_HOST>/hello/ returns 200.
-   ```
+   Or Settings → **Agents skill (official)** → Copy / Download `SKILL.md` into `~/.cursor/skills/davflare/`.
+4. Ask the agent to `tools/list`, then try `list` / `publish_site` (see [`agents/examples/hello-site/`](agents/examples/hello-site/)).
 
-3. Open `https://<SITES_HOST>/hello/` on the hostname you bound to **this** Pages project. Until `SITES_HOST` is set and redeployed, that URL will not open.
+**Agents skill** teaches the agent how to use Davflare; **Connect Claude / Cursor MCP** only exports `mcp.json`. Details: [docs/agents.md#official-skill](docs/agents.md#official-skill) · [`agents/examples/davflare-skill/`](agents/examples/davflare-skill/) · [`skills/davflare/`](skills/davflare/).
 
-### Host an image and copy its URL
+## 10-minute self-hosted Pastebin (Quick paste)
 
-1. Open `#/images` in the drive UI.
-2. Drag an image onto the page (or click Upload).
-3. Click **Copy URL** or **Copy Markdown** (`![](https://<SITES_HOST>/i/{id})`). Public URLs only work after you bind a custom domain and set Pages env `SITES_HOST` (hostname only).
+In the web UI, open **Quick paste** from the toolbar (or the mobile Create menu): paste text → pick expiry and an optional extract code → get a share link. Davflare writes a `.txt` in the current folder and reuses `POST /api/shares` — **no new API**.
 
-### Toggle the five Settings switches
+The landing page shows a monospace preview with one-click copy, plus `.txt` download. Extract codes work like any other share. Handy for code snippets, logs, or notes when people search for a private Pastebin on Cloudflare R2.
 
-1. Open `#/settings` from the account menu.
-2. The five switches are WebDAV, MCP, API Key, Sites, and Image host (all default on). Stored files are not deleted when a switch is off.
-3. MCP depends on API Key: if Key is off, `/mcp` is 404 even if MCP is on. Sites and image-host public URLs also need `SITES_HOST`.
+From scripts: `PUT /webdav/.../note.txt` then `POST /api/shares`; `Content-Type: text/plain` shares get the paste landing automatically.
 
-### Mount WebDAV with rclone (optional)
 
-1. In rclone: `rclone config` → New remote → type `webdav` → URL `https://<your-domain.com>/webdav` → vendor `other` → user/pass = your Pages `WEBDAV_USERNAME` / `WEBDAV_PASSWORD`.
-2. Leave the WebDAV switch on in `#/settings`.
-3. `rclone ls davflare:` (or whatever you named the remote) should list the drive root.
+## Free R2 backup in 10 minutes (scheduled sync)
 
-## Deploy
+Use existing `davflare-cli` sync — no new APIs.
 
-One-click:
+1. `npm i -g davflare-cli` then `davflare login --server https://<your-host>` (or set secrets `DAVFLARE_SERVER` / `DAVFLARE_KEY` in CI).
+2. Open `#/settings` → **Scheduled backup** → copy a **push** or **pull** crontab line (keys stay in `~/.config/davflare`, never in the line).
+3. `crontab -e` and paste; or copy [`agents/examples/backup-cron/github-actions-backup.yml`](agents/examples/backup-cron/github-actions-backup.yml) into your repo workflows.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/fanchenggang/Davflare)
+Samples: [`agents/examples/backup-cron/`](agents/examples/backup-cron/). Sync semantics: [cli/README.md](cli/README.md).
 
-You need a [Cloudflare](https://dash.cloudflare.com/) account with a payment method and R2 activated (create at least one bucket).
 
-After the first deploy:
+## Software download page in 10 minutes (“Releases on R2”)
 
-1. Bind your R2 bucket to the `BUCKET` variable
-2. Set `WEBDAV_USERNAME` and `WEBDAV_PASSWORD`
-3. Optional: `WEBDAV_PUBLIC_READ=1` for public read; `TRASH_RETENTION_DAYS` (default `30`, `-1` disables purge)
-4. Optional static sites: bind `sites.<your-domain>` to this same Pages project and set `SITES_HOST=sites.<your-domain>`
-5. Retry deploy so the binding and env vars apply
-6. Optional: add a custom domain for the drive UI
+Select a folder of installers / zips → **Publish as download page**. Davflare copies files into `sites/{slug}/`, writes a page with **filename, size, SHA-256**, and optionally renders a sibling `README.md` as release notes. Copy `https://<SITES_HOST>/{slug}/`. Reuses the existing static-site publish flow — **no new API**.
 
-### Manual Cloudflare Pages
+1. Deploy with `SITES_HOST`, leave **Sites** on.
+2. In the file manager, open a folder of `.zip` / `.exe` / `.dmg` / … (or select the folder) → **Publish as download page**.
+3. Copy `https://<SITES_HOST>/{slug}/` and share it.
 
-- Framework preset: **None (React CRA, not Docusaurus)**
-- Output directory: `build`
-- Then bind `BUCKET`, set the env vars above, and retry deploy
+Distinct from public directory, album, docs, podcast RSS, and nav site. Sample: [`agents/examples/folder-downloads/`](agents/examples/folder-downloads/).
 
-### Wrangler CLI
+## PDF library / ebook bookshelf in 10 minutes
 
-`wrangler.toml` binds R2 as `BUCKET` (default bucket name `webdav`). Change `bucket_name` to your bucket if needed.
+Select a folder of PDFs (optional EPUBs) → **Publish as PDF library**. Davflare copies files into `sites/{slug}/`, builds a bookshelf page with **filename, size, open-in-browser / download**; existing thumbnails become covers. Copy `https://<SITES_HOST>/{slug}/`. Reuses the existing static-site publish flow — **no new API**.
 
-```bash
-npm run build
-npx wrangler pages deploy build
-```
+1. Deploy with `SITES_HOST` and keep **Sites** enabled.
+2. In the file manager, open a folder of `.pdf` / `.epub` (or select the folder) → **Publish as PDF library**.
+3. Copy `https://<SITES_HOST>/{slug}/` and share it.
 
-## WebDAV
+Distinct from download page, docs site, album, podcast RSS, public directory, and nav site. Sample: [`agents/examples/folder-bookshelf/`](agents/examples/folder-bookshelf/).
 
-Endpoint: `https://<your-domain.com>/webdav`
+## Podcast RSS in 10 minutes
 
-Use any WebDAV client (for example [Cx File Explorer](https://play.google.com/store/apps/details?id=com.cxinventor.file.explorer) or [BD File Manager](https://play.google.com/store/apps/details?id=com.liuzho.file.explorer)). Fill in the endpoint plus the username and password you set.
+Select a folder of audio/video files → **Publish as podcast / RSS**. Davflare copies media into `sites/{slug}/`, writes **RSS 2.0** `feed.xml` (enclosures on `SITES_HOST`), and a simple list player page. Reuses the existing static-site publish flow — **no new API**.
 
-Cloudflare Workers limit a single PUT to **128 MB**. Oversized PUTs return **HTTP 413** (Chinese message: use the web uploader). Upload large files through the web UI, which supports chunked uploads.
+1. Deploy with `SITES_HOST`, leave **Sites** on.
+2. In the file manager, open a folder of `.mp3` / `.m4a` / `.mp4` / … (or select the folder) → **Publish as podcast / RSS**.
+3. Copy `https://<SITES_HOST>/{slug}/feed.xml` into Apple Podcasts / AntennaPod / Overcast / …
 
-The in-app WebDAV panel shows URL, username, and whether public-read is on. It does **not** display the password.
+Distinct from album, docs site, public directory, and nav site. Sample: [`agents/examples/podcast-rss/`](agents/examples/podcast-rss/).
 
-## Open API
+## Phone upload in 30 seconds (iOS Shortcuts / Android)
 
-Create keys in the web UI (「API」 / 「开放接口」). Auth: `Authorization: Bearer <apiKey>` or `X-Api-Key: <apiKey>`. Full request examples: [Open API docs](docs/API.md).
+From the Share Sheet, drop a photo or file into free R2. Open `#/settings` → **Phone upload (iOS Shortcuts / Android)**: copy the filled-in upload URL / auth headers, build one iOS Shortcut (or paste curl into Android HTTP Shortcuts). Reuses existing `POST /api/upload` (drive folder) and `POST /api/images` (public CDN) — **no new API / MCP**.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET / PATCH | `/api/config` | Session: username, public-read, sitesHost, feature flags. PATCH is Basic-only |
-| GET / POST / DELETE | `/api/images` | Image host (session or API key): list, upload, delete. Public bytes on `SITES_HOST /i/{id}` |
-| GET / POST / DELETE | `/api/keys` | Create, list, and revoke keys (session auth) |
-| POST / PUT / DELETE | `/api/upload` | Upload a file (multipart, raw body, overwrite, or chunked >100MB) |
-| GET | `/api/list` | Depth-1 folder listing (size, uploaded, etag) |
-| GET | `/api/download` | Download one file (Range / 206 resume) |
-| POST | `/api/mkdir` | Create a folder (parents auto-created) |
-| POST | `/api/rename` | Rename or move a file or folder |
-| POST | `/api/copy` | Copy a file |
-| GET | `/api/stat` | Object metadata |
-| GET | `/api/search` | Filename substring search |
-| POST | `/api/backup` | Rename remote to `name.conflict-<UTC>` before overwrite |
-| DELETE | `/api/delete` | Hard delete, or `soft=1` to trash |
-| POST | `/api/shares` | Share a file or folder (folder → zip) |
-| GET / POST / DELETE | `/api/sites` | List, SPA-config, or delete static sites |
-| POST | `/mcp` | Remote MCP (JSON-RPC 2.0; same API keys; 21 tools) |
+Distinct from WebDAV mount, PicGo/ShareX, paste-screenshot image host, and file-request collect links.
 
-Same keys work for a bidirectional sync client (local wins; backup remote on conflict). Details in the [API docs](docs/API.md).
+Sample: [`agents/examples/mobile-upload/`](agents/examples/mobile-upload/).
 
-`GET /api/config` (session) returns username, public-read, `sitesHost`, and the five feature flags. `PATCH /api/config` updates flags and is **web session (Basic) only** — API keys cannot change switches.
+## Paste a screenshot, get a CDN link in two seconds
 
-## Feature switches
+In the **file manager**, **`#/images`**, or **`#/settings`** (Image host clients card), press **Ctrl/Cmd+V** with a screenshot on the clipboard. Davflare uploads via existing `POST /api/images` — **no new API** — then toasts a one-click copy of `https://<SITES_HOST>/i/{id}`. In the file manager the same paste also queues the file into the current folder.
 
-Owner-only Settings (`#/settings`, account menu) persist five flags in R2 at `_$flaredrive$/config.json` (survive deploys; not set in `wrangler.toml`). Default: all **on**.
+Text Quick paste stays on the toolbar button (clipboard text → share). Image paste never opens the text Paste dialog.
 
-| Switch | Off means |
+Sample notes: [`agents/examples/paste-image-host/`](agents/examples/paste-image-host/).
+
+## Markdown image host in 10 minutes
+
+Turn your R2 bucket into a private Markdown image host (PicGo / ShareX / Typora). Reuses `POST /api/images` — **no new APIs**.
+
+1. Deploy with `SITES_HOST`, leave **API Key** and **Image host** on, create a key (`fd_…`).
+2. Open `#/settings` → **Image host clients**:
+   - **ShareX** — download `.sxcu`, replace `YOUR_API_KEY`, import.
+   - **Typora** — copy the one-line Custom Command curl (replace the key; `$1` is the file).
+   - **PicGo / PicList** — install [`picgo-plugin-davflare`](picgo-plugin-davflare/) (local folder, or `picgo install picgo-plugin-davflare` after the owner publishes to npm).
+3. Upload a test image (or **Ctrl/Cmd+V** a screenshot in the file manager / `#/images` / Settings); public URL is `https://<SITES_HOST>/i/{id}`.
+
+Details: [docs/sites.md#markdown-image-host-in-10-minutes](docs/sites.md#markdown-image-host-in-10-minutes) · [`agents/examples/image-host-export/`](agents/examples/image-host-export/) · [`picgo-plugin-davflare/`](picgo-plugin-davflare/).
+
+
+## Documentation
+
+| Topic | Link |
 | --- | --- |
-| WebDAV | Hide the WebDAV button/panel. Clients cannot mount `/webdav` (404). The web file manager still uses session (Basic) I/O. |
-| MCP | `POST /mcp` → 404; hide MCP copy in the API panel. |
-| API Key | Hide key management. Bearer / `X-Api-Key` Open API calls fail (401). Session APIs keep working. **MCP also becomes 404/unusable** because it authenticates with API keys. |
-| Sites | Hide `#/sites`. Slug sites on `SITES_HOST` 404. Objects under `sites/` are not deleted. |
-| Image host | Hide the image-host UI. `/i/*` on `SITES_HOST` 404. Stored images are not deleted. |
-
-`SITES_HOST` empty still turns public hosting off at the infra level. The Sites / Image host switches are extra product toggles when that host is bound.
-
-## MCP
-
-Same-origin Model Context Protocol (Streamable HTTP) at `/mcp`. Auth is the same API key as the Open API (`Authorization: Bearer <apiKey>` or `X-Api-Key`). **MCP depends on API Key: if the API Key switch is off, MCP is unusable even if the MCP switch is on.**
-
-Tools (21): `list`, `upload`, `download`, `mkdir`, `delete`, `search`, `move`, `copy`, `stat`, `share_create`, `share_list`, `share_revoke`, `sites_list`, `sites_config`, `sites_delete`, `pull`, `push`, `publish_site`, `image_upload`, `image_list`, `image_delete`.
-
-Uploads up to 1 MiB go inline; larger content is auto-chunked (cap **25 MB**). Bigger files: web UI or `davflare-cli`. Downloads over 1 MiB page with `part` / `partSize`. Default `delete` is trash; `hard=true` permanently deletes. Publish a static site by uploading into `sites/{slug}/` (or `publish_site` from a drive folder), then `sites_config` if you need SPA fallback. `pull` / `push` walk `agents/…` (merge: project > agent > global). Details: [docs/API.md](docs/API.md).
-
-Cursor (`mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "davflare": {
-      "url": "https://<your-domain.com>/mcp",
-      "headers": {
-        "Authorization": "Bearer <apiKey>"
-      }
-    }
-  }
-}
-```
-
-## Static sites
-
-Public HTML from `sites/{slug}/` on a **separate hostname** (`SITES_HOST`). Same Worker, Host routing — not `/sites` on the drive origin.
-
-In the drive UI, **Sites** (`#/sites`) lists each slug with stats, one-click zip deploy, SPA toggle, and delete. MCP `sites_list` / `sites_config` / `sites_delete` wrap the same `/api/sites` endpoints. Details: [docs/sites.md](docs/sites.md).
-
-## CLI
-
-[`davflare-cli`](cli/README.md) is the Open API command-line client: `login`, `ls`, `mkdir`, `rm`, `mv`, `cp`, `sync`. Uploads over 100 MB are chunked; downloads resume with HTTP Range. See `cli/README.md` for install, login, and sync semantics.
-
-## Extension
-
-A Chrome Manifest V3 helper that opens **your** Davflare instance. It is not on the Chrome Web Store.
-
-- Options: paste the URL of the Pages / custom-domain host you deployed. The field starts empty — there is no built-in site.
-- Toolbar click opens that URL. If it is unset, the toolbar opens Options instead.
-- The **default** package does **not** change Chrome’s new tab. Chrome treats a new-tab override as permanent for as long as `chrome_url_overrides` is in the loaded manifest — an in-extension toggle cannot undo that.
-
-Two zips on the same GitHub Release:
-
-| Zip | What it does |
-| --- | --- |
-| `davflare-extension.zip` | Toolbar + options only. Load this unless you want Davflare as the new tab. |
-| `davflare-extension-newtab.zip` | Same as default, plus a New Tab override that opens your instance. Separate download; do not expect this behavior from the default zip. |
-
-**Load unpacked (default, no new tab):** Chrome → `chrome://extensions` → Developer mode → Load unpacked → select the `extension/` folder in this repo.
-
-**Release zips:** download from [GitHub Releases](https://github.com/fanchenggang/Davflare/releases), unzip, then load unpacked. A tag (`v*` / `extension-*`) or **Actions → Release extension** attaches both zips.
-
-## Image host
-
-Upload images in the drive UI (`#/images`): drag/drop, copy the public URL or Markdown `![](url)`, list and delete. Blobs live at `_$flaredrive$/img/{id}` with an unguessable id (not the original filename). Public URL is only `https://<SITES_HOST>/i/{id}` (no scheme in `SITES_HOST`). SVG is served as a download (`Content-Disposition: attachment` + `nosniff`), never as a navigable document.
-
-On the sites host, `/i/{id}` is matched **before** slug static sites. The image-host switch is independent of the sites switch: sites off + image host on → slugs 404 but `/i/{id}` works; image host off → `/i/*` 404 even if sites is on. If `SITES_HOST` is unset, the switch can still exist but the UI tells you to bind the host first.
-
-## Agent layouts
-
-Skills, rules, and MCP snippets live on R2 under `agents/`. Repo demo: [`agents/examples/hello-site/`](agents/examples/hello-site/). v2 `pull` / `push` walk the R2 tree (or use the web UI). Merge order: project > agent > global. Never store raw API keys in `mcp.json` — use `${env:DAVFLARE_API_KEY}`. Cursor local paths: [docs/agents.md](docs/agents.md).
-
-## Development & testing
-
-```bash
-npm install
-
-npm run typecheck   # tsc --noEmit (covers src/ and functions/)
-npm test            # Jest unit tests (interactive watch)
-npm run test:ci     # Jest unit tests, single CI-friendly run
-npm run build       # production build into build/
-
-npm run test:e2e    # one-shot API regression: build → wrangler pages dev (local miniflare R2) → scripts/api-e2e.sh
-SKIP_BUILD=1 npm run test:e2e   # reuse an existing build/ for faster iterations
-```
-
-`test:e2e` creates a local `.dev.vars` (gitignored) with dev credentials if absent, boots `wrangler pages dev` on port 8788 (override with `PORT`), waits for readiness, runs the ~79-assertion suite against it, and tears the server down. Data lives in `.wrangler/state/` — delete that directory to reset the local bucket. See [TESTING.md](./TESTING.md) for the full verification history and [TEST_CASES.md](./TEST_CASES.md) for the manual GUI case library.
+| Deploy, env vars, feature switches, post-deploy `#/setup` checklist; MCP playground `#/mcp` | [docs/deploy.md](docs/deploy.md) · [docs/API.md](docs/API.md) |
+| WebDAV clients & limits; **compatibility matrix + litmus** | [docs/webdav.md](docs/webdav.md) · [docs/webdav-clients.md](docs/webdav-clients.md) |
+| Open API & MCP (incl. chat share / zip folder examples) | [docs/API.md](docs/API.md) |
+| Static sites & image host; **podcast RSS / download page / paste screenshot / PicGo / phone upload** | [docs/sites.md](docs/sites.md) · [agents/examples/podcast-rss/](agents/examples/podcast-rss/) · [agents/examples/folder-downloads/](agents/examples/folder-downloads/) · [agents/examples/folder-bookshelf/](agents/examples/folder-bookshelf/) · [agents/examples/paste-image-host/](agents/examples/paste-image-host/) · [picgo-plugin-davflare/](picgo-plugin-davflare/) · [agents/examples/image-host-export/](agents/examples/image-host-export/) · [agents/examples/mobile-upload/](agents/examples/mobile-upload/) |
+| GitHub Action — deploy a build dir to a site (`uses: fanchenggang/Davflare@main`) | [docs/sites.md#github-action-deploy-to-davflare-site](docs/sites.md#github-action-deploy-to-davflare-site) |
+| Agent layouts (`pull` / `push`); MCP one-click export; **official Agents skill** | [docs/agents.md](docs/agents.md) · [skills/davflare/](skills/davflare/) · [agents/examples/davflare-skill/](agents/examples/davflare-skill/) · [agents/examples/mcp-export/](agents/examples/mcp-export/) |
+| CLI (`davflare-cli`); scheduled backup (crontab + Actions) | [cli/README.md](cli/README.md) · [agents/examples/backup-cron/](agents/examples/backup-cron/) |
+| Chrome extension (install + bookmarks) | [extension/README.md](extension/README.md) |
+| Bookmark portability | [docs/bookmarks-portability.md](docs/bookmarks-portability.md) |
+| Testing | [TESTING.md](TESTING.md) · [TEST_CASES.md](TEST_CASES.md) |
 
 ## Acknowledgments
 
 - [longern/FlareDrive](https://github.com/longern/FlareDrive) by [longern](https://github.com/longern) — original fork; this project has been fully rewritten since. Internal object prefix is still `_$flaredrive$/`.
 - [r2-webdav](https://github.com/abersheeran/r2-webdav) by [abersheeran](https://github.com/abersheeran) — WebDAV implementation.
+- [HamHome](https://github.com/bingoYB/ham_home) by [bingoYB](https://github.com/bingoYB) — bookmark library UX was inspired by this open-source reference.
 
 ## License
 
 [MIT](./LICENSE)
+

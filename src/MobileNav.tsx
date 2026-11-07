@@ -7,11 +7,12 @@ import {
   CreateNewFolder as CreateNewFolderIcon,
   Folder as FolderIcon,
   NoteAdd as NoteAddIcon,
+  ContentPasteGo as PasteShareIcon,
 } from "@mui/icons-material";
 
 import { useTransferQueue } from "./app/transferQueue";
 import { strings } from "./app/strings";
-import { Z_INDEX } from "./app/theme";
+import { MOTION, Z_INDEX } from "./app/theme";
 
 function NavButton({
   icon,
@@ -55,7 +56,7 @@ function NavButton({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          transition: "transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)",
+          transition: `transform ${MOTION.base}ms ${MOTION.spring}`,
         },
         "@media (prefers-reduced-motion: reduce)": {
           "&:active .nav-icon": { transform: "none" },
@@ -79,6 +80,7 @@ function MobileNav({
   onUploadFolder,
   onCreateFolder,
   onOpenTextPad,
+  onOpenPasteShare,
 }: {
   visible: boolean;
   filesActive?: boolean;
@@ -87,6 +89,7 @@ function MobileNav({
   onUploadFolder: () => void;
   onCreateFolder: () => void;
   onOpenTextPad: () => void;
+  onOpenPasteShare: () => void;
 }) {
   const [uploadAnchor, setUploadAnchor] = useState<null | HTMLElement>(null);
   const [createAnchor, setCreateAnchor] = useState<null | HTMLElement>(null);
@@ -206,6 +209,16 @@ function MobileNav({
         >
           <NoteAddIcon fontSize="small" sx={{ mr: 1 }} />
           {strings.openTextPad}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setCreateAnchor(null);
+            onOpenPasteShare();
+          }}
+          data-testid="paste-share-open-mobile"
+        >
+          <PasteShareIcon fontSize="small" sx={{ mr: 1 }} />
+          {strings.pasteShareTitle}
         </MenuItem>
       </Menu>
     </>

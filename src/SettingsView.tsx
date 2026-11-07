@@ -1,17 +1,29 @@
-import React, { useState } from "react";
+import { ThemeModePreference } from "./app/prefs";
+import { useState } from "react";
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   FormControlLabel,
   Stack,
   Switch,
   Typography,
+  ToggleButton,
+  ToggleButtonGroup,
 } from "@mui/material";
+import ChecklistIcon from "@mui/icons-material/Checklist";
+import HubIcon from "@mui/icons-material/Hub";
 
 import { FeatureFlagName, FeatureFlags, useFeatures } from "./app/features";
 import { NotifyFn } from "./app/notify";
 import { strings } from "./app/strings";
+import { errorMessage } from "./app/utils";
+import BackupCronCard from "./BackupCronCard";
+import ImageHostExportCard from "./ImageHostExportCard";
+import McpExportCard from "./McpExportCard";
+import AgentsSkillCard from "./AgentsSkillCard";
+import MobileUploadCard from "./MobileUploadCard";
 
 const SWITCHES: Array<{
   key: FeatureFlagName;
@@ -25,7 +37,19 @@ const SWITCHES: Array<{
   { key: "imageHost", label: "flagImageHost", hint: "flagImageHostHint" },
 ];
 
-function SettingsView({ onNotify }: { onNotify: NotifyFn }) {
+function SettingsView({
+  onNotify,
+  themeMode,
+  onThemeModeChange,
+  onOpenSetup,
+  onOpenMcp,
+}: {
+  onNotify: NotifyFn;
+  themeMode?: ThemeModePreference;
+  onThemeModeChange?: (mode: ThemeModePreference) => void;
+  onOpenSetup?: () => void;
+  onOpenMcp?: () => void;
+}) {
   const { flags, sitesHost, updateFlags } = useFeatures();
   const [pending, setPending] = useState<FeatureFlagName | null>(null);
 
@@ -35,20 +59,50 @@ function SettingsView({ onNotify }: { onNotify: NotifyFn }) {
       await updateFlags({ [key]: value } as Partial<FeatureFlags>);
       onNotify(strings.flagSaved, "success");
     } catch (error) {
-      onNotify((error as Error).message || strings.flagSaveFailed, "error");
+      onNotify(errorMessage(error) || strings.flagSaveFailed, "error");
     } finally {
       setPending(null);
     }
   };
 
   return (
-    <Box sx={{ px: 2, py: 2, maxWidth: 640, minHeight: 0 }}>
+    <Box sx={{ px: { xs: 2, sm: 4 }, py: 3, maxWidth: 960, mx: "auto", minHeight: 0 }}>
       <Typography variant="h6" sx={{ mb: 0.5 }}>
         {strings.settingsTitle}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {strings.settingsHint}
       </Typography>
+      {onThemeModeChange && <Box sx={{ p: 2.5, mb: 3, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
+        <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{strings.appearance}</Typography>
+        <ToggleButtonGroup exclusive value={themeMode} onChange={(_, mode: ThemeModePreference | null) => mode && onThemeModeChange(mode)} size="small" aria-label={strings.theme}>
+          <ToggleButton value="system">{strings.themeSystem}</ToggleButton><ToggleButton value="light">{strings.themeLight}</ToggleButton><ToggleButton value="dark">{strings.themeDark}</ToggleButton>
+        </ToggleButtonGroup>
+      </Box>}
+      {(onOpenSetup || onOpenMcp) && (
+        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
+          {onOpenSetup && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<ChecklistIcon />}
+              onClick={onOpenSetup}
+            >
+              {strings.setupOpenFromSettings}
+            </Button>
+          )}
+          {onOpenMcp && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<HubIcon />}
+              onClick={onOpenMcp}
+            >
+              {strings.mcpPlayOpenFromSettings}
+            </Button>
+          )}
+        </Stack>
+      )}
       <Alert severity="info" sx={{ mb: 2 }}>
         {strings.mcpRequiresApiKey}
       </Alert>
@@ -60,6 +114,7 @@ function SettingsView({ onNotify }: { onNotify: NotifyFn }) {
           <Typography variant="body2">{strings.imagesHostMissingHint}</Typography>
         </Alert>
       )}
+      <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{strings.featureSettings}</Typography>
       <Stack spacing={1.5}>
         {SWITCHES.map((item) => (
           <Box
@@ -82,7 +137,7 @@ function SettingsView({ onNotify }: { onNotify: NotifyFn }) {
                   <Switch
                     checked={flags[item.key]}
                     onChange={(event) => toggle(item.key, event.target.checked)}
-                    inputProps={{ "aria-label": strings[item.label] }}
+                    slotProps={{ input: { "aria-label": strings[item.label] } }}
                   />
                 )
               }
@@ -97,6 +152,12 @@ function SettingsView({ onNotify }: { onNotify: NotifyFn }) {
             />
           </Box>
         ))}
+        <Typography variant="subtitle1" sx={{ pt: 2 }}>{strings.clientConnections}</Typography>
+        <McpExportCard onNotify={onNotify} />
+        <AgentsSkillCard onNotify={onNotify} />
+        <BackupCronCard onNotify={onNotify} />
+        <ImageHostExportCard onNotify={onNotify} />
+        <MobileUploadCard onNotify={onNotify} />
       </Stack>
     </Box>
   );

@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { vi } from "vitest";
 import { TextDecoder, TextEncoder } from "util";
 beforeAll(() => {
   (global as any).TextEncoder = TextEncoder;
@@ -18,57 +19,50 @@ import {
   dispatchMcpRequest,
   mcpJsonHasRawSecrets,
   parseJsonRpcBody,
-  type JsonRpcRequest,
   type ToolCallApis,
 } from "../../../functions/_mcp";
-
-function rpc(partial: Partial<JsonRpcRequest> & { method: string }): JsonRpcRequest {
-  const hasId = partial.hasId !== undefined ? partial.hasId : true;
-  return {
-    jsonrpc: "2.0",
-    id: hasId ? (partial.id ?? 1) : undefined,
-    method: partial.method,
-    params: partial.params,
-    hasId,
-  };
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
-}
+import { httpJsonResponse, rpc } from "../testUtils";
 
 function mockApis(overrides: Partial<ToolCallApis> = {}): ToolCallApis {
   return {
-    list: async () => jsonResponse({ items: [] }),
-    upload: async () => jsonResponse({ key: "notes.txt", overwritten: false }, 201),
+    list: async () => httpJsonResponse({ items: [] }),
+    upload: async () => httpJsonResponse({ key: "notes.txt", overwritten: false }, 201),
     download: async () => new Response("hello", { status: 200, headers: { "Content-Type": "text/plain" } }),
-    mkdir: async () => jsonResponse({ key: "folder/", created: true }, 201),
-    delete: async () => jsonResponse({ key: "notes.txt", deleted: true, soft: true }),
-    search: async () => jsonResponse({ matches: [], nextCursor: null }),
-    move: async () => jsonResponse({ from: "a", to: "b", kind: "file" }),
-    copy: async () => jsonResponse({ from: "a", to: "b", copied: true }),
-    stat: async () => jsonResponse({ key: "a.txt", kind: "file", size: 5 }),
+    zip: async () =>
+      new Response(new Uint8Array([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": 'attachment; filename="folder.zip"',
+        },
+      }),
+    mkdir: async () => httpJsonResponse({ key: "folder/", created: true }, 201),
+    delete: async () => httpJsonResponse({ key: "notes.txt", deleted: true, soft: true }),
+    search: async () => httpJsonResponse({ matches: [], nextCursor: null }),
+    move: async () => httpJsonResponse({ from: "a", to: "b", kind: "file" }),
+    copy: async () => httpJsonResponse({ from: "a", to: "b", copied: true }),
+    stat: async () => httpJsonResponse({ key: "a.txt", kind: "file", size: 5 }),
     downloadRange: async () => new Response("hello", {
       status: 206,
       headers: { "Content-Type": "application/octet-stream" },
     }),
-    uploadStart: async () => jsonResponse({ key: "big.bin", uploadId: "uid-1" }, 201),
-    uploadPart: async () => jsonResponse({ partNumber: 1, etag: "etag-1" }),
-    uploadComplete: async () => jsonResponse({ key: "big.bin", size: 10 }),
+    uploadStart: async () => httpJsonResponse({ key: "big.bin", uploadId: "uid-1" }, 201),
+    uploadPart: async () => httpJsonResponse({ partNumber: 1, etag: "etag-1" }),
+    uploadComplete: async () => httpJsonResponse({ key: "big.bin", size: 10 }),
     uploadAbort: async () => new Response(null, { status: 204 }),
-    shareCreate: async () => jsonResponse({ token: "tok-1", url: "http://x/share/tok-1" }, 201),
-    shareList: async () => jsonResponse([]),
+    shareCreate: async () => httpJsonResponse({ token: "tok-1", url: "http://x/share/tok-1" }, 201),
+    shareList: async () => httpJsonResponse([]),
     shareRevoke: async () => new Response(null, { status: 204 }),
-    sitesList: async () => jsonResponse({ sitesHost: "sites.example.com", sites: [] }),
-    sitesConfig: async () => jsonResponse({ slug: "demo", spa: true }),
-    sitesDelete: async () => jsonResponse({ slug: "demo", deleted: 2 }),
+    trashList: async () => httpJsonResponse([]),
+    trashRestore: async () => httpJsonResponse([{ trashKey: "t1", status: "restored" }]),
+    trashEmpty: async () => new Response(null, { status: 204 }),
+    sitesList: async () => httpJsonResponse({ sitesHost: "sites.example.com", sites: [] }),
+    sitesConfig: async () => httpJsonResponse({ slug: "demo", spa: true }),
+    sitesDelete: async () => httpJsonResponse({ slug: "demo", deleted: 2 }),
     sitesEnabled: async () => true,
-    imageList: async () => jsonResponse({ sitesHost: "sites.example.com", images: [] }),
+    imageList: async () => httpJsonResponse({ sitesHost: "sites.example.com", images: [] }),
     imageUpload: async () =>
-      jsonResponse(
+      httpJsonResponse(
         {
           id: "a".repeat(32),
           name: "shot.png",
@@ -80,7 +74,7 @@ function mockApis(overrides: Partial<ToolCallApis> = {}): ToolCallApis {
         },
         201
       ),
-    imageDelete: async () => jsonResponse({ id: "a".repeat(32), deleted: true }),
+    imageDelete: async () => httpJsonResponse({ id: "a".repeat(32), deleted: true }),
     imageHostEnabled: async () => true,
     ...overrides,
   };
@@ -99,11 +93,12 @@ function toolPayload(result: Awaited<ReturnType<typeof dispatchMcpRequest>>) {
 }
 
 describe("mcp protocol", () => {
-  test("tool catalog: base + search/move/copy/stat/share/sites + pull/push/publish_site", () => {
+  test("tool catalog: base + zip + search/move/copy/stat/share/trash/sites + pull/push/publish_site", () => {
     expect(MCP_TOOL_NAMES).toEqual([
       "list",
       "upload",
       "download",
+      "zip",
       "mkdir",
       "delete",
       "search",
@@ -113,6 +108,9 @@ describe("mcp protocol", () => {
       "share_create",
       "share_list",
       "share_revoke",
+      "trash_list",
+      "trash_restore",
+      "trash_empty",
       "sites_list",
       "sites_config",
       "sites_delete",
@@ -123,7 +121,7 @@ describe("mcp protocol", () => {
       "image_list",
       "image_delete",
     ]);
-    expect(MCP_TOOLS).toHaveLength(21);
+    expect(MCP_TOOLS).toHaveLength(25);
   });
 
   test("parseJsonRpcBody rejects invalid json", () => {
@@ -170,7 +168,7 @@ describe("mcp protocol", () => {
   });
 
   test("upload over the MCP cap is a tool error, not an API call", async () => {
-    const upload = jest.fn();
+    const upload = vi.fn();
     const result = await callTool(
       "upload",
       { name: "big.bin", content: "x".repeat(MCP_MAX_UPLOAD_BYTES + 1), encoding: "utf8" },
@@ -192,15 +190,15 @@ describe("mcp protocol", () => {
         upload: async () => {
           throw new Error("inline upload should not be used for >1MiB");
         },
-        uploadStart: async ({ key }) => jsonResponse({ key, uploadId: "uid-42" }, 201),
+        uploadStart: async ({ key }) => httpJsonResponse({ key, uploadId: "uid-42" }, 201),
         uploadPart: async ({ partNumber, body }) => {
           parts.push({ partNumber, body });
-          return jsonResponse({ partNumber, etag: `etag-${partNumber}` });
+          return httpJsonResponse({ partNumber, etag: `etag-${partNumber}` });
         },
         uploadComplete: async ({ uploadId, parts: completed }) => {
           expect(uploadId).toBe("uid-42");
           expect(completed).toHaveLength(2);
-          return jsonResponse({ key: "docs/big.bin", size: content.length });
+          return httpJsonResponse({ key: "docs/big.bin", size: content.length });
         },
         uploadAbort: async () => {
           throw new Error("abort should not fire on the happy path");
@@ -250,7 +248,7 @@ describe("mcp protocol", () => {
   test("download with part returns base64 slice via stat + range", () =>
     (async () => {
       const big = "A".repeat(MCP_DOWNLOAD_PART_SIZE + 10);
-      const downloadRange = jest.fn(async () =>
+      const downloadRange = vi.fn(async () =>
         new Response(big.slice(0, 100), {
           status: 206,
           headers: { "Content-Type": "application/octet-stream" },
@@ -261,7 +259,7 @@ describe("mcp protocol", () => {
         { path: "big.bin", part: 1, partSize: 100 },
         {
           stat: async () =>
-            jsonResponse({ key: "big.bin", kind: "file", size: big.length }),
+            httpJsonResponse({ key: "big.bin", kind: "file", size: big.length }),
           downloadRange,
         }
       );
@@ -285,7 +283,7 @@ describe("mcp protocol", () => {
 
   test("list tool wraps API json", async () => {
     const result = await callTool("list", { path: "" }, {
-      list: async () => jsonResponse({ items: [{ key: "a.txt", isDir: false }] }),
+      list: async () => httpJsonResponse({ items: [{ key: "a.txt", isDir: false }] }),
     });
     const body = toolPayload(result);
     expect(body.isError).toBeFalsy();
@@ -293,26 +291,107 @@ describe("mcp protocol", () => {
   });
 
   test("search/move/copy/stat forward arguments", async () => {
-    const search = jest.fn(async () => jsonResponse({ matches: [{ key: "a.txt" }] }));
+    const search = vi.fn(async () => httpJsonResponse({ matches: [{ key: "a.txt" }] }));
     const searchResult = await callTool("search", { query: "a.txt", limit: 10 }, { search });
     expect(search).toHaveBeenCalledWith({ query: "a.txt", limit: 10, cursor: undefined });
     expect(JSON.parse(toolPayload(searchResult).content[0].text).matches).toHaveLength(1);
 
-    const move = jest.fn(async () => jsonResponse({ from: "a", to: "b" }));
+    const move = vi.fn(async () => httpJsonResponse({ from: "a", to: "b" }));
     await callTool("move", { from: "a", to: "b", overwrite: true }, { move });
     expect(move).toHaveBeenCalledWith({ from: "a", to: "b", overwrite: true });
 
-    const copy = jest.fn(async () => jsonResponse({ copied: true }));
+    const copy = vi.fn(async () => httpJsonResponse({ copied: true }));
     await callTool("copy", { from: "a", to: "b" }, { copy });
     expect(copy).toHaveBeenCalledWith({ from: "a", to: "b", overwrite: undefined });
 
-    const stat = jest.fn(async () => jsonResponse({ kind: "file", size: 3 }));
+    const stat = vi.fn(async () => httpJsonResponse({ kind: "file", size: 3 }));
     await callTool("stat", { path: "a.txt" }, { stat });
     expect(stat).toHaveBeenCalledWith({ path: "a.txt" });
   });
 
+  test("zip returns base64 archive for small folders", async () => {
+    const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]);
+    const zip = vi.fn(async () =>
+      new Response(zipBytes, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": 'attachment; filename="docs.zip"',
+        },
+      })
+    );
+    const result = await callTool("zip", { path: "docs" }, { zip });
+    expect(zip).toHaveBeenCalledWith({ path: "docs" });
+    const body = toolPayload(result);
+    expect(body.isError).toBeFalsy();
+    const parsed = JSON.parse(body.content[0].text);
+    expect(parsed.encoding).toBe("base64");
+    expect(parsed.filename).toBe("docs.zip");
+    expect(parsed.size).toBe(zipBytes.byteLength);
+    expect(parsed.content).toBe(Buffer.from(zipBytes).toString("base64"));
+  });
+
+  test("zip over 1 MiB without part hints paging", async () => {
+    const big = new Uint8Array(MCP_MAX_BYTES + 10);
+    const zip = vi.fn(async () =>
+      new Response(big, {
+        status: 200,
+        headers: { "Content-Type": "application/zip" },
+      })
+    );
+    const result = await callTool("zip", { path: "big" }, { zip });
+    const body = toolPayload(result);
+    expect(body.isError).toBe(true);
+    expect(body.content[0].text).toMatch(/part=1/);
+  });
+
+  test("zip with part pages buffered archive as base64", async () => {
+    const payload = new Uint8Array(12);
+    for (let i = 0; i < payload.length; i++) payload[i] = i + 1;
+    const zip = vi.fn(async () =>
+      new Response(payload, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": "attachment; filename*=UTF-8''pack.zip",
+        },
+      })
+    );
+    const result = await callTool(
+      "zip",
+      { path: "pack", part: 2, partSize: 5 },
+      { zip }
+    );
+    const body = toolPayload(result);
+    expect(body.isError).toBeFalsy();
+    const parsed = JSON.parse(body.content[0].text);
+    expect(parsed.part).toBe(2);
+    expect(parsed.totalParts).toBe(3);
+    expect(parsed.filename).toBe("pack.zip");
+    expect(parsed.content).toBe(Buffer.from(payload.subarray(5, 10)).toString("base64"));
+  });
+
+  test("zip rejects missing path", async () => {
+    const zip = vi.fn(async () => new Response(null, { status: 200 }));
+    const missing = await callTool("zip", {}, { zip });
+    expect(toolPayload(missing).isError).toBe(true);
+    expect(zip).not.toHaveBeenCalled();
+  });
+
+  // #95: MCP zip must surface archive 400 for internal root (not empty zip).
+  test("zip rejects internal _$flaredrive$/ and bare _$flaredrive$ from archive", async () => {
+    for (const path of ["_$flaredrive$/", "_$flaredrive$"]) {
+      const zip = vi.fn(async () => new Response("禁止访问内部目录", { status: 400 }));
+      const result = await callTool("zip", { path }, { zip });
+      expect(zip).toHaveBeenCalledWith({ path });
+      const payload = toolPayload(result);
+      expect(payload.isError).toBe(true);
+      expect(payload.content[0].text).toContain("内部");
+    }
+  });
+
   test("share tools create, list, revoke", async () => {
-    const shareCreate = jest.fn(async () => jsonResponse({ token: "tok-1" }, 201));
+    const shareCreate = vi.fn(async () => httpJsonResponse({ token: "tok-1" }, 201));
     const created = await callTool(
       "share_create",
       { path: "docs/report.pdf", extractCode: "abcd", expiresInHours: 24 },
@@ -325,42 +404,87 @@ describe("mcp protocol", () => {
     });
     expect(JSON.parse(toolPayload(created).content[0].text).token).toBe("tok-1");
 
-    const shareList = jest.fn(async () => jsonResponse([{ token: "tok-1" }]));
+    const shareList = vi.fn(async () => httpJsonResponse([{ token: "tok-1" }]));
     const listed = await callTool("share_list", {}, { shareList });
     expect(shareList).toHaveBeenCalledTimes(1);
     expect(JSON.parse(toolPayload(listed).content[0].text)).toHaveLength(1);
 
-    const shareRevoke = jest.fn(async () => new Response(null, { status: 204 }));
+    const shareRevoke = vi.fn(async () => new Response(null, { status: 204 }));
     await callTool("share_revoke", { token: "tok-1" }, { shareRevoke });
     expect(shareRevoke).toHaveBeenCalledWith({ token: "tok-1" });
   });
 
   test("share_create rejects missing path and short codes are left to the API", async () => {
-    const shareCreate = jest.fn(async () => jsonResponse({ token: "t" }, 201));
+    const shareCreate = vi.fn(async () => httpJsonResponse({ token: "t" }, 201));
     const missing = await callTool("share_create", {}, { shareCreate });
     expect(toolPayload(missing).isError).toBe(true);
     expect(shareCreate).not.toHaveBeenCalled();
   });
 
+  test("trash tools list, restore, empty", async () => {
+    const trashList = vi.fn(async () =>
+      httpJsonResponse([{ trashKey: "tid-1", originalKey: "notes.txt" }])
+    );
+    const listed = await callTool("trash_list", {}, { trashList });
+    expect(trashList).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(toolPayload(listed).content[0].text)[0].trashKey).toBe("tid-1");
+
+    const trashRestore = vi.fn(async () =>
+      httpJsonResponse([{ trashKey: "tid-1", status: "restored" }])
+    );
+    const restored = await callTool(
+      "trash_restore",
+      { trashKey: "tid-1" },
+      { trashRestore }
+    );
+    expect(trashRestore).toHaveBeenCalledWith({ trashKeys: ["tid-1"] });
+    expect(JSON.parse(toolPayload(restored).content[0].text)[0].status).toBe("restored");
+
+    const trashRestoreMany = vi.fn(async () =>
+      httpJsonResponse([{ trashKey: "a", status: "restored" }])
+    );
+    await callTool(
+      "trash_restore",
+      { trashKeys: ["a", "b"] },
+      { trashRestore: trashRestoreMany }
+    );
+    expect(trashRestoreMany).toHaveBeenCalledWith({ trashKeys: ["a", "b"] });
+
+    const trashEmpty = vi.fn(async () => new Response(null, { status: 204 }));
+    await callTool("trash_empty", {}, { trashEmpty });
+    expect(trashEmpty).toHaveBeenCalledWith({ all: true });
+
+    const trashEmptySome = vi.fn(async () => new Response(null, { status: 204 }));
+    await callTool("trash_empty", { trashKeys: ["tid-1"] }, { trashEmpty: trashEmptySome });
+    expect(trashEmptySome).toHaveBeenCalledWith({ trashKeys: ["tid-1"] });
+  });
+
+  test("trash_restore rejects missing trashKey", async () => {
+    const trashRestore = vi.fn(async () => httpJsonResponse([]));
+    const missing = await callTool("trash_restore", {}, { trashRestore });
+    expect(toolPayload(missing).isError).toBe(true);
+    expect(trashRestore).not.toHaveBeenCalled();
+  });
+
   test("sites tools list/config/delete", async () => {
-    const sitesList = jest.fn(async () =>
-      jsonResponse({ sitesHost: "sites.example.com", sites: [{ slug: "demo", spa: false }] })
+    const sitesList = vi.fn(async () =>
+      httpJsonResponse({ sitesHost: "sites.example.com", sites: [{ slug: "demo", spa: false }] })
     );
     const listed = await callTool("sites_list", {}, { sitesList });
     expect(sitesList).toHaveBeenCalledWith({ withStats: true });
     expect(JSON.parse(toolPayload(listed).content[0].text).sites[0].slug).toBe("demo");
 
-    const sitesConfig = jest.fn(async () => jsonResponse({ slug: "demo", spa: true }));
+    const sitesConfig = vi.fn(async () => httpJsonResponse({ slug: "demo", spa: true }));
     await callTool("sites_config", { slug: "demo", spa: true }, { sitesConfig });
     expect(sitesConfig).toHaveBeenCalledWith({ slug: "demo", spa: true });
 
-    const sitesDelete = jest.fn(async () => jsonResponse({ slug: "demo", deleted: 3 }));
+    const sitesDelete = vi.fn(async () => httpJsonResponse({ slug: "demo", deleted: 3 }));
     await callTool("sites_delete", { slug: "demo", purge: true }, { sitesDelete });
     expect(sitesDelete).toHaveBeenCalledWith({ slug: "demo", purge: true });
   });
 
   test("sites_config requires slug and spa", async () => {
-    const sitesConfig = jest.fn(async () => jsonResponse({ slug: "demo", spa: true }));
+    const sitesConfig = vi.fn(async () => httpJsonResponse({ slug: "demo", spa: true }));
     const missing = await callTool("sites_config", { slug: "demo" }, { sitesConfig });
     expect(toolPayload(missing).isError).toBe(true);
     expect(sitesConfig).not.toHaveBeenCalled();
@@ -391,13 +515,13 @@ describe("mcp protocol", () => {
       "agents/cursor/rules/typescript.mdc": "agent-rule",
       "agents/cursor/Davflare/skills/pages-deploy/SKILL.md": "project-skill",
     };
-    const list = jest.fn(async ({ path }: { path: string }) => {
+    const list = vi.fn(async ({ path }: { path: string }) => {
       const folder = path.replace(/\/+$/, "");
       const items = trees[folder];
       if (!items) return new Response("目录不存在", { status: 404 });
-      return jsonResponse({ items });
+      return httpJsonResponse({ items });
     });
-    const download = jest.fn(async ({ path }: { path: string }) => {
+    const download = vi.fn(async ({ path }: { path: string }) => {
       const text = contents[path];
       if (!text) return new Response("missing", { status: 404 });
       return new Response(text, { status: 200, headers: { "Content-Type": "text/plain" } });
@@ -456,7 +580,7 @@ describe("mcp protocol", () => {
   });
 
   test("push rejects raw keys in mcp.json", async () => {
-    const upload = jest.fn(async () => jsonResponse({ key: "agents/cursor/mcp/mcp.json" }, 201));
+    const upload = vi.fn(async () => httpJsonResponse({ key: "agents/cursor/mcp/mcp.json" }, 201));
     const rejected = await callTool(
       "push",
       {
@@ -520,12 +644,12 @@ describe("mcp protocol", () => {
       ],
       "draft/hello/css": [{ key: "draft/hello/css/app.css", name: "app.css", isDir: false }],
     };
-    const list = jest.fn(async ({ path }: { path: string }) => {
+    const list = vi.fn(async ({ path }: { path: string }) => {
       const items = trees[path.replace(/\/+$/, "")];
       if (!items) return new Response("目录不存在", { status: 404 });
-      return jsonResponse({ items });
+      return httpJsonResponse({ items });
     });
-    const copy = jest.fn(async () => jsonResponse({ copied: true }));
+    const copy = vi.fn(async () => httpJsonResponse({ copied: true }));
     const copied = await callTool(
       "publish_site",
       { slug: "hello", source: "draft/hello" },
@@ -559,10 +683,10 @@ describe("mcp protocol", () => {
   test("image_upload/list/delete wrap /api/images and respect flag", async () => {
     const id = "a".repeat(32);
     const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-    const imageUpload = jest.fn(async (query: { name: string; body: Uint8Array }) => {
+    const imageUpload = vi.fn(async (query: { name: string; body: Uint8Array }) => {
       expect(query.name).toBe("dot.png");
       expect(query.body.byteLength).toBeGreaterThan(0);
-      return jsonResponse(
+      return httpJsonResponse(
         {
           id,
           name: query.name,
@@ -584,7 +708,7 @@ describe("mcp protocol", () => {
     expect(imageUpload).toHaveBeenCalled();
 
     const listed = await callTool("image_list", {}, {
-      imageList: async () => jsonResponse({ images: [{ id, url: payload.url, markdown: payload.markdown }] }),
+      imageList: async () => httpJsonResponse({ images: [{ id, url: payload.url, markdown: payload.markdown }] }),
       imageHostEnabled: async () => true,
     });
     expect(toolPayload(listed).content[0].text).toContain(id);
@@ -592,7 +716,7 @@ describe("mcp protocol", () => {
     const deleted = await callTool("image_delete", { id }, {
       imageDelete: async (query) => {
         expect(query.id).toBe(id);
-        return jsonResponse({ id, deleted: true });
+        return httpJsonResponse({ id, deleted: true });
       },
       imageHostEnabled: async () => true,
     });

@@ -1,4 +1,7 @@
-import { authorizeApiKey, verifyBasicAuth } from "./_apikey";
+import {
+  isSessionOrKeyAuthorized,
+  textResponse,
+} from "./_apikey";
 
 interface SearchEnv {
   BUCKET: R2Bucket;
@@ -6,20 +9,18 @@ interface SearchEnv {
   WEBDAV_PASSWORD: string;
 }
 
-// 会话（Basic）与 API key 均可搜索：MCP search 工具以密钥转发到此端点
-async function isAuthorized(request: Request, env: SearchEnv) {
-  if (verifyBasicAuth(request, env.WEBDAV_USERNAME, env.WEBDAV_PASSWORD)) {
-    return true;
-  }
-  const keyAuth = await authorizeApiKey(request, env.BUCKET);
-  return !(keyAuth instanceof Response);
-}
-
 export const onRequestGet: PagesFunction<SearchEnv> = async (context) => {
   const { request, env } = context;
 
-  if (!(await isAuthorized(request, env))) {
-    return new Response("Unauthorized", { status: 401 });
+  if (
+    !(await isSessionOrKeyAuthorized(
+      request,
+      env.BUCKET,
+      env.WEBDAV_USERNAME,
+      env.WEBDAV_PASSWORD
+    ))
+  ) {
+    return textResponse("Unauthorized", 401);
   }
 
   const url = new URL(request.url);
@@ -37,6 +38,19 @@ export const onRequestGet: PagesFunction<SearchEnv> = async (context) => {
   }
 
   const lower = query.toLowerCase();
+  // 可选 prefix：只在这个目录子树里扫（文档站图片兜底搜索用，#153），也比全盘扫便宜得多
+  const prefixRaw = (url.searchParams.get("prefix") || "").replace(/^\/+/, "");
+  // 内部目录不可搜：以前是退回全盘扫描，现在直接返回空（#158）
+  if (prefixRaw.startsWith("_$flaredrive$")) {
+    return new Response(
+      JSON.stringify({ items: [], hasMore: false, nextCursor: undefined }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  }
+  const prefix = prefixRaw || undefined;
+  // match=name：只要文件名（不含目录）与 q 完全相同（不区分大小写）的结果。
+  // 文档站图片兜底用它，常见文件名的子串命中不会把真正的结果挤出 limit（#147）。
+  const exactName = url.searchParams.get("match") === "name";
   const items: Array<Record<string, unknown>> = [];
   let cursor: string | undefined = url.searchParams.get("cursor") || undefined;
   let nextCursor: string | undefined;
@@ -50,14 +64,17 @@ export const onRequestGet: PagesFunction<SearchEnv> = async (context) => {
   while (!done) {
     const listing = await env.BUCKET.list({
       cursor,
+      prefix,
       limit: SCAN_PAGE,
-      // @ts-ignore `include` is supported by R2 but missing from this types version.
       include: ["httpMetadata", "customMetadata"],
     });
 
     for (const object of listing.objects) {
       if (object.key.startsWith("_$flaredrive$/")) continue;
-      if (!object.key.toLowerCase().includes(lower)) continue;
+      const keyLower = object.key.toLowerCase();
+      if (exactName) {
+        if (keyLower.slice(keyLower.lastIndexOf("/") + 1) !== lower) continue;
+      } else if (!keyLower.includes(lower)) continue;
 
       items.push({
         key: object.key,

@@ -2,6 +2,7 @@ import { authorizeApiKey } from "./api/_apikey";
 import { featureDisabledResponse, loadFeatureFlags } from "./_flags";
 import { onRequestPost as copyOnPost } from "./api/copy";
 import { onRequestDelete as deleteOnDelete } from "./api/delete";
+import { onRequestGet as archiveOnGet } from "./api/archive";
 import { onRequestGet as downloadOnGet } from "./api/download";
 import { onRequestGet as listOnGet } from "./api/list";
 import { onRequestPost as mkdirOnPost } from "./api/mkdir";
@@ -12,6 +13,11 @@ import {
   onRequestGet as sharesOnGet,
   onRequestPost as sharesOnPost,
 } from "./api/shares";
+import {
+  onRequestDelete as trashOnDelete,
+  onRequestGet as trashOnGet,
+  onRequestPost as trashOnPost,
+} from "./api/trash";
 import {
   onRequestDelete as sitesOnDelete,
   onRequestGet as sitesOnGet,
@@ -78,15 +84,20 @@ function cloneApiRequest(
   url: URL,
   init?: { body?: BodyInit; headers?: Record<string, string> }
 ) {
-  const headers = new Headers(original.headers);
-  headers.delete("content-length");
+  // 以普通对象透传头部：Headers 实例在部分运行时（jsdom）会被特殊过滤，
+  // 记录初始化语义在 undici/Workers 之间一致，且覆盖写入更可控。
+  const headers: Record<string, string> = {};
+  original.headers.forEach((value, key) => {
+    if (key === "content-length") return;
+    headers[key.toLowerCase()] = value;
+  });
   if (init?.headers) {
     for (const [key, value] of Object.entries(init.headers)) {
-      headers.set(key, value);
+      headers[key.toLowerCase()] = value;
     }
   }
   const hasBody = init?.body !== undefined && method !== "GET" && method !== "HEAD";
-  if (!hasBody) headers.delete("content-type");
+  if (!hasBody) delete headers["content-type"];
   return new Request(url.toString(), {
     method,
     headers,
@@ -98,7 +109,7 @@ function withRequest<T extends { BUCKET: R2Bucket }>(
   context: McpContext,
   request: Request
 ): EventContext<T, any, any> {
-  // MCP 流程已通过 API key 鉴权；shares/sites handler 的 Basic 凭据字段在
+  // MCP 流程已通过 API key 鉴权；shares/sites/trash handler 的 Basic 凭据字段在
   // 该分支下仅用于"是否同时允许会话"的判定，缺失时安全跳过。
   return Object.assign({}, context, { request }) as unknown as EventContext<
     T,
@@ -136,6 +147,12 @@ function makeApis(context: McpContext): ToolCallApis {
       url.searchParams.set("path", path);
       const request = cloneApiRequest(context.request, "GET", url);
       return downloadOnGet(withRequest(context, request));
+    },
+    async zip({ path }) {
+      const url = new URL("/api/archive", origin);
+      url.searchParams.set("path", path);
+      const request = cloneApiRequest(context.request, "GET", url);
+      return archiveOnGet(withRequest(context, request));
     },
     async mkdir({ path }) {
       const url = new URL("/api/mkdir", origin);
@@ -250,6 +267,31 @@ function makeApis(context: McpContext): ToolCallApis {
       url.searchParams.set("token", token);
       const request = cloneApiRequest(context.request, "DELETE", url);
       return sharesOnDelete(withRequest(context, request));
+    },
+    async trashList() {
+      const url = new URL("/api/trash", origin);
+      const request = cloneApiRequest(context.request, "GET", url);
+      return trashOnGet(withRequest(context, request));
+    },
+    async trashRestore({ trashKeys }) {
+      const url = new URL("/api/trash", origin);
+      url.searchParams.set("action", "restore");
+      const request = cloneApiRequest(context.request, "POST", url, {
+        body: JSON.stringify({ trashKeys }),
+        headers: { "Content-Type": "application/json" },
+      });
+      return trashOnPost(withRequest(context, request));
+    },
+    async trashEmpty({ trashKeys, all }) {
+      const url = new URL("/api/trash", origin);
+      const body: Record<string, unknown> = {};
+      if (all) body.all = true;
+      if (trashKeys) body.trashKeys = trashKeys;
+      const request = cloneApiRequest(context.request, "DELETE", url, {
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      });
+      return trashOnDelete(withRequest(context, request));
     },
     async sitesList({ withStats }) {
       const url = new URL("/api/sites", origin);

@@ -1,11 +1,30 @@
-import pLimit from "p-limit";
-
-import { authFetch, basicAuthHeader } from "./auth";
-import { FileItem, TransferTask, UploadPart } from "./types";
+import { relocateShortcuts, shortcutScope } from "./shortcuts";
+import { getApiBase, getCredentials, authFetch } from "./auth";
+import { DownloadRequest, FileItem } from "./types";
 import { basename, encodeKey } from "./utils";
 import { translate } from "./strings";
+import { isMediaPreviewable, mimeType } from "./preview";
+import { withPdfTitle } from "./pdfTitle";
 
-const WEBDAV_ENDPOINT = "/webdav/";
+import { WEBDAV_ENDPOINT } from "./uploadTransfer";
+
+// 下载入队桥：TransferQueueProvider 挂载后注册 enqueueDownload 实现。
+// 注册前（单测/极端兜底）download* 函数退回直连下载，行为与旧版一致。
+let downloadDispatcher: ((request: DownloadRequest) => void) | null = null;
+
+export function registerDownloadDispatcher(
+  dispatcher: ((request: DownloadRequest) => void) | null
+) {
+  downloadDispatcher = dispatcher;
+}
+
+function enqueueOrRun(request: DownloadRequest, legacy: () => Promise<void>) {
+  if (downloadDispatcher) {
+    downloadDispatcher(request);
+    return;
+  }
+  return legacy();
+}
 
 function decodeHrefSegment(segment: string) {
   try {
@@ -47,7 +66,8 @@ export function davHrefToKey(href: string): string {
 }
 
 function firstTag(parent: Element, localName: string): Element | undefined {
-  return parent.getElementsByTagName(localName)[0];
+  // 服务端返回带 d: 前缀的 DAV 元素；按 localName 匹配，兼容带前缀/默认/无命名空间。
+  return parent.getElementsByTagNameNS("*", localName)[0];
 }
 
 export async function fetchPath(path: string) {
@@ -66,7 +86,7 @@ export async function fetchPath(path: string) {
   const cwdKey = path.replace(/\/$/, "");
   const items: FileItem[] = [];
 
-  for (const response of Array.from(document.getElementsByTagName("response"))) {
+  for (const response of Array.from(document.getElementsByTagNameNS("*", "response"))) {
     const href = firstTag(response, "href")?.textContent ?? "";
     const key = davHrefToKey(href);
     if (!href) continue;
@@ -81,7 +101,7 @@ export async function fetchPath(path: string) {
     const resourceType = firstTag(response, "resourcetype");
     const isDir =
       contentType === "application/x-directory" ||
-      Boolean(resourceType?.getElementsByTagName("collection").length);
+      Boolean(resourceType?.getElementsByTagNameNS("*", "collection").length);
 
     items.push({
       key,
@@ -102,37 +122,37 @@ export interface SearchResponse {
   nextCursor?: string;
 }
 
-// 并发统计一批文件夹的直接子项数（惰性计数），失败的键不出现在结果里
+// 批量统计文件夹的直接子项数（惰性计数）：单次 POST /api/counts 拿回全部，
+// 失败整体返回空（调用方保留占位文案）
 export async function fetchFolderCounts(
-  keys: string[],
-  concurrency = 3
+  keys: string[]
 ): Promise<Record<string, number>> {
-  const results: Record<string, number> = {};
-  const queue = [...keys];
-  const workers = Array.from(
-    { length: Math.max(1, Math.min(concurrency, queue.length)) },
-    async () => {
-      while (queue.length) {
-        const key = queue.shift()!;
-        try {
-          results[key] = (await fetchPath(key)).length;
-        } catch {
-          // 单个失败静默，前端保留占位文案
-        }
-      }
-    }
-  );
-  await Promise.all(workers);
-  return results;
+  if (!keys.length) return {};
+  try {
+    const res = await authFetch("/api/counts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: keys.slice(0, 100) }),
+    });
+    if (!res.ok) return {};
+    const data = (await res.json()) as { counts?: Record<string, number> };
+    return data.counts ?? {};
+  } catch {
+    return {};
+  }
 }
 
 export async function searchFiles(
   query: string,
   cursor?: string,
-  limit = 100
+  limit = 100,
+  prefix?: string,
+  options?: { exactName?: boolean }
 ): Promise<SearchResponse> {
   const params: Record<string, string> = { q: query, limit: String(limit) };
   if (cursor) params.cursor = cursor;
+  if (prefix) params.prefix = prefix;
+  if (options?.exactName) params.match = "name";
   const res = await authFetch(`/api/search?${new URLSearchParams(params)}`);
   if (!res.ok) throw new Error("Search failed");
   const data = (await res.json()) as {
@@ -155,37 +175,55 @@ export async function searchFiles(
   };
 }
 
+function isTextLikeType(type: string) {
+  return (
+    type.startsWith("text/") ||
+    type === "application/json" ||
+    type.endsWith("+json") ||
+    type === "application/xml" ||
+    type.endsWith("+xml") ||
+    type.includes("javascript")
+  );
+}
+
+/**
+ * blob: URL 与网盘同源，新标签页里打开 text/html、image/svg+xml 等会带着网盘凭据
+ * （localStorage）执行脚本；文件收集链接让匿名方也能往网盘里放文件。
+ * 只有位图/音视频/PDF 原样打开，文本类一律按 text/plain 显示源码，其它类型直接下载。
+ */
+export function openableBlob(blob: Blob): Blob | null {
+  const type = mimeType(blob.type);
+  if (isMediaPreviewable({ contentType: type })) return blob;
+  if (isTextLikeType(type)) return new Blob([blob], { type: "text/plain;charset=utf-8" });
+  return null;
+}
+
 export async function openFile(key: string) {
   const res = await authFetch(`${WEBDAV_ENDPOINT}${encodeKey(key)}`);
   if (!res.ok) throw new Error(translate("openFileFailed"));
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
+  const openable = openableBlob(blob);
+  if (!openable) {
+    saveBlob(blob, basename(key) || "download");
+    return;
+  }
+  // 新标签页里的 PDF：写上文件名作为文档标题，标签页和阅读器标题栏不再显示 UUID（#149 附带问题）
+  const shown =
+    mimeType(openable.type) === "application/pdf" ? await withPdfTitle(openable, basename(key)) : openable;
+  const url = URL.createObjectURL(shown);
   window.open(url, "_blank", "noopener,noreferrer");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function downloadFile(key: string) {
-  const res = await authFetch(`${WEBDAV_ENDPOINT}${encodeKey(key)}`);
-  if (!res.ok) throw new Error(translate("downloadFailed"));
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = basename(key) || "download";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const name = basename(key) || "download";
+  return enqueueOrRun(
+    { name, downloadUrl: `${WEBDAV_ENDPOINT}${encodeKey(key)}` },
+    () => legacyDownloadFile(key, name)
+  );
 }
 
-export async function downloadArchive(keys: string[], name = "archive.zip") {
-  const res = await authFetch("/api/archive", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ keys }),
-  });
-  if (!res.ok) throw new Error((await res.text()) || translate("archiveFailed"));
-  const blob = await res.blob();
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -196,435 +234,77 @@ export async function downloadArchive(keys: string[], name = "archive.zip") {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-const THUMBNAIL_SIZE = 144;
+/** 未注册队列时的直连下载（与入队后的 processDownloadTask 保存逻辑一致）。 */
+async function legacyDownloadFile(key: string, name: string) {
+  const res = await authFetch(`${WEBDAV_ENDPOINT}${encodeKey(key)}`);
+  if (!res.ok) throw new Error(translate("downloadFailed"));
+  saveBlob(await res.blob(), name);
+}
 
-export async function generateThumbnail(file: File) {
-  const canvas = document.createElement("canvas");
-  canvas.width = THUMBNAIL_SIZE;
-  canvas.height = THUMBNAIL_SIZE;
-  var ctx = canvas.getContext("2d")!;
+/** zip 下载名：`<文件夹名>.zip`，网盘根（空键）为 `archive.zip`；与 GET /api/archive 命名一致。 */
+export function archiveNameFor(folderKey: string): string {
+  const name = basename(folderKey);
+  return name ? `${name}.zip` : "archive.zip";
+}
 
-  if (file.type.startsWith("image/")) {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-      const objectUrl = URL.createObjectURL(file);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        URL.revokeObjectURL(objectUrl);
-        fn();
-      };
-      const timer = setTimeout(
-        () => settle(() => reject(new Error("Image load timeout"))),
-        2000
-      );
-      image.onload = () => settle(() => resolve(image));
-      image.onerror = () =>
-        settle(() => reject(new Error("Image load failed")));
-      image.src = objectUrl;
-    });
-    ctx.drawImage(image, 0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
-  } else if (file.type === "video/mp4") {
-    // Generate thumbnail from video；成功/失败都必须清理超时器与 objectURL，
-    // 避免缩略图任务在 load 超时后永远悬在 pending。
-    const objectUrl = URL.createObjectURL(file);
-    try {
-      const video = await new Promise<HTMLVideoElement>((resolve, reject) => {
-        let settled = false;
-        const video = document.createElement("video");
-        video.muted = true;
-        video.playsInline = true;
-        const finish = (fn: () => void) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          fn();
-        };
-        const timer = setTimeout(
-          () => finish(() => reject(new Error("Video load timeout"))),
-          2000
-        );
-        video.onerror = () =>
-          finish(() => reject(new Error("Video load failed")));
-        video.onloadeddata = async () => {
-          try {
-            await video.play();
-            video.pause();
-            video.currentTime = 0;
-            finish(() => resolve(video));
-          } catch (error) {
-            finish(() => reject(error as Error));
-          }
-        };
-        video.src = objectUrl;
-        video.load();
-      });
-      ctx.drawImage(video, 0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
-  } else if (file.type === "application/pdf") {
-    const pdfjsLib = await import(
-      // @ts-ignore
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs"
-    );
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";
-    const pdf = await pdfjsLib.getDocument(URL.createObjectURL(file)).promise;
-    const page = await pdf.getPage(1);
-    const { width, height } = page.getViewport({ scale: 1 });
-    var scale = THUMBNAIL_SIZE / Math.max(width, height);
-    const viewport = page.getViewport({ scale });
-    const renderContext = { canvasContext: ctx, viewport };
-    await page.render(renderContext).promise;
-  }
-
-  const thumbnailBlob = await new Promise<Blob>((resolve) =>
-    canvas.toBlob((blob) => resolve(blob!))
+/**
+ * POST /api/archive 多选打包。`base`（选中项所在文件夹）会让服务端把条目路径改为相对该文件夹；
+ * 不传则条目为完整网盘路径（旧行为）。
+ */
+export async function downloadArchive(keys: string[], name = "archive.zip", base?: string) {
+  return enqueueOrRun(
+    {
+      name,
+      downloadUrl: "/api/archive",
+      init: {
+        method: "POST",
+        body: JSON.stringify(base ? { keys, base } : { keys }),
+      },
+    },
+    () => legacyDownloadArchive(keys, name, base)
   );
-
-  return thumbnailBlob;
 }
 
-export async function blobDigest(blob: Blob) {
-  const digest = await crypto.subtle.digest("SHA-1", await blob.arrayBuffer());
-  const digestArray = Array.from(new Uint8Array(digest));
-  const digestHex = digestArray
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  return digestHex;
-}
-
-// 分块阈值/分块尺寸统一低于 Workers 约 100MB 单请求上限：
-// 恰好 100MB 的文件若切成一个分块会顶在请求体边缘，这里用 50MB 更安全。
-export const SIZE_LIMIT = 50 * 1000 * 1000; // 50MB
-
-// Folders already ensured this session (so we don't send redundant MKCOLs)
-const ensuredDirs = new Set<string>();
-
-export async function ensureParentDirs(remoteKey: string) {
-  const segments = remoteKey.split("/").filter(Boolean);
-  segments.pop(); // remove the file name itself
-  let current = "";
-  for (const segment of segments) {
-    current = current ? `${current}/${segment}` : segment;
-    if (ensuredDirs.has(current)) continue;
-    try {
-      await authFetch(`${WEBDAV_ENDPOINT}${encodeKey(current)}`, {
-        method: "MKCOL",
-      });
-    } catch {
-      // ignore: the folder may already exist (MKCOL returns 405 there)
-    }
-    ensuredDirs.add(current);
-  }
-}
-
-// Collects files from a drop event. Browsers that keep folder structure
-// (Chrome) populate dataTransfer.files with webkitRelativePath already set.
-// Others expose the folder as an entry, which we walk to rebuild the path.
-export async function collectFilesFromDataTransfer(
-  dt: DataTransfer
-): Promise<File[]> {
-  const files = Array.from(dt.files || []);
-  if (files.length > 0) return files;
-
-  const items = Array.from(dt.items || []);
-  if (items.length === 0) return files;
-
-  type AnyEntry = any;
-  const result: File[] = [];
-  const walk = async (entry: AnyEntry, path: string) => {
-    if (entry.isFile) {
-      const file: File = await new Promise((resolve, reject) =>
-        entry.file(resolve, reject)
-      );
-      try {
-        Object.defineProperty(file, "webkitRelativePath", {
-          value: `${path}${entry.name}`,
-          configurable: true,
-        });
-      } catch {
-        // ignore
-      }
-      result.push(file);
-    } else if (entry.isDirectory) {
-      const reader = entry.createReader();
-      const readAll = async (): Promise<AnyEntry[]> => {
-        const batch: AnyEntry[] = await new Promise((resolve, reject) =>
-          reader.readEntries(resolve, reject)
-        );
-        if (batch.length === 0) return [];
-        return [...batch, ...(await readAll())];
-      };
-      for (const child of await readAll()) {
-        await walk(child, `${path}${entry.name}/`);
-      }
-    }
-  };
-
-  for (const item of items) {
-    const entry = item.webkitGetAsEntry?.();
-    if (entry) await walk(entry, "");
-  }
-  return result;
-}
-
-export async function selectDirectoryFiles(): Promise<File[]> {
-  const picker = (window as any).showDirectoryPicker;
-
-  if (picker) {
-    try {
-      const rootHandle = await picker();
-      const files: File[] = [];
-
-      const walk = async (handle: any, path: string) => {
-        for await (const entry of handle.values()) {
-          if (entry.kind === "file") {
-            const file: File = await entry.getFile();
-            try {
-              Object.defineProperty(file, "webkitRelativePath", {
-                value: `${path}${entry.name}`,
-                configurable: true,
-              });
-            } catch {
-              // ignore
-            }
-            files.push(file);
-          } else if (entry.kind === "directory") {
-            await walk(entry, `${path}${entry.name}/`);
-          }
-        }
-      };
-
-      await walk(rootHandle, "");
-      return files;
-    } catch (error) {
-      if ((error as any)?.name === "AbortError") return [];
-      // Fall through to the webkitdirectory fallback on other failures.
-    }
-  }
-
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.webkitdirectory = true;
-    input.multiple = true;
-    input.onchange = () => resolve(Array.from(input.files || []));
-    input.oncancel = () => resolve([]);
-    input.click();
-  });
-}
-
-function xhrFetch(
-  url: RequestInfo | URL,
-  requestInit: RequestInit & {
-    signal?: AbortSignal;
-    onUploadProgress?: (progressEvent: ProgressEvent) => void;
-  }
-) {
-  return new Promise<Response>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.upload.onprogress = requestInit.onUploadProgress ?? null;
-    xhr.open(
-      requestInit.method ?? "GET",
-      url instanceof Request ? url.url : url
-    );
-    const headers = new Headers(requestInit.headers);
-    const authorization = basicAuthHeader();
-    if (authorization) headers.set("Authorization", authorization);
-    headers.forEach((value, key) => xhr.setRequestHeader(key, value));
-
-    const abort = () => {
-      xhr.abort();
-      reject(new DOMException("Aborted", "AbortError"));
-    };
-
-    if (requestInit.signal) {
-      if (requestInit.signal.aborted) {
-        abort();
-        return;
-      }
-      requestInit.signal.addEventListener("abort", abort, { once: true });
-    }
-
-    xhr.onload = () => {
-      requestInit.signal?.removeEventListener("abort", abort);
-      const parsed = new Headers();
-      const raw = xhr.getAllResponseHeaders().trim();
-      if (raw) {
-        for (const line of raw.split("\r\n")) {
-          const idx = line.indexOf(":");
-          if (idx === -1) continue;
-          const key = line.slice(0, idx).trim();
-          const value = line.slice(idx + 1).trim();
-          if (key) parsed.append(key, value);
-        }
-      }
-      const status = xhr.status;
-      if (!status) {
-        reject(new Error(translate("networkRequestFailed")));
-        return;
-      }
-      try {
-        // 204/205/304 必须使用 null body，否则 Response 构造器会抛 TypeError；
-        // onload 里的异常不会 settle Promise，任务会永远挂在 in-progress。
-        const body =
-          status === 204 || status === 205 || status === 304
-            ? null
-            : xhr.responseText;
-        resolve(new Response(body, { status, headers: parsed }));
-      } catch (error) {
-        reject(error as Error);
-      }
-    };
-    xhr.onerror = () => {
-      requestInit.signal?.removeEventListener("abort", abort);
-      reject(new Error(translate("networkRequestFailed")));
-    };
-    xhr.onabort = () => {
-      requestInit.signal?.removeEventListener("abort", abort);
-      reject(new DOMException("Aborted", "AbortError"));
-    };
-    if (
-      requestInit.body instanceof Blob ||
-      typeof requestInit.body === "string"
-    ) {
-      xhr.send(requestInit.body);
-    }
-  });
-}
-
-export async function multipartUpload(
-  key: string,
-  file: File,
-  options?: {
-    headers?: Record<string, string>;
-    signal?: AbortSignal;
-    uploadId?: string;
-    uploadedParts?: UploadPart[];
-    onUploadProgress?: (progressEvent: {
-      loaded: number;
-      total: number;
-    }) => void;
-    onState?: (state: {
-      uploadId: string;
-      uploadedParts: UploadPart[];
-      loaded: number;
-    }) => void;
-  }
-) {
-  const headers = options?.headers || {};
-  headers["content-type"] = file.type;
-
-  let uploadId = options?.uploadId;
-  const uploadedParts: UploadPart[] = [...(options?.uploadedParts || [])];
-  const done = new Set(uploadedParts.map((part) => part.partNumber));
-  const totalChunks = Math.ceil(file.size / SIZE_LIMIT) || 1;
-  const partsLoaded = Array.from({ length: totalChunks + 1 }, () => 0);
-
-  for (const part of uploadedParts) {
-    const start = (part.partNumber - 1) * SIZE_LIMIT;
-    const end = Math.min(part.partNumber * SIZE_LIMIT, file.size);
-    partsLoaded[part.partNumber] = Math.max(0, end - start);
-  }
-
-  const emitProgress = (persist = false) => {
-    const loaded = partsLoaded.reduce((a, b) => a + b, 0);
-    options?.onUploadProgress?.({ loaded, total: file.size });
-    if (persist && uploadId) {
-      options?.onState?.({
-        uploadId,
-        uploadedParts: [...uploadedParts],
-        loaded,
-      });
-    }
-  };
-  emitProgress(true);
-
-  if (!uploadId) {
-    const uploadResponse = await authFetch(`/webdav/${encodeKey(key)}?uploads`, {
-      headers,
-      method: "POST",
-    });
-    if (!uploadResponse.ok) {
-      throw new Error((await uploadResponse.text()) || translate("multipartCreateFailed"));
-    }
-    const created = await uploadResponse.json<{ uploadId: string }>();
-    uploadId = created.uploadId;
-    options?.onState?.({
-      uploadId,
-      uploadedParts: [...uploadedParts],
-      loaded: partsLoaded.reduce((a, b) => a + b, 0),
-    });
-  }
-
-  const remaining = Array.from({ length: totalChunks }, (_, i) => i + 1).filter(
-    (partNumber) => !done.has(partNumber)
-  );
-
-  const limit = pLimit(2);
-  const promises = remaining.map((i) =>
-    limit(async () => {
-      if (options?.signal?.aborted) {
-        throw new DOMException("Aborted", "AbortError");
-      }
-      const chunk = file.slice((i - 1) * SIZE_LIMIT, i * SIZE_LIMIT);
-      const searchParams = new URLSearchParams({
-        partNumber: i.toString(),
-        uploadId: uploadId!,
-      });
-      const uploadUrl = `/webdav/${encodeKey(key)}?${searchParams}`;
-
-      const uploadPart = () =>
-        xhrFetch(uploadUrl, {
-          method: "PUT",
-          headers,
-          body: chunk,
-          signal: options?.signal,
-          onUploadProgress: (progressEvent) => {
-            partsLoaded[i] = progressEvent.loaded;
-            emitProgress();
-          },
-        });
-
-      const retryReducer = (acc: Promise<Response>) =>
-        acc
-          .then((res) => {
-            const retryAfter = res.headers.get("retry-after");
-            if (!retryAfter) return res;
-            return uploadPart();
-          })
-          .catch(uploadPart);
-      const response = await [1, 2].reduce(retryReducer, uploadPart());
-      if (!response.ok) {
-        throw new Error((await response.text()) || translate("partUploadFailed", { n: i }));
-      }
-      const etag = response.headers.get("etag");
-      if (!etag) throw new Error(translate("partMissingEtag", { n: i }));
-      const finished = { partNumber: i, etag };
-      uploadedParts.push(finished);
-      done.add(i);
-      partsLoaded[i] = chunk.size;
-      emitProgress(true);
-      return finished;
-    })
-  );
-  await Promise.all(promises);
-
-  uploadedParts.sort((a, b) => a.partNumber - b.partNumber);
-  const completeParams = new URLSearchParams({ uploadId });
-  const response = await authFetch(`/webdav/${encodeKey(key)}?${completeParams}`, {
+async function legacyDownloadArchive(keys: string[], name: string, base?: string) {
+  const res = await authFetch("/api/archive", {
     method: "POST",
-    body: JSON.stringify({ parts: uploadedParts }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(base ? { keys, base } : { keys }),
   });
-  if (!response.ok) throw new Error(await response.text());
-  return response;
+  if (!res.ok) throw new Error((await res.text()) || translate("archiveFailed"));
+  saveBlob(await res.blob(), name);
+}
+
+/** 单个文件夹下载：与 `GET /api/archive?path=` 一致——`<文件夹名>.zip`，条目相对该文件夹。 */
+export async function downloadFolderArchive(folderKey: string) {
+  const key = folderKey.replace(/\/+$/, "");
+  return enqueueOrRun(
+    {
+      name: archiveNameFor(key),
+      downloadUrl: `/api/archive?path=${encodeURIComponent(`${key}/`)}`,
+    },
+    () => legacyDownloadFolderArchive(key)
+  );
+}
+
+async function legacyDownloadFolderArchive(key: string) {
+  const res = await authFetch(`/api/archive?path=${encodeURIComponent(`${key}/`)}`);
+  if (!res.ok) throw new Error((await res.text()) || translate("archiveFailed"));
+  saveBlob(await res.blob(), archiveNameFor(key));
+}
+
+/**
+ * 多选下载：选中全在当前文件夹 `cwd` 下时，zip 名为 `<cwd 名>.zip`（根目录为 archive.zip），
+ * 条目相对 `cwd`；跨文件夹（如全局搜索结果）时退回完整路径 + archive.zip。
+ */
+export async function downloadSelectionArchive(keys: string[], cwd: string) {
+  const base = cwd && keys.every((key) => key.startsWith(cwd)) ? cwd : "";
+  return downloadArchive(keys, archiveNameFor(base), base || undefined);
 }
 
 export async function copyPaste(source: string, target: string, move = false) {
+  const owner = move ? getCredentials() : null;
+  const ownerScope = owner ? shortcutScope(getApiBase(), owner.username) : null;
   const uploadUrl = `${WEBDAV_ENDPOINT}${encodeKey(source)}`;
   const destinationUrl = new URL(
     `${WEBDAV_ENDPOINT}${encodeKey(target)}`,
@@ -637,6 +317,7 @@ export async function copyPaste(source: string, target: string, move = false) {
   if (!response.ok) {
     throw new Error(move ? translate("moveFailed") : translate("copyFailed2"));
   }
+  if (ownerScope) relocateShortcuts(ownerScope, source, target);
 }
 
 export async function createFolder(cwd: string, folderName: string) {
@@ -649,71 +330,5 @@ export async function createFolder(cwd: string, folderName: string) {
   if (!response.ok) throw new Error(translate("createFolderFailed"));
 }
 
-export async function processTransferTask({
-  task,
-  onTaskProgress,
-  onTaskState,
-  signal,
-}: {
-  task: TransferTask;
-  onTaskProgress?: (event: { loaded: number; total: number }) => void;
-  onTaskState?: (patch: Partial<TransferTask>) => void;
-  signal?: AbortSignal;
-}) {
-  const { remoteKey, file } = task;
-  if (task.type !== "upload" || !file) throw new Error("Invalid task");
-  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  let thumbnailDigest = null;
 
-  await ensureParentDirs(remoteKey);
-
-  if (
-    file.type.startsWith("image/") ||
-    file.type === "video/mp4" ||
-    file.type === "application/pdf"
-  ) {
-    try {
-      const thumbnailBlob = await generateThumbnail(file);
-      const digestHex = await blobDigest(thumbnailBlob);
-
-      const thumbnailUploadUrl = `/webdav/_$flaredrive$/thumbnails/${digestHex}.png`;
-      try {
-        await authFetch(thumbnailUploadUrl, {
-          method: "PUT",
-          body: thumbnailBlob,
-        });
-        thumbnailDigest = digestHex;
-      } catch (error) {
-        console.log(`Upload ${digestHex}.png failed`);
-      }
-    } catch (error) {
-      console.log(`Generate thumbnail failed`);
-    }
-  }
-
-  const headers: { "fd-thumbnail"?: string } = {};
-  if (thumbnailDigest) headers["fd-thumbnail"] = thumbnailDigest;
-  if (file.size >= SIZE_LIMIT) {
-    return await multipartUpload(remoteKey, file, {
-      headers,
-      signal,
-      uploadId: task.uploadId,
-      uploadedParts: task.uploadedParts,
-      onUploadProgress: onTaskProgress,
-      onState: (state) => onTaskState?.(state),
-    });
-  } else {
-    const uploadUrl = `${WEBDAV_ENDPOINT}${encodeKey(remoteKey)}`;
-    const response = await xhrFetch(uploadUrl, {
-      method: "PUT",
-      headers,
-      body: file,
-      signal,
-      onUploadProgress: onTaskProgress,
-    });
-    if (!response.ok) {
-      throw new Error((await response.text()) || translate("uploadFailedGeneric"));
-    }
-    return response;
-  }
-}
+export * from "./uploadTransfer";

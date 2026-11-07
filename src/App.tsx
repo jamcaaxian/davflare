@@ -1,24 +1,39 @@
 import {
   Alert,
+  Box,
   Button,
   CssBaseline,
+  Drawer,
   Snackbar,
   Stack,
   ThemeProvider,
   useMediaQuery,
 } from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import WorkspaceNavigation from "./WorkspaceNavigation";
+import {
+  FolderShortcutsProvider,
+  FolderShortcut,
+  useFolderShortcuts,
+} from "./app/shortcuts";
+import { fetchPath } from "./app/transfer";
 import ApiKeysPanel from "./ApiKeysPanel";
+import CommandPalette from "./CommandPalette";
 import Header from "./Header";
 import LoginDialog from "./LoginDialog";
 import Main from "./Main";
 import TransferManager from "./TransferManager";
 import { AuthProvider, useAuth } from "./app/auth";
+import { installThumbnailCacheCleanup } from "./app/thumbnailCache";
 import { FeaturesProvider, useFeatures } from "./app/features";
 import { ClipboardProvider } from "./app/clipboard";
-import { NoticeAction, NoticeOptions, NoticeSeverity, NotifyFn } from "./app/notify";
-import { translate, useLang } from "./app/strings";
+import {
+  NoticeAction,
+  NoticeOptions,
+  NoticeSeverity,
+  NotifyFn,
+} from "./app/notify";
+import { strings, translate, useLang } from "./app/strings";
 import {
   SortPref,
   ThemeModePreference,
@@ -26,7 +41,7 @@ import {
   ViewMode,
 } from "./app/prefs";
 import { useHashRoute } from "./app/route";
-import { createAppTheme } from "./app/theme";
+import { MOTION, Z_INDEX, createAppTheme } from "./app/theme";
 import { TransferQueueProvider, useTransferQueue } from "./app/transferQueue";
 
 export interface SnackbarMessage {
@@ -40,7 +55,7 @@ export interface SnackbarMessage {
 /** error 排队；success/info 立刻顶到队首并丢掉已排队的非 error。 */
 export function enqueueSnack(
   queue: SnackbarMessage[],
-  next: SnackbarMessage
+  next: SnackbarMessage,
 ): SnackbarMessage[] {
   if (next.severity === "error") {
     return [...queue, next];
@@ -56,14 +71,17 @@ function isTypingTarget(target: EventTarget | null) {
     target instanceof HTMLElement
       ? target
       : document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+        ? document.activeElement
+        : null;
   if (!el) return false;
   const field = el.closest("input, textarea, select, [contenteditable='true']");
   if (field instanceof HTMLInputElement) {
     return !["checkbox", "radio", "button", "submit"].includes(field.type);
   }
-  if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) {
+  if (
+    field instanceof HTMLTextAreaElement ||
+    field instanceof HTMLSelectElement
+  ) {
     return true;
   }
   return Boolean(field) || el.isContentEditable;
@@ -72,7 +90,9 @@ function isTypingTarget(target: EventTarget | null) {
 function AppContent({
   themeMode,
   onThemeModeChange,
+  layout = "standalone",
 }: {
+  layout?: "standalone" | "embedded";
   themeMode: ThemeModePreference;
   onThemeModeChange: (mode: ThemeModePreference) => void;
 }) {
@@ -81,34 +101,49 @@ function AppContent({
   const { flags } = useFeatures();
   const transferQueue = useTransferQueue();
   const [route, navigate] = useHashRoute();
+  const [navOpen, setNavOpen] = useState(false);
+  const desktopNavigation = useMediaQuery("(min-width:1024px)");
+  const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
+  useEffect(() => {
+    if (desktopNavigation) setNavOpen(false);
+  }, [desktopNavigation]);
+  const { remove: removeShortcut } = useFolderShortcuts();
   const [search, setSearch] = useState("");
   const [showTransfers, setShowTransfers] = useState(false);
   const [showApiKeys, setShowApiKeys] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
   const [contentScrolled, setContentScrolled] = useState(false);
   const [snackQueue, setSnackQueue] = useState<SnackbarMessage[]>([]);
   const [snackOpen, setSnackOpen] = useState(false);
   const snackKeyRef = useRef(0);
   const currentSnack = snackQueue[0] ?? null;
-  const [view, setView] = usePersistedState<ViewMode>("flaredrive.view", "grid");
+  const [view, setView] = usePersistedState<ViewMode>(
+    "flaredrive.view",
+    "grid",
+  );
   const [sort, setSort] = usePersistedState<SortPref>("flaredrive.sort", {
     field: "name",
     order: "asc",
   });
   const searchInputRef = useRef<HTMLInputElement>(null);
   const notified = useRef(new Set<string>());
+  const shownSnackKeyRef = useRef<number | null>(null);
 
-  const pushSnack = useCallback(
-    (snack: Omit<SnackbarMessage, "key">) => {
-      snackKeyRef.current += 1;
-      const next = { ...snack, key: snackKeyRef.current };
-      setSnackQueue((queue) => enqueueSnack(queue, next));
-    },
-    []
-  );
+  const pushSnack = useCallback((snack: Omit<SnackbarMessage, "key">) => {
+    snackKeyRef.current += 1;
+    const next = { ...snack, key: snackKeyRef.current };
+    setSnackQueue((queue) => enqueueSnack(queue, next));
+  }, []);
 
-  // 队列化展示：上一条退出动画结束后再弹下一条，连续消息不再互相覆盖
+  // 队列化展示：上一条退出动画结束后再弹下一条，连续消息不再互相覆盖。
+  // onExited 是队列消费点；退场期间队首仍是已展示过的消息，用 shownSnackKeyRef
+  // 挡住重开——否则 effect 会在退出动画完成前把 Snackbar 重新打开，onExited
+  // 永不触发，消息每轮 autoHideDuration 重闪一次。
   useEffect(() => {
     if (snackOpen || snackQueue.length === 0) return;
+    const head = snackQueue[0];
+    if (shownSnackKeyRef.current === head.key) return;
+    shownSnackKeyRef.current = head.key;
     setSnackOpen(true);
   }, [snackOpen, snackQueue]);
 
@@ -126,7 +161,10 @@ function AppContent({
         pushSnack({
           message: translate("uploadFailedToast", { name: task.name }),
           severity: "error",
-          action: { label: translate("transfers"), onClick: () => setShowTransfers(true) },
+          action: {
+            label: translate("transfers"),
+            onClick: () => setShowTransfers(true),
+          },
         });
       }
     });
@@ -138,23 +176,62 @@ function AppContent({
         message,
         severity,
         action: options?.action,
-        duration: options?.duration ?? (severity === "error" ? ERROR_SNACK_MS : undefined),
+        duration:
+          options?.duration ??
+          (severity === "error" ? ERROR_SNACK_MS : undefined),
       });
     },
-    [pushSnack]
+    [pushSnack],
+  );
+
+  const goTo = (next: Parameters<typeof navigate>[0]) => {
+    navigate(next);
+    setSearch("");
+    setNavOpen(false);
+  };
+  const openShortcut = async (item: FolderShortcut) => {
+    setNavOpen(false);
+    try {
+      await fetchPath(item.path);
+      goTo({ kind: "folder", path: item.path });
+    } catch {
+      onNotify(strings.shortcutUnavailable, "error", {
+        action: {
+          label: strings.removeShortcut,
+          onClick: () => removeShortcut(item.path),
+        },
+      });
+    }
+  };
+  const navigation = (
+    <WorkspaceNavigation
+      route={route}
+      navigate={goTo}
+      onOpenShortcut={openShortcut}
+    />
   );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.key === "Process") return;
-      if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) {
-        return;
-      }
       const cmdK =
         (event.key === "k" || event.key === "K") &&
         (event.metaKey || event.ctrlKey);
-      const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
-      if (cmdK || slash) {
+      if (cmdK) {
+        // 命令面板快捷键即使在输入框聚焦时也要生效，故先于 isTypingTarget 判断
+        event.preventDefault();
+        setShowPalette(true);
+        return;
+      }
+      if (
+        isTypingTarget(event.target) ||
+        isTypingTarget(document.activeElement)
+      ) {
+        return;
+      }
+      const slash =
+        event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (slash) {
         event.preventDefault();
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
@@ -165,8 +242,31 @@ function AppContent({
   }, []);
 
   return (
-    <Stack sx={{ height: "100%", minHeight: 0, overflow: "hidden", backgroundColor: "background.default" }}>
+    <Stack
+      sx={{
+        height: "100%",
+        minHeight: 0,
+        overflow: "hidden",
+        backgroundColor: "background.default",
+      }}
+    >
+      <Button
+        href="#main-content"
+        sx={{
+          position: "absolute",
+          left: 16,
+          top: -48,
+          zIndex: Z_INDEX.dragOverlay,
+          transition: `top ${MOTION.fast}ms ease`,
+          "&:focus-visible": { top: 8 },
+        }}
+      >
+        {strings.skipToContent}
+      </Button>
       <Header
+        onOpenNavigation={
+          layout === "standalone" ? () => setNavOpen(true) : undefined
+        }
         search={search}
         onSearchChange={setSearch}
         searchInputRef={searchInputRef}
@@ -179,26 +279,70 @@ function AppContent({
         onThemeModeChange={onThemeModeChange}
         elevated={contentScrolled}
       />
-      <Main
-        search={search}
-        onSearchChange={setSearch}
-        onNotify={onNotify}
-        view={view}
-        onViewChange={setView}
-        sort={sort}
-        onSortChange={setSort}
-        route={route}
-        navigate={navigate}
-        onOpenApi={() => flags.apiKey && setShowApiKeys(true)}
-        onContentScroll={setContentScrolled}
-      />
+      <Box sx={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
+        {layout === "standalone" && (
+          <>
+            <Box
+              sx={{
+                display: "none",
+                "@media (min-width:1024px)": { display: "flex" },
+                flexShrink: 0,
+              }}
+            >
+              {navigation}
+            </Box>
+            <Drawer
+              open={navOpen && !desktopNavigation}
+              onClose={() => setNavOpen(false)}
+              sx={{ "@media (min-width:1024px)": { display: "none" } }}
+            >
+              {navigation}
+            </Drawer>
+          </>
+        )}
+        <Box
+          component="main"
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            flexGrow: 1,
+            minWidth: 0,
+            minHeight: 0,
+            overflow: "hidden",
+          }}
+        >
+          <Main
+            compactNavigation={layout === "embedded"}
+            themeMode={themeMode}
+            onThemeModeChange={onThemeModeChange}
+            search={search}
+            onSearchChange={setSearch}
+            onNotify={onNotify}
+            view={view}
+            onViewChange={setView}
+            sort={sort}
+            onSortChange={setSort}
+            route={route}
+            navigate={navigate}
+            onOpenApi={() => flags.apiKey && setShowApiKeys(true)}
+            onContentScroll={setContentScrolled}
+          />
+        </Box>
+      </Box>
       {username === null && <LoginDialog />}
       <Snackbar
         key={currentSnack?.key}
-        autoHideDuration={currentSnack?.duration ?? (currentSnack?.severity === "error" ? ERROR_SNACK_MS : DEFAULT_SNACK_MS)}
+        autoHideDuration={
+          currentSnack?.duration ??
+          (currentSnack?.severity === "error"
+            ? ERROR_SNACK_MS
+            : DEFAULT_SNACK_MS)
+        }
         open={snackOpen}
         onClose={() => setSnackOpen(false)}
-        TransitionProps={{ onExited: () => setSnackQueue((queue) => queue.slice(1)) }}
+        TransitionProps={{
+          onExited: () => setSnackQueue((queue) => queue.slice(1)),
+        }}
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
         sx={{ top: { xs: 64, sm: 72 } }}
       >
@@ -225,7 +369,24 @@ function AppContent({
           {currentSnack?.message}
         </Alert>
       </Snackbar>
-      <TransferManager open={showTransfers} onClose={() => setShowTransfers(false)} />
+      <TransferManager
+        open={showTransfers}
+        onClose={() => setShowTransfers(false)}
+      />
+      <CommandPalette
+        open={showPalette}
+        onClose={() => setShowPalette(false)}
+        onNavigate={navigate}
+        onNotify={onNotify}
+        onOpenTransfers={() => setShowTransfers(true)}
+        onThemeToggle={() =>
+          onThemeModeChange(
+            themeMode === "dark" || (themeMode === "system" && systemDark)
+              ? "light"
+              : "dark",
+          )
+        }
+      />
       {flags.apiKey && (
         <ApiKeysPanel
           open={showApiKeys}
@@ -237,26 +398,28 @@ function AppContent({
   );
 }
 
-function ThemedApp() {
-  const [themeMode, setThemeMode] = usePersistedState<ThemeModePreference>(
-    "flaredrive.themeMode",
-    "system"
-  );
+export interface AppProps {
+  layout?: "standalone" | "embedded";
+  themeMode?: ThemeModePreference;
+  onThemeModeChange?: (mode: ThemeModePreference) => void;
+}
+function ThemedApp(props: AppProps) {
+  const [localThemeMode, setLocalThemeMode] =
+    usePersistedState<ThemeModePreference>("flaredrive.themeMode", "system");
+  const themeMode = props.themeMode ?? localThemeMode;
+  const setThemeMode = props.onThemeModeChange ?? setLocalThemeMode;
   const systemPrefersDark = useMediaQuery("(prefers-color-scheme: dark)", {
     noSsr: true,
   });
   const effectiveMode =
-    themeMode === "system"
-      ? systemPrefersDark
-        ? "dark"
-        : "light"
-      : themeMode;
+    themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode;
   const theme = useMemo(() => createAppTheme(effectiveMode), [effectiveMode]);
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <AppContent
+        layout={props.layout}
         themeMode={themeMode}
         onThemeModeChange={setThemeMode}
       />
@@ -264,13 +427,19 @@ function ThemedApp() {
   );
 }
 
-function App() {
+function App(props: AppProps) {
+  // 退出登录清缩略图缓存要在启动时就挂上，不能等第一次加载缩略图（#184）
+  useEffect(() => {
+    installThumbnailCacheCleanup();
+  }, []);
   return (
     <AuthProvider>
       <FeaturesProvider>
         <TransferQueueProvider>
           <ClipboardProvider>
-            <ThemedApp />
+            <FolderShortcutsProvider>
+              <ThemedApp {...props} />
+            </FolderShortcutsProvider>
           </ClipboardProvider>
         </TransferQueueProvider>
       </FeaturesProvider>

@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Box,
   Button,
@@ -16,6 +16,8 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { authFetch } from "./app/auth";
 import { NotifyFn } from "./app/notify";
 import { strings, translate } from "./app/strings";
+import { errorMessage } from "./app/utils";
+import ObsidianSyncCard from "./ObsidianSyncCard";
 
 interface WebDavInfo {
   username: string;
@@ -33,7 +35,8 @@ function WebDavPanel({
 }) {
   const [info, setInfo] = useState<WebDavInfo | null>(null);
   const [loading, setLoading] = useState(false);
-  const webdavUrl = `${window.location.origin}/webdav`;
+  // 挂载地址与 Obsidian 卡片统一用带结尾斜杠的集合地址（两种写法服务端都接受）
+  const webdavUrl = `${window.location.origin}/webdav/`;
 
   useEffect(() => {
     if (!open) return;
@@ -46,7 +49,7 @@ function WebDavPanel({
         if (!canceled) setInfo(data);
       })
       .catch((error) => {
-        if (!canceled) onNotify((error as Error).message, "error");
+        if (!canceled) onNotify(errorMessage(error), "error");
       })
       .finally(() => {
         if (!canceled) setLoading(false);
@@ -148,6 +151,11 @@ function WebDavPanel({
                 {strings.copyWebDavGuide}
               </Button>
             </Box>
+            <ObsidianSyncCard
+              serverAddress={webdavUrl}
+              username={info?.username}
+              onCopy={copy}
+            />
           </Stack>
         )}
       </DialogContent>

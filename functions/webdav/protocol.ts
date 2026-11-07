@@ -1,20 +1,77 @@
-import { DOMParser } from "@xmldom/xmldom";
+// WebDAV 方法实现与请求分发；工具层在 davUtil/davXml/davLock，类型在 davTypes。
 import { utf8ToBase64 } from "../api/_apikey";
+import { applyStoredContentHardening, withUtf8Charset } from "../_contentType";
+import { acceptListingLang, renderListingPage, type ListingEntry } from "./listingPage";
+import {
+  DAV_ENDPOINT,
+  DAV_ENDPOINT_WITH_SLASH,
+  INTERNAL_PREFIX,
+  THUMBNAIL_PREFIX,
+  addThumbnailRef,
+  calcContentRange,
+  createdResponse,
+  deleteAll,
+  escapeXml,
+  getConditionalHeaders,
+  getParentPath,
+  getResourceHref,
+  hasCollectionResource,
+  isCollectionObject,
+  isCollectionPath,
+  isSameOrDescendantPath,
+  isValidThumbnailDigest,
+  listAll,
+  parseBucketPath,
+  parseDestinationPath,
+  releaseThumbnailRef,
+  thumbnailObjectKey,
+  thumbnailRefKey,
+  timingSafeEqual,
+  uploadHttpMetadata,
+} from "./davUtil";
+import {
+  DAV_NAMESPACE,
+  FLAREDRIVE_NAMESPACE,
+  fromR2Object,
+  getDeadProperty,
+  getDeadProperties,
+  getDeadPropertyKey,
+  getLivePropertyValue,
+  parsePropfindRequest,
+  parseProppatchRequest,
+  renderDavProperty,
+  renderEmptyPropertyElement,
+  renderPropstat,
+  renderPropertyElement,
+} from "./davXml";
+import {
+  VALID_LOCK_DEPTHS,
+  assertLockPermission,
+  assertRecursiveDeletePermission,
+  determineLockDepth,
+  extractLockOwner,
+  findMatchingLock,
+  getLockDetails,
+  getLockDiscovery,
+  getPreservedCustomMetadata,
+  getRequestLockTokens,
+  isProtectedProperty,
+  normalizeLockToken,
+  parseTimeout,
+  stripLockMetadata,
+  withLockMetadata,
+} from "./davLock";
+import type {
+  DavObject,
+  DeadProperty,
+  LockDetails,
+  PagesContext,
+  PropfindRequest,
+  WebDavEnv,
+} from "./davTypes";
 
-export interface WebDavEnv {
-  WEBDAV_USERNAME: string;
-  WEBDAV_PASSWORD: string;
-  WEBDAV_PUBLIC_READ?: string;
-  BUCKET: R2Bucket;
-  [binding: string]: any;
-}
+export type { WebDavEnv };
 
-type PagesContext = EventContext<WebDavEnv, string, any>;
-
-const DAV_ENDPOINT = "/webdav";
-const DAV_ENDPOINT_WITH_SLASH = "/webdav/";
-const INTERNAL_PREFIX = "_$flaredrive$/";
-const THUMBNAIL_PREFIX = "_$flaredrive$/thumbnails/";
 const DAV_CLASS = "1, 2";
 const SUPPORT_METHODS = [
   "OPTIONS",
@@ -32,956 +89,7 @@ const SUPPORT_METHODS = [
   "UNLOCK",
 ];
 
-type DavProperties = {
-  creationdate: string | undefined;
-  displayname: string | undefined;
-  getcontentlanguage: string | undefined;
-  getcontentlength: string | undefined;
-  getcontenttype: string | undefined;
-  getetag: string | undefined;
-  getlastmodified: string | undefined;
-  resourcetype: string;
-  supportedlock: string;
-  lockdiscovery: string;
-  "fd:thumbnail": string | undefined;
-};
-
-type LockDetails = {
-  token: string;
-  owner: string | undefined;
-  scope: "exclusive" | "shared";
-  depth: "0" | "infinity";
-  timeout: string;
-  expiresAt: number;
-  root: string;
-};
-
-type DeadProperty = {
-  namespaceURI: string;
-  localName: string;
-  prefix: string | null;
-  valueXml: string;
-};
-
-type PropfindRequest =
-  | { mode: "allprop" }
-  | { mode: "propname" }
-  | { mode: "prop"; properties: DeadProperty[] };
-
-type ProppatchOperation = {
-  action: "set" | "remove";
-  property: DeadProperty;
-};
-
-type DavObject = {
-  key: string;
-  size: number;
-  uploaded: Date;
-  etag: string;
-  httpMetadata?: R2HTTPMetadata;
-  customMetadata?: Record<string, string>;
-  isCollection?: boolean;
-};
-
-const DEFAULT_LOCK_TIMEOUT = 3600;
-const MAX_LOCK_TIMEOUT = 365 * 24 * 60 * 60;
-const VALID_LOCK_DEPTHS = ["0", "infinity"] as const;
-const LOCK_METADATA_KEYS = [
-  "lock_token",
-  "lock_owner",
-  "lock_scope",
-  "lock_depth",
-  "lock_timeout",
-  "lock_expires_at",
-  "lock_root",
-  "lock_records",
-];
 const INTERNAL_DELETE_FORWARD_HEADERS = ["If", "Lock-Token"] as const;
-const RAW_XML_DAV_PROPERTIES = new Set([
-  "resourcetype",
-  "supportedlock",
-  "lockdiscovery",
-]);
-const DAV_NAMESPACE = "DAV:";
-const FLAREDRIVE_NAMESPACE = "flaredrive";
-const DEAD_PROPERTY_PREFIX = "dead_property:";
-const LOCK_RECORDS_METADATA_KEY = "lock_records";
-
-function escapeXml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&apos;");
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-function parseBucketPath(context: PagesContext): [R2Bucket, string] {
-  const { request, env } = context;
-  const url = new URL(request.url);
-
-  let pathname = url.pathname;
-  if (pathname === DAV_ENDPOINT) {
-    pathname = DAV_ENDPOINT_WITH_SLASH;
-  }
-  let remainder = pathname.startsWith(DAV_ENDPOINT_WITH_SLASH)
-    ? pathname.slice(DAV_ENDPOINT_WITH_SLASH.length)
-    : "";
-  remainder = remainder.endsWith("/") ? remainder.slice(0, -1) : remainder;
-  const path = remainder
-    .split("/")
-    .map(decodePathSegment)
-    .join("/");
-
-  const driveId = url.hostname.replace(/\..*/, "");
-  const bucket = env[driveId] || env.BUCKET;
-  return [bucket, path];
-}
-
-function getResourceHref(key: string, isCollection: boolean): string {
-  if (key === "") {
-    return DAV_ENDPOINT_WITH_SLASH;
-  }
-  const encodedPath = key.split("/").map(encodeURIComponent).join("/");
-  return `${DAV_ENDPOINT_WITH_SLASH}${encodedPath}${isCollection ? "/" : ""}`;
-}
-
-function decodeResourcePath(pathname: string): string {
-  let resourcePath = pathname.slice(1);
-  resourcePath = resourcePath.endsWith("/")
-    ? resourcePath.slice(0, -1)
-    : resourcePath;
-  if (resourcePath === "") {
-    return "";
-  }
-  return resourcePath.split("/").map(decodePathSegment).join("/");
-}
-
-function getParentPath(resourcePath: string): string {
-  const normalizedPath = resourcePath.endsWith("/")
-    ? resourcePath.slice(0, -1)
-    : resourcePath;
-  return normalizedPath.split("/").slice(0, -1).join("/");
-}
-
-function isCollectionObject(object: R2Object | DavObject | null | undefined): boolean {
-  if (!object) {
-    return false;
-  }
-  return (
-    object.customMetadata?.resourcetype === "<collection />" ||
-    object.httpMetadata?.contentType === "application/x-directory" ||
-    (object as DavObject).isCollection === true
-  );
-}
-
-async function hasCollectionResource(
-  bucket: R2Bucket,
-  resourcePath: string,
-): Promise<boolean> {
-  if (resourcePath === "") {
-    return true;
-  }
-
-  const resource = await bucket.head(resourcePath);
-  if (resource !== null) {
-    if (isCollectionObject(resource)) {
-      return true;
-    }
-  }
-
-  // Folders created by other WebDAV clients may have no placeholder object.
-  // Treat a path as a collection when it has descendants.
-  const descendants = await bucket.list({
-    prefix: `${resourcePath}/`,
-    limit: 1,
-  });
-  return descendants.objects.length > 0 || descendants.delimitedPrefixes.length > 0;
-}
-
-async function isCollectionPath(
-  bucket: R2Bucket,
-  resourcePath: string,
-): Promise<boolean> {
-  if (resourcePath === "") {
-    return true;
-  }
-  const resource = await bucket.head(resourcePath);
-  if (resource !== null && isCollectionObject(resource)) {
-    return true;
-  }
-  const descendants = await bucket.list({
-    prefix: `${resourcePath}/`,
-    limit: 1,
-  });
-  return descendants.objects.length > 0 || descendants.delimitedPrefixes.length > 0;
-}
-
-function parseDestinationPath(
-  destinationHeader: string,
-  requestUrl: string,
-): string | null {
-  try {
-    const destinationUrl = new URL(destinationHeader, requestUrl);
-    if (destinationUrl.origin !== new URL(requestUrl).origin) {
-      return null;
-    }
-
-    let pathname = destinationUrl.pathname;
-    if (!pathname.startsWith(DAV_ENDPOINT)) {
-      return null;
-    }
-    return decodeResourcePath(pathname.slice(DAV_ENDPOINT.length) || "/");
-  } catch {
-    return null;
-  }
-}
-
-function isSameOrDescendantPath(
-  resourcePath: string,
-  destinationPath: string,
-): boolean {
-  if (destinationPath === resourcePath) {
-    return true;
-  }
-  if (resourcePath === "") {
-    return destinationPath !== "";
-  }
-  return destinationPath.startsWith(`${resourcePath}/`);
-}
-
-function createdResponse(
-  resourcePath: string,
-  isCollection: boolean,
-  body: BodyInit | null = "",
-): Response {
-  const headers = new Headers();
-  headers.set("Location", getResourceHref(resourcePath, isCollection));
-  return new Response(body, {
-    status: 201,
-    headers,
-  });
-}
-
-function renderDavProperty(propName: string, value: string): string {
-  const content = RAW_XML_DAV_PROPERTIES.has(propName)
-    ? value
-    : escapeXml(value);
-  return `<${propName}>${content}</${propName}>`;
-}
-
-function serializeNodeChildren(node: Node): string {
-  let xml = "";
-  for (let child = node.firstChild; child !== null; child = child.nextSibling) {
-    xml += child.toString();
-  }
-  return xml;
-}
-
-function getDeadPropertyKey(namespaceURI: string, localName: string): string {
-  return `${DEAD_PROPERTY_PREFIX}${encodeURIComponent(namespaceURI)}:${encodeURIComponent(localName)}`;
-}
-
-function getDeadProperty(
-  metadata: Record<string, string> | undefined,
-  namespaceURI: string,
-  localName: string,
-): DeadProperty | null {
-  const value = metadata?.[getDeadPropertyKey(namespaceURI, localName)];
-  if (value === undefined) {
-    return null;
-  }
-  try {
-    return JSON.parse(value) as DeadProperty;
-  } catch {
-    return null;
-  }
-}
-
-function getDeadProperties(
-  metadata: Record<string, string> | undefined,
-): DeadProperty[] {
-  if (metadata === undefined) {
-    return [];
-  }
-  return Object.entries(metadata).flatMap(([key, value]) => {
-    if (!key.startsWith(DEAD_PROPERTY_PREFIX)) {
-      return [];
-    }
-    try {
-      return [JSON.parse(value) as DeadProperty];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function renderPropertyElement(property: DeadProperty): string {
-  const qualifiedName = property.prefix
-    ? `${property.prefix}:${property.localName}`
-    : property.localName;
-  const namespaceDeclaration =
-    property.namespaceURI === ""
-      ? ' xmlns=""'
-      : property.prefix
-        ? ` xmlns:${property.prefix}="${escapeXml(property.namespaceURI)}"`
-        : ` xmlns="${escapeXml(property.namespaceURI)}"`;
-  return `<${qualifiedName}${namespaceDeclaration}>${property.valueXml}</${qualifiedName}>`;
-}
-
-function renderEmptyPropertyElement(property: DeadProperty): string {
-  const qualifiedName = property.prefix
-    ? `${property.prefix}:${property.localName}`
-    : property.localName;
-  const namespaceDeclaration =
-    property.namespaceURI === ""
-      ? ' xmlns=""'
-      : property.prefix
-        ? ` xmlns:${property.prefix}="${escapeXml(property.namespaceURI)}"`
-        : ` xmlns="${escapeXml(property.namespaceURI)}"`;
-  return `<${qualifiedName}${namespaceDeclaration} />`;
-}
-
-function getElementProperty(element: Element): DeadProperty | null {
-  if (element.prefix && (element.namespaceURI === null || element.namespaceURI === "")) {
-    return null;
-  }
-  return {
-    namespaceURI: element.namespaceURI ?? "",
-    localName: element.localName,
-    prefix: element.prefix,
-    valueXml: serializeNodeChildren(element),
-  };
-}
-
-function parseXmlDocument(body: string): Document | null {
-  const errors: string[] = [];
-  const document = new DOMParser({
-    errorHandler: {
-      warning: () => {},
-      error: (message) => errors.push(message),
-      fatalError: (message) => errors.push(message),
-    },
-  }).parseFromString(body, "application/xml");
-  return errors.length > 0 ? null : document;
-}
-
-function getChildElements(element: Element): Element[] {
-  const children: Element[] = [];
-  for (let child = element.firstChild; child !== null; child = child.nextSibling) {
-    if (child.nodeType === child.ELEMENT_NODE) {
-      children.push(child as Element);
-    }
-  }
-  return children;
-}
-
-function parsePropfindRequest(body: string): PropfindRequest | null {
-  if (body.trim() === "") {
-    return { mode: "allprop" };
-  }
-  const document = parseXmlDocument(body);
-  if (document === null || document.documentElement.localName.toLowerCase() !== "propfind") {
-    return null;
-  }
-  const propfindChildren = getChildElements(document.documentElement);
-  if (propfindChildren.some((child) => child.localName.toLowerCase() === "propname")) {
-    return { mode: "propname" };
-  }
-  const propElement = propfindChildren.find(
-    (child) => child.localName.toLowerCase() === "prop",
-  );
-  if (propElement !== undefined) {
-    const properties = getChildElements(propElement).map(getElementProperty);
-    if (properties.some((property) => property === null)) {
-      return null;
-    }
-    return {
-      mode: "prop",
-      properties: properties as DeadProperty[],
-    };
-  }
-  if (propfindChildren.some((child) => child.localName.toLowerCase() === "allprop")) {
-    return { mode: "allprop" };
-  }
-  return null;
-}
-
-function parseProppatchRequest(
-  body: string,
-): { operations: ProppatchOperation[] } | null {
-  const document = parseXmlDocument(body);
-  if (document === null || document.documentElement.localName.toLowerCase() !== "propertyupdate") {
-    return null;
-  }
-  const operations: ProppatchOperation[] = [];
-  for (const actionElement of getChildElements(document.documentElement)) {
-    const action = actionElement.localName.toLowerCase();
-    if (action !== "set" && action !== "remove") {
-      continue;
-    }
-    const propElement = getChildElements(actionElement).find(
-      (child) => child.localName.toLowerCase() === "prop",
-    );
-    if (propElement === undefined) {
-      continue;
-    }
-    for (const propertyElement of getChildElements(propElement)) {
-      const property = getElementProperty(propertyElement);
-      if (property === null) {
-        return null;
-      }
-      operations.push({ action, property });
-    }
-  }
-  return { operations };
-}
-
-function getSupportedLock(): string {
-  return [
-    "<lockentry><lockscope><exclusive /></lockscope><locktype><write /></locktype></lockentry>",
-    "<lockentry><lockscope><shared /></lockscope><locktype><write /></locktype></lockentry>",
-  ].join("");
-}
-
-function determineLockDepth(
-  resourceType: string | undefined,
-  depthHeader: (typeof VALID_LOCK_DEPTHS)[number] | null,
-): "0" | "infinity" {
-  if (resourceType === "<collection />") {
-    return depthHeader ?? "infinity";
-  }
-  return depthHeader === "infinity" ? "infinity" : "0";
-}
-
-function normalizeLockToken(lockToken: string): string {
-  return lockToken
-    .trim()
-    .replace(/^<|>$/g, "")
-    .replace(/^(?:urn:uuid:|opaquelocktoken:)/, "");
-}
-
-function normalizeLockDetails(
-  lockDetails: Partial<LockDetails> & Pick<LockDetails, "token">,
-): LockDetails | null {
-  let expiresAt = Number(lockDetails.expiresAt ?? 0);
-  if (!Number.isFinite(expiresAt) || expiresAt <= 0) {
-    expiresAt = Date.now() + DEFAULT_LOCK_TIMEOUT * 1000;
-  }
-  if (expiresAt <= Date.now()) {
-    return null;
-  }
-
-  return {
-    token: lockDetails.token,
-    owner: lockDetails.owner,
-    scope: lockDetails.scope === "shared" ? "shared" : "exclusive",
-    depth: lockDetails.depth === "infinity" ? "infinity" : "0",
-    timeout: lockDetails.timeout ?? `Second-${DEFAULT_LOCK_TIMEOUT}`,
-    expiresAt,
-    root: lockDetails.root ?? "/",
-  };
-}
-
-function getLockDetails(
-  customMetadata: Record<string, string> | undefined,
-): LockDetails[] {
-  const records = customMetadata?.[LOCK_RECORDS_METADATA_KEY];
-  if (records !== undefined) {
-    try {
-      const parsed = JSON.parse(records);
-      if (Array.isArray(parsed)) {
-        return parsed.flatMap((lockDetails) => {
-          if (
-            lockDetails &&
-            typeof lockDetails === "object" &&
-            typeof lockDetails.token === "string"
-          ) {
-            const normalized = normalizeLockDetails(
-              lockDetails as Partial<LockDetails> & Pick<LockDetails, "token">,
-            );
-            return normalized === null ? [] : [normalized];
-          }
-          return [];
-        });
-      }
-    } catch {
-      // Ignore malformed lock metadata.
-    }
-  }
-
-  const token = customMetadata?.lock_token;
-  if (token === undefined) {
-    return [];
-  }
-
-  const normalized = normalizeLockDetails({
-    token,
-    owner: customMetadata?.lock_owner,
-    scope: customMetadata?.lock_scope === "shared" ? "shared" : "exclusive",
-    depth: customMetadata?.lock_depth === "infinity" ? "infinity" : "0",
-    timeout: customMetadata?.lock_timeout ?? `Second-${DEFAULT_LOCK_TIMEOUT}`,
-    expiresAt: Number(customMetadata?.lock_expires_at ?? 0),
-    root: customMetadata?.lock_root ?? "/",
-  });
-  return normalized === null ? [] : [normalized];
-}
-
-function getLockDiscovery(lockDetails: LockDetails | LockDetails[]): string {
-  const lockDetailList = Array.isArray(lockDetails) ? lockDetails : [lockDetails];
-  return lockDetailList
-    .map(
-      (lockDetail) =>
-        `<activelock><locktype><write /></locktype><lockscope><${lockDetail.scope} /></lockscope><depth>${lockDetail.depth}</depth>${lockDetail.owner ? `<owner>${escapeXml(lockDetail.owner)}</owner>` : ""}<timeout>${escapeXml(lockDetail.timeout)}</timeout><locktoken><href>urn:uuid:${escapeXml(lockDetail.token)}</href></locktoken><lockroot><href>${escapeXml(lockDetail.root)}</href></lockroot></activelock>`,
-    )
-    .join("");
-}
-
-function stripLockMetadata(
-  customMetadata: Record<string, string> | undefined,
-): Record<string, string> {
-  const metadata = customMetadata ? { ...customMetadata } : {};
-  for (const key of LOCK_METADATA_KEYS) {
-    delete metadata[key];
-  }
-  return metadata;
-}
-
-function withLockMetadata(
-  customMetadata: Record<string, string> | undefined,
-  lockDetails: LockDetails | LockDetails[],
-): Record<string, string> {
-  const lockDetailList = Array.isArray(lockDetails) ? lockDetails : [lockDetails];
-  if (lockDetailList.length === 0) {
-    return stripLockMetadata(customMetadata);
-  }
-  return {
-    ...stripLockMetadata(customMetadata),
-    [LOCK_RECORDS_METADATA_KEY]: JSON.stringify(lockDetailList),
-  };
-}
-
-function getPreservedCustomMetadata(
-  customMetadata: Record<string, string> | undefined,
-): Record<string, string> {
-  const lockDetails = getLockDetails(customMetadata);
-  if (lockDetails.length === 0) {
-    return stripLockMetadata(customMetadata);
-  }
-  return withLockMetadata(customMetadata, lockDetails);
-}
-
-function isProtectedProperty(propName: string | DeadProperty): boolean {
-  const localPropName =
-    typeof propName === "string"
-      ? (propName.split(":").pop() ?? propName)
-      : propName.localName;
-  return (
-    LOCK_METADATA_KEYS.includes(localPropName) ||
-    localPropName === "supportedlock" ||
-    localPropName === "lockdiscovery"
-  );
-}
-
-function parseTimeout(timeoutHeader: string | null): {
-  timeout: string;
-  expiresAt: number;
-} {
-  if (timeoutHeader === null) {
-    return {
-      timeout: `Second-${DEFAULT_LOCK_TIMEOUT}`,
-      expiresAt: Date.now() + DEFAULT_LOCK_TIMEOUT * 1000,
-    };
-  }
-
-  for (const item of timeoutHeader.split(",").map((value) => value.trim())) {
-    if (item.toLowerCase() === "infinite") {
-      return {
-        timeout: "Infinite",
-        expiresAt: Date.now() + MAX_LOCK_TIMEOUT * 1000,
-      };
-    }
-
-    let seconds = Number(item.match(/^Second-(\d+)$/i)?.[1] ?? NaN);
-    if (Number.isFinite(seconds) && seconds > 0) {
-      seconds = Math.min(seconds, MAX_LOCK_TIMEOUT);
-      return {
-        timeout: `Second-${seconds}`,
-        expiresAt: Date.now() + seconds * 1000,
-      };
-    }
-  }
-
-  return {
-    timeout: `Second-${DEFAULT_LOCK_TIMEOUT}`,
-    expiresAt: Date.now() + DEFAULT_LOCK_TIMEOUT * 1000,
-  };
-}
-
-function getRequestLockTokens(request: Request): string[] {
-  const lockTokens: string[] = [];
-  const directLockToken = request.headers.get("Lock-Token");
-  if (directLockToken) {
-    lockTokens.push(normalizeLockToken(directLockToken));
-  }
-
-  const ifHeader = request.headers.get("If");
-  if (ifHeader) {
-    for (const match of ifHeader.matchAll(/<([^>]+)>/g)) {
-      const token = normalizeLockToken(match[1]);
-      if (token !== "") {
-        lockTokens.push(token);
-      }
-    }
-  }
-
-  return [...new Set(lockTokens)];
-}
-
-function hasAlwaysFalseIfCondition(request: Request): boolean {
-  const ifHeader = request.headers.get("If") ?? "";
-  return ifHeader.includes("<DAV:no-lock>") && !ifHeader.includes("Not <DAV:no-lock>");
-}
-
-function timingSafeEqual(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.byteLength !== right.byteLength) {
-    return false;
-  }
-  let mismatch = 0;
-  for (let index = 0; index < left.byteLength; index++) {
-    mismatch |= left[index] ^ right[index];
-  }
-  return mismatch === 0;
-}
-
-function getConditionalHeaders(source: Headers, excludeNoneMatch = false): Headers {
-  const headers = new Headers();
-  for (const name of [
-    "if-match",
-    "if-none-match",
-    "if-modified-since",
-    "if-unmodified-since",
-    "if-range",
-  ]) {
-    if (excludeNoneMatch && name === "if-none-match") continue;
-    const value = source.get(name);
-    if (value !== null) {
-      headers.set(name, value);
-    }
-  }
-  return headers;
-}
-
-function extractLockOwner(body: string): string | undefined {
-  const owner = body.match(
-    /<(?:[A-Za-z_][\w.-]*:)?owner(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?owner>/i,
-  )?.[1];
-  if (owner === undefined) {
-    return undefined;
-  }
-  const trimmed = owner.trim();
-  return trimmed === "" ? undefined : trimmed;
-}
-
-function fromR2Object(object: R2Object | DavObject | null | undefined): DavProperties {
-  if (object === null || object === undefined) {
-    return {
-      creationdate: new Date().toUTCString(),
-      displayname: undefined,
-      getcontentlanguage: undefined,
-      getcontentlength: "0",
-      getcontenttype: "application/x-directory",
-      getetag: undefined,
-      getlastmodified: new Date().toUTCString(),
-      resourcetype: "<collection />",
-      supportedlock: getSupportedLock(),
-      lockdiscovery: "",
-      "fd:thumbnail": undefined,
-    };
-  }
-
-  const isCollection = isCollectionObject(object);
-  const lockDetails = getLockDetails(object.customMetadata);
-  return {
-    creationdate: object.uploaded.toUTCString(),
-    displayname: object.httpMetadata?.contentDisposition,
-    getcontentlanguage: object.httpMetadata?.contentLanguage,
-    getcontentlength: object.size.toString(),
-    getcontenttype: isCollection
-      ? "application/x-directory"
-      : object.httpMetadata?.contentType || "application/octet-stream",
-    getetag: object.etag,
-    getlastmodified: object.uploaded.toUTCString(),
-    resourcetype: isCollection ? "<collection />" : "",
-    supportedlock: getSupportedLock(),
-    lockdiscovery:
-      lockDetails.length === 0
-        ? ""
-        : getLockDiscovery(
-            lockDetails.map((lockDetail) => ({
-              ...lockDetail,
-              root: getResourceHref(object.key, isCollection),
-            })),
-          ),
-    "fd:thumbnail": object.customMetadata?.thumbnail,
-  };
-}
-
-function getLivePropertyValue(
-  object: R2Object | DavObject | null,
-  property: DeadProperty,
-): string | undefined {
-  if (property.namespaceURI === DAV_NAMESPACE) {
-    return fromR2Object(object)[property.localName as keyof DavProperties];
-  }
-  if (
-    property.namespaceURI === FLAREDRIVE_NAMESPACE &&
-    property.localName === "thumbnail"
-  ) {
-    return object?.customMetadata?.thumbnail;
-  }
-  return undefined;
-}
-
-function renderPropstat(status: string, properties: string[]): string {
-  if (properties.length === 0) {
-    return "";
-  }
-  return `
-    <propstat>
-      <prop>
-        ${properties.join("\n        ")}
-      </prop>
-      <status>${status}</status>
-    </propstat>`;
-}
-
-async function* listAll(
-  bucket: R2Bucket,
-  prefix?: string,
-  isRecursive: boolean = false,
-): AsyncGenerator<DavObject> {
-  const seen = new Set<string>();
-  let cursor: string | undefined = undefined;
-  do {
-    // The `include` option is intentionally typed loosely here because some
-    // @cloudflare/workers-types versions lag behind the Workers runtime.
-    // Paginate every page (truncated/cursor). Never drop later objects or
-    // delimited prefixes — a missing snapshot.json is a client-filter bug,
-    // not a reason to silently cap the listing.
-    const r2Objects: R2Objects = await (bucket as any).list({
-      prefix,
-      delimiter: isRecursive ? undefined : "/",
-      cursor,
-      limit: 1000,
-      include: ["httpMetadata", "customMetadata"],
-    });
-
-    const entries = new Map<string, DavObject>();
-
-    for (const object of r2Objects.objects) {
-      if (object.key.startsWith(INTERNAL_PREFIX)) {
-        continue;
-      }
-      entries.set(object.key, {
-        ...object,
-        isCollection: isCollectionObject(object),
-      });
-    }
-
-    if (isRecursive) {
-      const effectivePrefix = prefix ?? "";
-      for (const key of [...entries.keys()]) {
-        if (!key || !key.startsWith(effectivePrefix)) {
-          continue;
-        }
-        const relativePath = key.slice(effectivePrefix.length);
-        const parts = relativePath.split("/");
-        for (let index = 1; index < parts.length; index++) {
-          const ancestor = effectivePrefix + parts.slice(0, index).join("/");
-          const existing = entries.get(ancestor);
-          if (existing) {
-            existing.isCollection = true;
-          } else {
-            entries.set(ancestor, {
-              key: ancestor,
-              isCollection: true,
-              uploaded: new Date(),
-              size: 0,
-              etag: "",
-              httpMetadata: { contentType: "application/x-directory" },
-            });
-          }
-        }
-      }
-    } else {
-      for (const directory of r2Objects.delimitedPrefixes) {
-        if (directory.startsWith(INTERNAL_PREFIX)) {
-          continue;
-        }
-        const key = directory.endsWith("/") ? directory.slice(0, -1) : directory;
-        const existing = entries.get(key);
-        if (existing) {
-          existing.isCollection = true;
-        } else {
-          entries.set(key, {
-            key,
-            isCollection: true,
-            uploaded: new Date(),
-            size: 0,
-            etag: "",
-            httpMetadata: { contentType: "application/x-directory" },
-          });
-        }
-      }
-    }
-
-    for (const entry of entries.values()) {
-      if (seen.has(entry.key)) {
-        continue;
-      }
-      seen.add(entry.key);
-      yield entry;
-    }
-
-    cursor = r2Objects.truncated ? r2Objects.cursor : undefined;
-  } while (cursor);
-}
-
-async function assertLockPermission(
-  request: Request,
-  bucket: R2Bucket,
-  resourcePath: string,
-  options: { ignoreSharedLocksOnTarget?: boolean } = {},
-): Promise<Response | null> {
-  if (hasAlwaysFalseIfCondition(request)) {
-    return new Response("Precondition Failed", { status: 412 });
-  }
-
-  const lockTokens = getRequestLockTokens(request);
-  const candidates: string[] = [];
-  for (
-    let current = resourcePath;
-    current !== "";
-    current = current.split("/").slice(0, -1).join("/")
-  ) {
-    candidates.push(current);
-  }
-
-  for (const candidate of candidates) {
-    const object = await bucket.head(candidate);
-    const lockDetails = getLockDetails(object?.customMetadata).filter(
-      (lockDetail) =>
-        (candidate === resourcePath || lockDetail.depth === "infinity") &&
-        !(
-          options.ignoreSharedLocksOnTarget &&
-          candidate === resourcePath &&
-          lockDetail.scope === "shared"
-        ),
-    );
-    if (lockDetails.length === 0) {
-      continue;
-    }
-    if (!lockDetails.some((lockDetail) => lockTokens.includes(lockDetail.token))) {
-      return new Response("Locked", { status: 423 });
-    }
-  }
-
-  return null;
-}
-
-async function assertRecursiveDeletePermission(
-  request: Request,
-  bucket: R2Bucket,
-  resourcePath: string,
-): Promise<Response | null> {
-  const lockResponse = await assertLockPermission(request, bucket, resourcePath);
-  if (lockResponse !== null) {
-    return lockResponse;
-  }
-
-  const lockTokens = getRequestLockTokens(request);
-  const prefix = resourcePath === "" ? "" : `${resourcePath}/`;
-  for await (const descendant of listAll(bucket, prefix, true)) {
-    const lockDetails = getLockDetails(descendant.customMetadata);
-    if (
-      lockDetails.length > 0 &&
-      !lockDetails.some((lockDetail) => lockTokens.includes(lockDetail.token))
-    ) {
-      return new Response("Locked", { status: 423 });
-    }
-  }
-
-  return null;
-}
-
-async function findMatchingLock(
-  request: Request,
-  bucket: R2Bucket,
-  resourcePath: string,
-): Promise<{ resource: R2Object; lockDetails: LockDetails } | null> {
-  const lockTokens = getRequestLockTokens(request);
-  for (
-    let current = resourcePath;
-    ;
-    current = current.split("/").slice(0, -1).join("/")
-  ) {
-    const resource = await bucket.head(current);
-    const lockDetails = getLockDetails(resource?.customMetadata).find(
-      (lockDetail) =>
-        lockTokens.includes(lockDetail.token) &&
-        (current === resourcePath || lockDetail.depth === "infinity"),
-    );
-    if (resource !== null && lockDetails !== undefined) {
-      return { resource, lockDetails };
-    }
-    if (current === "") {
-      break;
-    }
-  }
-  return null;
-}
-
-async function deleteAll(
-  bucket: R2Bucket,
-  prefix?: string,
-  excludeInternal: boolean = true,
-): Promise<void> {
-  let cursor: string | undefined = undefined;
-  do {
-    const objects = await bucket.list({ prefix, cursor });
-    const keys = objects.objects
-      .map((object) => object.key)
-      .filter((key) => !excludeInternal || !key.startsWith(INTERNAL_PREFIX));
-    if (keys.length > 0) {
-      await bucket.delete(keys);
-    }
-    cursor = objects.truncated ? objects.cursor : undefined;
-  } while (cursor);
-}
-
-function calcContentRange(object: R2ObjectBody) {
-  let rangeOffset = 0;
-  let rangeEnd = object.size - 1;
-  if (object.range) {
-    if ("suffix" in object.range) {
-      rangeOffset = Math.max(object.size - object.range.suffix, 0);
-    } else {
-      rangeOffset = object.range.offset ?? 0;
-      const length = object.range.length ?? object.size - rangeOffset;
-      rangeEnd = Math.min(rangeOffset + length - 1, object.size - 1);
-    }
-  }
-  return { rangeOffset, rangeEnd };
-}
 
 async function handleGet({
   bucket,
@@ -999,25 +107,38 @@ async function handleGet({
       return new Response("Not Found", { status: 404 });
     }
 
-    let page = "";
-    let prefix = path;
-    if (path !== "") {
-      page += `<a href="${escapeXml(getResourceHref(getParentPath(path), true))}">..</a><br>`;
-      prefix = `${path}/`;
-    }
-
-    for await (const object of listAll(bucket, path === "" ? undefined : prefix)) {
+    const prefix = path === "" ? undefined : `${path}/`;
+    const entries: ListingEntry[] = [];
+    for await (const object of listAll(bucket, prefix)) {
       if (object.key === path) {
         continue;
       }
-      const href = getResourceHref(object.key, object.isCollection === true);
-      const name =
-        object.httpMetadata?.contentDisposition ??
-        object.key.slice(prefix.length);
-      page += `<a href="${escapeXml(href)}">${escapeXml(name)}</a><br>`;
+      entries.push({
+        name:
+          object.httpMetadata?.contentDisposition ??
+          object.key.slice(prefix?.length ?? 0),
+        href: getResourceHref(object.key, object.isCollection === true),
+        isCollection: object.isCollection === true,
+        size: object.isCollection ? null : object.size,
+        uploaded: object.isCollection ? null : object.uploaded,
+        contentType:
+          object.httpMetadata?.contentType ?? "application/octet-stream",
+      });
     }
+    // 目录优先、各自按名称排序，贴近文件管理器的浏览习惯
+    entries.sort((a, b) =>
+      a.isCollection !== b.isCollection
+        ? a.isCollection
+          ? -1
+          : 1
+        : a.name.localeCompare(b.name),
+    );
 
-    const pageSource = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>FlareDrive</title><style>*{box-sizing:border-box;}body{padding:10px;font-family:'Segoe UI','Circular','Roboto','Lato','Helvetica Neue','Arial Rounded MT Bold','sans-serif';}a{display:inline-block;width:100%;color:#000;text-decoration:none;padding:5px 10px;cursor:pointer;border-radius:5px;}a:hover{background-color:#60C590;color:white;}a[href="../"]{background-color:#cbd5e1;}</style></head><body><h1>FlareDrive</h1><div>${page}</div></body></html>`;
+    const pageSource = renderListingPage({
+      lang: acceptListingLang(request),
+      path,
+      entries,
+    });
     return new Response(pageSource, {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -1055,10 +176,19 @@ async function handleGet({
     }
   }
 
-  const object = await bucket.get(path, {
-    onlyIf: getConditionalHeaders(request.headers, true),
-    range: request.headers,
-  });
+  // R2 对非法/不可满足的 Range 头会抛 InvalidRange（HTTP 416 同类错误）。
+  // 这里回退为全量读取，避免未捕获异常变成 500（与 /api/download 的处理一致）。
+  let object: R2ObjectBody | R2Object | null;
+  try {
+    object = await bucket.get(path, {
+      onlyIf: getConditionalHeaders(request.headers, true),
+      range: request.headers,
+    });
+  } catch {
+    object = await bucket.get(path, {
+      onlyIf: getConditionalHeaders(request.headers, true),
+    });
+  }
   if (object === null) {
     return new Response("Not Found", { status: 404 });
   }
@@ -1071,7 +201,9 @@ async function handleGet({
   const rangeRequested = request.headers.has("Range") && object.range !== undefined;
   const headers = new Headers();
   headers.set("Accept-Ranges", "bytes");
-  headers.set("Content-Type", object.httpMetadata?.contentType ?? "application/octet-stream");
+  const contentType = withUtf8Charset(object.httpMetadata?.contentType ?? "application/octet-stream");
+  headers.set("Content-Type", contentType);
+  applyStoredContentHardening(headers, contentType);
   headers.set("Content-Length", contentLength.toString());
   headers.set("ETag", object.httpEtag);
   headers.set("Last-Modified", object.uploaded.toUTCString());
@@ -1163,11 +295,11 @@ async function handlePut({
   }
 
   const contentLength = Number(request.headers.get("Content-Length") || "0");
-  // Cloudflare Workers/Pages 单次请求体约 100–128MB。超过时给出明确中文说明，
+  // Cloudflare Pages Functions（免费 / Pro 计划）单次请求体上限 100MB。超过时给出明确中文说明，
   // 避免客户端只看到泛化的 413/网络错误。分块上传走 uploadId+partNumber，不受此限。
   if (Number.isFinite(contentLength) && contentLength >= 100 * 1024 * 1024) {
     return new Response(
-      "单次上传超过 Cloudflare 约 128MB 的请求限制，无法通过 WebDAV 直传。请改用网页端分块上传（支持大文件与断点续传）。",
+      "单个文件需小于 100MB（Cloudflare 单次请求体上限），无法通过 WebDAV 直传。请改用网页端分块上传（支持大文件与断点续传）。",
       { status: 413, headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
@@ -1191,24 +323,57 @@ async function handlePut({
 
   const existing = await bucket.head(path);
   const body = await request.arrayBuffer();
-  const thumbnail = request.headers.get("fd-thumbnail");
+  const rawThumbnail = request.headers.get("fd-thumbnail");
+  const thumbnail = isValidThumbnailDigest(rawThumbnail) ? rawThumbnail : undefined;
+  // 覆盖写入会整体替换 customMetadata；previousThumbnail 是即将被替换掉/保留的旧引用。
+  const previousThumbnail = existing?.customMetadata?.thumbnail;
   const preservedMetadata = getPreservedCustomMetadata(existing?.customMetadata);
   if (thumbnail) {
     preservedMetadata.thumbnail = thumbnail;
+    // 引用先行：并发删除最后一个同缩略图文件时不会把图收走。
+    await addThumbnailRef(bucket, thumbnail, path);
+    // 客户端先传缩略图本体再传文件；若图在间隙中被并发回收，让客户端整体重试。
+    if ((await bucket.head(thumbnailObjectKey(thumbnail))) === null) {
+      if (thumbnail !== previousThumbnail) {
+        await bucket.delete(thumbnailRefKey(thumbnail, path));
+      }
+      return new Response("Thumbnail is missing", { status: 409 });
+    }
   }
 
+  const conditionalHeaders = getConditionalHeaders(request.headers);
+  // Headers.keys() is missing from the Workers/DOM Headers typings we use.
+  const hasPreconditions =
+    conditionalHeaders.has("if-match") ||
+    conditionalHeaders.has("if-none-match") ||
+    conditionalHeaders.has("if-modified-since") ||
+    conditionalHeaders.has("if-unmodified-since") ||
+    conditionalHeaders.has("if-range");
   const result = await bucket.put(path, body, {
-    onlyIf: getConditionalHeaders(request.headers),
-    httpMetadata: request.headers,
+    ...(hasPreconditions ? { onlyIf: conditionalHeaders } : {}),
+    httpMetadata: uploadHttpMetadata(request.headers, path),
     customMetadata: preservedMetadata,
   });
   if (!result) {
+    if (thumbnail && thumbnail !== previousThumbnail) {
+      await bucket.delete(thumbnailRefKey(thumbnail, path));
+    }
     return new Response("Preconditions failed", { status: 412 });
   }
 
+  if (thumbnail && previousThumbnail !== thumbnail) {
+    await releaseThumbnailRef(bucket, previousThumbnail, path);
+  }
+
+  // Return ETag on create/update so clients can If-Match on the next write
+  // (201 previously omitted it, leaving extension snapshotsEtag null — #112).
+  const etagHeaders = new Headers();
+  const etagValue = result.httpEtag || (result.etag ? `"${result.etag}"` : "");
+  if (etagValue) etagHeaders.set("ETag", etagValue);
+
   return existing === null
-    ? createdResponse(path, false)
-    : new Response(null, { status: 204 });
+    ? createdResponse(path, false, "", etagHeaders)
+    : new Response(null, { status: 204, headers: etagHeaders });
 }
 
 async function handleMkcol({
@@ -1267,6 +432,8 @@ async function handleDelete({
 
   if (path === "") {
     await deleteAll(bucket);
+    // deleteAll 会跳过 internal 子树；全删时把共享缩略图和 marker 一并清掉。
+    await deleteAll(bucket, THUMBNAIL_PREFIX, false);
     return new Response(null, { status: 204 });
   }
 
@@ -1282,7 +449,9 @@ async function handleDelete({
       await bucket.delete(path);
     }
   } else {
+    const digest = resource?.customMetadata?.thumbnail;
     await bucket.delete(path);
+    await releaseThumbnailRef(bucket, digest, path);
   }
   return new Response(null, { status: 204 });
 }
@@ -1351,9 +520,9 @@ function generatePropfindResponse(
   }
 
   return `
-  <response>
-    <href>${escapeXml(href)}</href>${renderPropstat("HTTP/1.1 200 OK", okProperties)}${renderPropstat("HTTP/1.1 404 Not Found", missingProperties)}
-  </response>`;
+  <d:response>
+    <d:href>${escapeXml(href)}</d:href>${renderPropstat("HTTP/1.1 200 OK", okProperties)}${renderPropstat("HTTP/1.1 404 Not Found", missingProperties)}
+  </d:response>`;
 }
 
 async function handlePropfind({
@@ -1375,8 +544,10 @@ async function handlePropfind({
   }
 
   let isCollection = false;
+  // 保持带前缀的 DAV 命名空间（d: + fd:）：Legado/阅读 等客户端假定 DAV 元素
+  // 带前缀，若改回默认命名空间（xmlns="DAV:"）会触发其解析崩溃或导致空列表。
   let page = `<?xml version="1.0" encoding="utf-8"?>
-<multistatus xmlns="DAV:" xmlns:fd="${FLAREDRIVE_NAMESPACE}">`;
+<d:multistatus xmlns:d="DAV:" xmlns:fd="${FLAREDRIVE_NAMESPACE}">`;
 
   if (path === "") {
     page += generatePropfindResponse(null, propfindRequest);
@@ -1422,7 +593,7 @@ async function handlePropfind({
     }
   }
 
-  page += "\n</multistatus>\n";
+  page += "\n</d:multistatus>\n";
   return new Response(page, {
     status: 207,
     headers: {
@@ -1523,21 +694,21 @@ async function handleProppatch({
 
   const isCollection = isCollectionObject(object);
   let responseXML = `<?xml version="1.0" encoding="utf-8"?>
-<multistatus xmlns="DAV:">
-  <response>
-    <href>${escapeXml(getResourceHref(object.key, isCollection))}</href>`;
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>${escapeXml(getResourceHref(object.key, isCollection))}</d:href>`;
   for (const [status, propNames] of propstats) {
     responseXML += `
-    <propstat>
-      <prop>
+    <d:propstat>
+      <d:prop>
 ${propNames.map((propName) => `        ${propName}`).join("\n")}
-      </prop>
-      <status>${status}</status>
-    </propstat>`;
+      </d:prop>
+      <d:status>${status}</d:status>
+    </d:propstat>`;
   }
   responseXML += `
-  </response>
-</multistatus>`;
+  </d:response>
+</d:multistatus>`;
 
   return new Response(responseXML, {
     status: 207,
@@ -1628,10 +799,19 @@ async function handleCopy({
       });
       return;
     }
+    // 覆盖同名文件时目标旧缩略图引用需要释放（目录目标已由 deleteDestination 清理，
+    // 这里兜底处理文件对文件的直接覆盖）。
+    const previous = await bucket.head(targetKey);
+    const previousThumbnail = previous?.customMetadata?.thumbnail;
+    const digest = source.customMetadata?.thumbnail;
+    await addThumbnailRef(bucket, digest, targetKey);
     await bucket.put(targetKey, source.body, {
       httpMetadata: source.httpMetadata,
       customMetadata: stripLockMetadata(source.customMetadata),
     });
+    if (previousThumbnail !== digest) {
+      await releaseThumbnailRef(bucket, previousThumbnail, targetKey);
+    }
   };
 
   if (isDirectory) {
@@ -1776,12 +956,16 @@ async function handleMove({
         });
       }
     } else {
+      const digest = source.customMetadata?.thumbnail;
+      // 先给目标补引用，再释放源引用，缩略图在移动全程都有引用覆盖。
+      await addThumbnailRef(bucket, digest, target);
       await bucket.put(target, source.body, {
         httpMetadata: source.httpMetadata,
         customMetadata: getPreservedCustomMetadata(source.customMetadata),
       });
+      await bucket.delete(object.key);
+      await releaseThumbnailRef(bucket, digest, object.key);
     }
-    await bucket.delete(object.key);
   };
 
   if (isDirectory) {
@@ -1940,7 +1124,7 @@ async function handleLock({
 
   return new Response(
     `<?xml version="1.0" encoding="utf-8"?>
-<prop xmlns="DAV:"><lockdiscovery>${getLockDiscovery(updatedLocks)}</lockdiscovery></prop>`,
+<d:prop xmlns:d="DAV:"><d:lockdiscovery>${getLockDiscovery(updatedLocks)}</d:lockdiscovery></d:prop>`,
     {
       status: existingLock ? 200 : 201,
       headers: {
@@ -2007,8 +1191,13 @@ async function handlePostCreateMultipart({
   path: string;
   request: Request;
 }): Promise<Response> {
-  const thumbnail = request.headers.get("fd-thumbnail");
+  const rawThumbnail = request.headers.get("fd-thumbnail");
+  const thumbnail = isValidThumbnailDigest(rawThumbnail) ? rawThumbnail : undefined;
   const customMetadata = thumbnail ? { thumbnail } : undefined;
+  // 引用先行：分片未完成期间，并发删除最后一个同缩略图文件不会把图收走。
+  if (thumbnail) {
+    await addThumbnailRef(bucket, thumbnail, path);
+  }
   const multipartUpload = await bucket.createMultipartUpload(path, {
     httpMetadata: request.headers,
     customMetadata,
@@ -2089,6 +1278,9 @@ function handleOptions(): Response {
 }
 
 function isAuthorized(authorizationHeader: string, username: string, password: string): boolean {
+  // fail closed：凭据未配置或为空时一律拒绝（与 api/_apikey.ts 的 verifyBasicAuth 对齐），
+  // 避免 btoa("undefined:undefined") / btoa(":") 这类固定值成为可被猜中的有效 Basic 头。
+  if (!username || !password) return false;
   const encoder = new TextEncoder();
   const header = encoder.encode(authorizationHeader);
   const expected = encoder.encode(`Basic ${utf8ToBase64(`${username}:${password}`)}`);
@@ -2201,9 +1393,14 @@ function addCorsHeaders(response: Response, request: Request): Response {
       "destination",
       "range",
       "if",
+      "if-match",
+      "if-none-match",
       "lock-token",
       "timeout",
       "fd-thumbnail",
+      // Obsidian Remotely Save 每个请求都带 Cache-Control: no-cache；不放行时走 fetch 的客户端（旧版移动端、浏览器）会被预检拦下
+      "cache-control",
+      "pragma",
     ].join(", "),
   );
   response.headers.set(

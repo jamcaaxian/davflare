@@ -10,6 +10,8 @@ If the **API Key** feature switch is off, Bearer / `X-Api-Key` calls fail with *
 
 Owner feature flags live in R2 (`_$flaredrive$/config.json`). `GET /api/config` (session) returns `username`, `publicRead`, `sitesHost`, and `webdav` / `mcp` / `apiKey` / `sites` / `imageHost` (all default **true**). `PATCH /api/config` with a JSON object of those booleans is **Basic session only** — presenting `Bearer` or `X-Api-Key` returns **403**.
 
+`GET /api/setup` (Basic session only) runs the post-deploy checklist (R2, WebDAV PROPFIND, flags, `SITES_HOST`, MCP `tools/list`) used by `#/setup`. See [deploy.md](./deploy.md).
+
 Internal `_$flaredrive$/` keys are rejected. Operations covering more than 1000 objects return **400** and must be batched.
 
 ### Upload
@@ -61,7 +63,7 @@ curl -X DELETE "https://<your-domain.com>/api/upload?path=folder/big.bin&uploadI
 
 ### List, download, mkdir
 
-The same keys can list a folder and download each file (folders are not a zip via `/api/download`; use a directory share for zip).
+The same keys can list a folder and download each file. Single-file download stays on `/api/download`. To zip a folder **without** creating a public share link, use authenticated `/api/archive` (or the MCP `zip` tool). Directory shares still work when you want a link.
 
 ```bash
 # Depth-1 list (empty path = root). Does not recurse.
@@ -77,11 +79,25 @@ curl -L "https://<your-domain.com>/api/download?path=folder/notes.txt" \
 curl -L "https://<your-domain.com>/api/download?path=folder/notes.txt" \
   -H "X-Api-Key: <apiKey>" \
   -o notes.txt
+
+# zip a folder (or single file) — streams application/zip; no public share link
+curl -L "https://<your-domain.com>/api/archive?path=folder/" \
+  -H "Authorization: Bearer <apiKey>" \
+  -o folder.zip
+
+# multi-select zip (same body the web UI uses); Basic session or API key
+curl -X POST "https://<your-domain.com>/api/archive" \
+  -H "Authorization: Bearer <apiKey>" \
+  -H "Content-Type: application/json" \
+  -d '{"keys":["folder/a.txt","folder/sub/"]}' \
+  -o archive.zip
 ```
 
 `GET /api/list` returns `{ items: [{ key, name, size, isDir, uploaded, etag }] }` for the current folder only. Files always include numeric `size`, ISO `uploaded` (and alias `updated`), and R2 `etag`. Delimited-prefix folders have `isDir: true`, `size: 0`, and `uploaded: null` (unknown; no fake mtime). Nested folders: call `/api/list` again with that item's `key`. If `path` is a file, the list API returns **400** and tells you to use `/api/download`. Missing folder: **404**. Bad/expired key: **401**. Large folders: add `limit=1..1000` (plus `cursor` from the previous response) for paged reads — the response then carries `nextCursor` while more pages remain.
 
 `GET /api/download` `path` is the object key. **HTTP 200** streams the file (`Content-Type` from R2 or `application/octet-stream`, `Content-Disposition: attachment`). Missing/empty path or a directory/prefix folder returns **400**; unknown object **404**; bad/expired key **401**. Internal `_$flaredrive$/` keys are rejected.
+
+`GET /api/archive?path=` zips one folder or file with the same Bearer / `X-Api-Key` (or web Basic session). **HTTP 200** streams `application/zip`. Folder keys strip the folder prefix inside the zip (same as directory shares). Missing path **400**; unknown path **404**; bad/expired key **401**. Internal `_$flaredrive$/` keys are rejected. `POST /api/archive` with `{ "keys": [...] }` packs multiple selections (web UI multi-download); same auth and internal-key rules. Optional `"base": "folder/"` (the folder the selection lives in) makes entry paths relative to it and names the zip `<folder>.zip`; without it entries keep full keys and the name is `archive.zip`. Zip entries are marked as made on Unix with UTF-8 names (bit 11), so Linux `unzip` shows non-ASCII (e.g. Chinese) names correctly. Entry times are each object's upload time, stored as an Info-ZIP extended timestamp (`0x5455`, UTC) so `unzip` / `zipinfo` / 7-Zip / macOS show local time; the legacy DOS time field is written in UTC (tools that ignore `0x5455`, e.g. Windows Explorer, show UTC).
 
 Create folders from scripts (parents are auto-created):
 
@@ -123,7 +139,46 @@ curl -X DELETE "https://<your-domain.com>/api/delete?path=folder/sub" \
 
 ### Shares
 
-`POST /api/shares` accepts a folder key too — visiting the share link streams the whole tree as a zip download (extract code and expiry apply as usual). Share management (`GET`/`POST`/`DELETE /api/shares`) accepts **both** the web session (Basic) and an API key, so scripts and MCP can create/list/revoke shares.
+`POST /api/shares` accepts a folder key too, with or without a trailing slash (`"folder"` and `"folder/"` are the same share target, like `/api/archive`). Like file shares, opening the plain link shows the landing page (marked "Folder (zip download)"); its download button — or `GET /share/<token>?download=1` directly — streams the whole tree as a zip rooted at the folder (extract code and expiry apply as usual). Share management (`GET`/`POST`/`DELETE /api/shares`) accepts **both** the web session (Basic) and an API key, so scripts and MCP can create/list/revoke shares.
+
+`GET /share/<token>` (no auth) returns a **server-rendered landing page** (light/dark via `prefers-color-scheme`, language via `Accept-Language`): file name, type, size, shared time; media/PDF and non-plain `text/*` keep zero-JS preview (`<img>` / `<video>` / `<audio>` / `<iframe>`); **`text/plain` gets a monospace `<pre>` preview plus one-click copy** (truncated around 512 KiB — use `?download=1` for the full file). The download button still points at `?download=1`. The web **Quick paste** UI is just: write a `.txt` then `POST /api/shares` — no new endpoint. Query params on the same URL:
+
+- `?download=1` — raw bytes with `Content-Disposition: attachment` (ASCII `filename=` fallback plus UTF-8 `filename*`, so `curl -OJ` saves under the file name instead of the token; folders are named `<folder>.zip`). **Scripts that used to download from the plain share link must switch to this** — for files *and* folders (a folder returns `application/zip`; `?raw=1` on a folder also returns the zip, since folders have no preview).
+- `?raw=1` — raw bytes inline (`Content-Disposition: inline`) for preview-safe types (image / video / audio / PDF / text); other types still download as an attachment. The response keeps the existing hardening — `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff` — and honors `Range` (video seeking / resumable downloads).
+
+Extract-code gating is unchanged and applies to the landing page and both params: the legacy `?code=` query keeps working, the form POST sets a Path-scoped `HttpOnly` cookie, and links rendered on the landing page inherit `?code=` so previews work from old-style links. Expired → **410**, revoked/missing → **404**, wrong code → **403** form.
+
+### File request links (anonymous upload)
+
+A file request link lets anyone with the link upload into **one folder** without being able to see, list or download anything. It is a separate, write-only token type: records live in `_$flaredrive$/collects/<token>.json` (shares live in `_$flaredrive$/shares/`), so a collect token never works on `/share/…` and a share token never works on `/collect/…`.
+
+Management (Basic session or API key, like shares):
+
+```bash
+# create (folder must exist; not under sites/ or the internal prefix; folder path ≤ 774 UTF-8 bytes). Default and maximum expiry: 168 h (7 days)
+curl -X POST "https://<your-domain.com>/api/collects" \
+  -H "Authorization: Bearer <apiKey>" -H "Content-Type: application/json" \
+  -d '{"folder":"inbox/homework","expiresInHours":72,"note":"Please upload this week'"'"'s homework"}'
+# → 201 { token, url: "https://<your-domain.com>/collect/<token>", status, usage, limits, ... }
+
+curl "https://<your-domain.com>/api/collects" -H "Authorization: Bearer <apiKey>"             # list
+curl -X PATCH "https://<your-domain.com>/api/collects?token=<token>" \
+  -H "Authorization: Bearer <apiKey>" -H "Content-Type: application/json" -d '{"disabled":true}'  # disable (one-way)
+curl -X DELETE "https://<your-domain.com>/api/collects?token=<token>" -H "Authorization: Bearer <apiKey>"  # delete the link (received files stay)
+```
+
+Disabling or deleting a link aborts its in-flight uploads.
+
+Anonymous side (no auth, the token is the credential): `GET /collect/<token>` renders the upload page (one small inline script for chunking, CSP-nonce'd). The page drives:
+
+| Endpoint | Body | Notes |
+| --- | --- | --- |
+| `POST /collect/<token>/create` | `{ name, size, type }` | → `{ uploadId, partSize: 10485760, partCount }`. Checks expiry/disabled, 100 MiB per file, 200 files and 2 GiB per link (counting in-flight uploads), ≤10 concurrent uploads (an upload with no new part for about 1 hour, or started over 24 hours ago, stops counting and is aborted), target folder still exists. |
+| `PUT /collect/<token>/part?uploadId=&partNumber=` | raw bytes | `Content-Length` required (411); >10 MiB → 413; every part except the last must be exactly 10 MiB, the last exactly the remainder. `uploadId` must have been created by **this** token (else 404). |
+| `POST /collect/<token>/complete` | `{ uploadId, parts }` | Re-checks limits with the actual size, then stores the file directly in the target folder under a server-chosen name. → `{ ok, size, remainingFiles, remainingBytes }` (the final name is **not** returned). |
+| `POST /collect/<token>/abort` | `{ uploadId }` | → 204. Allowed even after expiry/disable. |
+
+Errors are `{ "error": "<code>" }` (`not_found` 404, `expired`/`disabled`/`folder_gone` 410, `file_too_large`/`too_many_files`/`quota_exceeded`/`part_too_large` 413, `too_many_pending` 429, `busy` 503 …). Names are sanitized (last path segment only, control/bidi/invisible characters stripped, leading dots removed, `%XX` escapes and Windows-reserved characters replaced with `_`, capped at 180 characters / 240 UTF-8 bytes) and never overwrite: `a.txt` → `a-2.txt` → `a-3.txt`. Content types other than a passive allow-list (images, audio/video, PDF, plain text, archives, Office) are stored as `application/octet-stream`.
 
 ### Copy, stat, search
 
@@ -178,9 +233,11 @@ curl -X DELETE "https://<your-domain.com>/api/images?id=<id>" \
 
 Public URL: `https://<SITES_HOST>/i/{id}`. SVG responses use `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
 
+Markdown editors: Settings → **Image host clients** exports ShareX `.sxcu` and a Typora curl one-liner (placeholder `YOUR_API_KEY`). PicGo / PicList: [`picgo-plugin-davflare`](../picgo-plugin-davflare/). See [sites.md](./sites.md#markdown-image-host-in-10-minutes).
+
 ### MCP
 
-Same-origin Streamable HTTP MCP at `POST /mcp` (JSON-RPC 2.0). Auth is the same `Authorization: Bearer <apiKey>` or `X-Api-Key` as the rest of this API (no web session, no OAuth). **MCP depends on the API Key switch** — if API Key is off (or MCP is off), `/mcp` returns **404**. Missing or invalid keys return **HTTP 401**. Tools: `list`, `upload`, `download`, `mkdir`, `delete`, `search`, `move`, `copy`, `stat`, `share_create`, `share_list`, `share_revoke`, `sites_list`, `sites_config`, `sites_delete`, `pull`, `push`, `publish_site`, `image_upload`, `image_list`, `image_delete` (they wrap the Open API handlers above). Uploads over 1 MiB are automatically sent in multipart chunks (cap **25 MB**; larger returns a tool error — use the web UI or scripts). Downloads over 1 MiB page with `part` / `partSize` (base64 slices). Default `delete` is soft-delete to trash; pass `hard=true` to permanently delete. `sites_*` manage the static sites under `sites/` (see [sites.md](./sites.md)); `upload`/`delete` also work directly on `sites/<slug>/` keys. `pull` walks `agents/{global|agent|agent/project}/{skills|rules|mcp}/` and returns layered files (merge: project > agent > global); large files page like `download`. `push` writes that tree (`mcp.json` must use `${env:...}`, not raw keys). `publish_site` copies a drive folder onto `sites/{slug}/` (overwrite same names; SPA config is kept; 404 if the Sites switch is off). `image_upload` / `image_list` / `image_delete` wrap `/api/images` (public `https://<SITES_HOST>/i/{id}` + Markdown; 20 MB cap; 404 if Image Host is off).
+Same-origin Streamable HTTP MCP at `POST /mcp` (JSON-RPC 2.0). Auth is the same `Authorization: Bearer <apiKey>` or `X-Api-Key` as the rest of this API (no web session, no OAuth). **MCP depends on the API Key switch** — if API Key is off (or MCP is off), `/mcp` returns **404**. Missing or invalid keys return **HTTP 401**. Tools: `list`, `upload`, `download`, `zip`, `mkdir`, `delete`, `search`, `move`, `copy`, `stat`, `share_create`, `share_list`, `share_revoke`, `trash_list`, `trash_restore`, `trash_empty`, `sites_list`, `sites_config`, `sites_delete`, `pull`, `push`, `publish_site`, `image_upload`, `image_list`, `image_delete` (they wrap the Open API handlers above). Uploads over 1 MiB are automatically sent in multipart chunks (cap **25 MB**; larger returns a tool error — use the web UI or scripts). Downloads over 1 MiB page with `part` / `partSize` (base64 slices). `zip` packs a folder via `/api/archive` (base64; same 1 MiB / `part` paging; hard cap 25 MB — larger use curl on `/api/archive`). Default `delete` is soft-delete to trash; pass `hard=true` to permanently delete. Recover with `trash_list` / `trash_restore`; permanently clear with `trash_empty`. `sites_*` manage the static sites under `sites/` (see [sites.md](./sites.md)); `upload`/`delete` also work directly on `sites/<slug>/` keys. `pull` walks `agents/{global|agent|agent/project}/{skills|rules|mcp}/` and returns layered files (merge: project > agent > global); large files page like `download`. `push` writes that tree (`mcp.json` must use `${env:...}`, not raw keys). `publish_site` copies a drive folder onto `sites/{slug}/` (overwrite same names; SPA config is kept; 404 if the Sites switch is off). `image_upload` / `image_list` / `image_delete` wrap `/api/images` (public `https://<SITES_HOST>/i/{id}` + Markdown; 20 MB cap; 404 if Image Host is off).
 
 ```bash
 # initialize
@@ -210,6 +267,34 @@ Cursor (`mcp.json`):
   }
 }
 ```
+
+### Expiring share from chat
+
+1. Ask the agent to call `share_create` on a file or folder path, with `expiresInHours=24` (optional `extractCode`).
+2. Forward the returned share `url` (path `/share/{token}`) — it opens the landing page with a download button; for a direct download (e.g. `curl -OJ`) append `?download=1` (folders arrive as a zip).
+3. Manage with `share_list` / `share_revoke` (pass the `token`).
+
+### Zip a folder from chat (pull back locally)
+
+1. Ask the agent to call `zip` on a folder path (no `share_create`, no public link).
+2. Small archives (≤ 1 MiB) come back as base64 — decode and save as `.zip`.
+3. Larger ones: pass `part=1`, `part=2`, … (optional `partSize`) and concatenate the base64 slices; or curl `GET /api/archive?path=` with your API key.
+
+### Recover a mistaken delete from chat
+
+1. Soft-deleted via `delete` (default) — the file is in trash.
+2. Call `trash_list` to see `trashKey` / `originalKey`.
+3. Call `trash_restore` with that `trashKey` to put it back.
+4. Or `trash_empty` to permanently clear trash.
+
+### Try MCP from Cursor
+
+In-browser playground: open `#/mcp` (also linked from `#/settings`), paste an API Key, run **List tools** (`tools/list`) and **Try it** (read-only `list` on root), then copy Cursor `mcp.json` when both are green. For desktop clients without pasting a live key, use Settings → **Connect Claude / Cursor MCP** (env placeholders; Cursor `mcp.json` + Claude Desktop `mcp-remote` bridge). Same `POST /mcp` — no new APIs.
+
+1. Leave **API Key** + **MCP** + **Sites** on in `#/settings`. Create a key.
+2. Paste into Cursor `mcp.json` (replace host + key) — same JSON as above.
+3. Open this repo's [`agents/examples/hello-site/`](../agents/examples/hello-site/) and tell Cursor to follow `SKILL.md` (uses only `publish_site` / optional `image_upload`).
+4. When it finishes you get `https://sites.<your-domain>/hello/` (your real `SITES_HOST`). No public shared demo.
 
 ### Agent layouts
 

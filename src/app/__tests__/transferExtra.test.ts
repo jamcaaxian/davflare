@@ -1,3 +1,4 @@
+import { vi, type Mock } from "vitest";
 import {
   collectFilesFromDataTransfer,
   davHrefToKey,
@@ -5,23 +6,25 @@ import {
   downloadFile,
   fetchPath,
   openFile,
+  openableBlob,
   processTransferTask,
   selectDirectoryFiles,
 } from "../transfer";
 import { authFetch } from "../auth";
 import { setLang } from "../strings";
+import { asAuthFetchMock } from "../testUtils";
 
-jest.mock("p-limit", () => ({
+vi.mock("p-limit", () => ({
   __esModule: true,
   default: () => (fn: () => Promise<unknown>) => fn(),
 }));
 
-jest.mock("../auth", () => ({
-  authFetch: jest.fn(),
-  basicAuthHeader: jest.fn(),
+vi.mock("../auth", () => ({
+  authFetch: vi.fn(),
+  basicAuthHeader: vi.fn(),
 }));
 
-const mockAuthFetch = authFetch as unknown as jest.Mock;
+const mockAuthFetch = asAuthFetchMock(authFetch);
 
 function blobResponse(ok = true) {
   return {
@@ -37,10 +40,10 @@ beforeEach(() => {
   mockAuthFetch.mockReset();
   setLang("zh");
   if (!(URL as any).createObjectURL) {
-    (URL as any).createObjectURL = jest.fn(() => "blob:x");
+    (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {
-    (URL as any).revokeObjectURL = jest.fn();
+    (URL as any).revokeObjectURL = vi.fn();
   }
 });
 
@@ -64,11 +67,54 @@ describe("fetchPath extra", () => {
 
 describe("open/download", () => {
   test("openFile success", async () => {
-    mockAuthFetch.mockResolvedValue(blobResponse(true));
-    const open = jest.fn();
+    mockAuthFetch.mockResolvedValue({
+      ...blobResponse(true),
+      blob: async () => new Blob(["data"], { type: "text/plain" }),
+    });
+    const open = vi.fn();
     window.open = open;
     await openFile("a.txt");
     expect(open).toHaveBeenCalled();
+  });
+
+  test("openableBlob never opens active documents as same-origin blobs", () => {
+    const png = new Blob(["x"], { type: "image/png" });
+    expect(openableBlob(png)).toBe(png);
+    expect(openableBlob(new Blob(["x"], { type: "application/pdf" }))?.type).toBe("application/pdf");
+    for (const type of [
+      "text/html",
+      "text/html; charset=utf-8",
+      "image/svg+xml",
+      "application/xhtml+xml",
+      "application/xml",
+      "text/javascript",
+    ]) {
+      expect(openableBlob(new Blob(["<script>alert(1)</script>"], { type }))?.type).toBe(
+        "text/plain;charset=utf-8"
+      );
+    }
+    expect(openableBlob(new Blob(["x"], { type: "application/octet-stream" }))).toBeNull();
+    expect(openableBlob(new Blob(["<html><script>"]))).toBeNull();
+  });
+
+  test("openFile downloads instead of opening unknown/binary types", async () => {
+    mockAuthFetch.mockResolvedValue({
+      ...blobResponse(true),
+      blob: async () => new Blob(["<html><script>alert(1)</script>"], { type: "application/octet-stream" }),
+    });
+    const open = vi.fn();
+    window.open = open;
+    const click = vi.fn();
+    const orig = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const el = orig(tag);
+      if (tag === "a") (el as HTMLAnchorElement).click = click;
+      return el;
+    });
+    await openFile("inbox/noext");
+    expect(open).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    (document.createElement as Mock).mockRestore();
   });
 
   test("openFile failure", async () => {
@@ -78,16 +124,16 @@ describe("open/download", () => {
 
   test("downloadFile success", async () => {
     mockAuthFetch.mockResolvedValue(blobResponse(true));
-    const click = jest.fn();
+    const click = vi.fn();
     const orig = document.createElement.bind(document);
-    jest.spyOn(document, "createElement").mockImplementation((tag: string) => {
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
       const el = orig(tag);
       if (tag === "a") (el as HTMLAnchorElement).click = click;
       return el;
     });
     await downloadFile("a.txt");
     expect(click).toHaveBeenCalled();
-    (document.createElement as jest.Mock).mockRestore();
+    (document.createElement as Mock).mockRestore();
   });
 
   test("downloadArchive failure", async () => {
@@ -138,7 +184,7 @@ describe("selectDirectoryFiles", () => {
     const origPicker = (window as any).showDirectoryPicker;
     delete (window as any).showDirectoryPicker;
     const orig = document.createElement.bind(document);
-    jest.spyOn(document, "createElement").mockImplementation((tag: string) => {
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
       const el = orig(tag) as HTMLInputElement;
       if (tag === "input") {
         el.click = () => {
@@ -153,7 +199,7 @@ describe("selectDirectoryFiles", () => {
     });
     const files = await selectDirectoryFiles();
     expect(files[0].name).toBe("picked.txt");
-    (document.createElement as jest.Mock).mockRestore();
+    (document.createElement as Mock).mockRestore();
     if (origPicker) (window as any).showDirectoryPicker = origPicker;
   });
 });

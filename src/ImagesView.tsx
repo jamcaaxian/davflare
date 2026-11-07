@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -23,14 +23,16 @@ import ConfirmDialog from "./ConfirmDialog";
 import EmptyState from "./EmptyState";
 import { useFeatures } from "./app/features";
 import { HostedImage, deleteImage, listImages, uploadImage } from "./app/images";
+import { isTypingTarget } from "./app/interaction";
 import { NotifyFn } from "./app/notify";
+import {
+  collectClipboardFiles,
+  isPasteImageFile,
+  namePastedFile,
+  uploadPastedImagesToHost,
+} from "./app/pasteImageHost";
 import { strings, translate } from "./app/strings";
-import { humanReadableSize } from "./app/utils";
-
-function isImageFile(file: File) {
-  if (file.type.startsWith("image/")) return true;
-  return /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i.test(file.name);
-}
+import { errorMessage, humanReadableSize } from "./app/utils";
 
 function ImagesView({
   onNotify,
@@ -51,7 +53,7 @@ function ImagesView({
       const data = await listImages();
       setImages(data.images);
     } catch (error) {
-      onNotify((error as Error).message, "error");
+      onNotify(errorMessage(error), "error");
     }
   }, [onNotify]);
 
@@ -63,8 +65,31 @@ function ImagesView({
     })();
   }, [load]);
 
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+      const pasted = collectClipboardFiles(event.clipboardData?.items);
+      if (!pasted.length) return;
+      event.preventDefault();
+      const images = pasted.map(namePastedFile).filter(isPasteImageFile);
+      if (!images.length) {
+        onNotify(strings.notAnImage, "error");
+        return;
+      }
+      void uploadPastedImagesToHost({
+        files: images,
+        onNotify,
+        onUploaded: (created) => {
+          setImages((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+        },
+      });
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [onNotify]);
+
   const uploadFiles = async (files: File[]) => {
-    const imagesOnly = files.filter(isImageFile);
+    const imagesOnly = files.filter(isPasteImageFile);
     if (imagesOnly.length === 0) {
       onNotify(strings.notAnImage, "error");
       return;
@@ -78,7 +103,7 @@ function ImagesView({
         setImages((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
         onNotify(translate("uploadedToast", { name: created.name }), "success");
       } catch (error) {
-        onNotify((error as Error).message, "error");
+        onNotify(errorMessage(error), "error");
       }
     }
   };
@@ -101,7 +126,7 @@ function ImagesView({
       setImages((prev) => prev.filter((item) => item.id !== target.id));
       onNotify(strings.imageDeleted, "success");
     } catch (error) {
-      onNotify((error as Error).message, "error");
+      onNotify(errorMessage(error), "error");
     }
   };
 
@@ -272,7 +297,7 @@ function ImagesView({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "rgba(243, 128, 32, 0.12)",
+            backgroundColor: "action.selected",
             border: "2px dashed",
             borderColor: "primary.main",
             zIndex: 2,

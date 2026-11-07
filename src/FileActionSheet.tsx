@@ -12,6 +12,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import {
+  PushPinOutlined,
   ContentCopy as CopyIcon,
   ContentCut as CutIcon,
   Delete as DeleteIcon,
@@ -19,18 +20,36 @@ import {
   DriveFileMove as MoveIcon,
   Edit as RenameIcon,
   FolderOpen as OpenIcon,
+  InfoOutlined as DetailsIcon,
   Share as ShareIcon,
+  Language as PublishIcon,
+  FolderShared as PublishDirIcon,
+  MenuBook as PublishDocsIcon,
+  Podcasts as PublishPodcastIcon,
+  Inventory2 as PublishDownloadsIcon,
+  AutoStories as PublishBookshelfIcon,
+  DriveFolderUpload as CollectIcon,
 } from "@mui/icons-material";
+import { isMarkdownName } from "./app/docsSite";
 
 import { FileItem } from "./app/types";
 import { strings } from "./app/strings";
 
 export type FileAction =
+  | "shortcut"
   | "open"
   | "download"
+  | "details"
   | "rename"
   | "move"
   | "share"
+  | "collect"
+  | "publishSite"
+  | "publishDir"
+  | "publishDocs"
+  | "publishPodcast"
+  | "publishDownloads"
+  | "publishBookshelf"
   | "copy"
   | "cut"
   | "delete";
@@ -41,12 +60,61 @@ const ACTIONS: Array<{
   labelKey: string;
   icon: React.ReactNode;
   filesOnly?: boolean;
+  dirsOnly?: boolean;
+  sitesOnly?: boolean;
+  /** 文件夹或 .md 文件才显示 */
+  markdownOrDir?: boolean;
 }> = [
+  { id: "shortcut", labelKey: "addShortcut", icon: <PushPinOutlined />, dirsOnly: true },
   { id: "open", labelKey: "open", icon: <OpenIcon /> },
   { id: "download", labelKey: "download", icon: <DownloadIcon /> },
+  { id: "details", labelKey: "detailsOpen", icon: <DetailsIcon /> },
   { id: "rename", labelKey: "rename", icon: <RenameIcon /> },
   { id: "move", labelKey: "move", icon: <MoveIcon /> },
   { id: "share", labelKey: "share", icon: <ShareIcon /> },
+  { id: "collect", labelKey: "collectFiles", icon: <CollectIcon />, dirsOnly: true },
+  {
+    id: "publishSite",
+    labelKey: "publishAsSite",
+    icon: <PublishIcon />,
+    dirsOnly: true,
+    sitesOnly: true,
+  },
+  {
+    id: "publishDir",
+    labelKey: "publishAsDir",
+    icon: <PublishDirIcon />,
+    dirsOnly: true,
+    sitesOnly: true,
+  },
+  {
+    id: "publishDocs",
+    labelKey: "publishAsDocs",
+    icon: <PublishDocsIcon />,
+    sitesOnly: true,
+    markdownOrDir: true,
+  },
+  {
+    id: "publishPodcast",
+    labelKey: "publishAsPodcast",
+    icon: <PublishPodcastIcon />,
+    dirsOnly: true,
+    sitesOnly: true,
+  },
+  {
+    id: "publishDownloads",
+    labelKey: "publishAsDownloads",
+    icon: <PublishDownloadsIcon />,
+    dirsOnly: true,
+    sitesOnly: true,
+  },
+  {
+    id: "publishBookshelf",
+    labelKey: "publishAsBookshelf",
+    icon: <PublishBookshelfIcon />,
+    dirsOnly: true,
+    sitesOnly: true,
+  },
   { id: "copy", labelKey: "copy", icon: <CopyIcon /> },
   { id: "cut", labelKey: "cut", icon: <CutIcon /> },
   { id: "delete", labelKey: "delete", icon: <DeleteIcon /> },
@@ -57,27 +125,43 @@ function FileActionSheet({
   anchorPosition,
   onClose,
   onAction,
+  sitesEnabled = false,
+  shortcutPinned = false,
 }: {
   file: FileItem | null;
   anchorPosition: { top: number; left: number } | null;
   onClose: () => void;
   onAction: (action: FileAction, file: FileItem) => void;
+  sitesEnabled?: boolean;
+  shortcutPinned?: boolean;
 }) {
   const isPhone = useMediaQuery("(max-width:600px)");
   const open = Boolean(file);
-  const actions = ACTIONS.filter(
-    (action) => !action.filesOnly || (file && !file.isDir)
-  ).map((action) => ({ ...action, label: strings[action.labelKey] }));
+  const actions = ACTIONS.filter((action) => {
+    if (action.filesOnly && (!file || file.isDir)) return false;
+    if (action.dirsOnly && (!file || !file.isDir)) return false;
+    if (action.sitesOnly && !sitesEnabled) return false;
+    if (action.markdownOrDir && (!file || (!file.isDir && !isMarkdownName(file.name)))) return false;
+    return true;
+  }).map((action) => ({ ...action, label: strings[action.id === "shortcut" && shortcutPinned ? "removeShortcut" : action.labelKey] }));
 
   const run = (action: FileAction) => {
     if (!file) return;
     const target = file;
     onClose();
     const openDialog =
+      action === "details" ||
       action === "rename" ||
       action === "share" ||
+      action === "collect" ||
       action === "delete" ||
-      action === "move";
+      action === "move" ||
+      action === "publishSite" ||
+      action === "publishDir" ||
+      action === "publishDocs" ||
+      action === "publishPodcast" ||
+      action === "publishDownloads" ||
+      action === "publishBookshelf";
     if (openDialog) window.setTimeout(() => onAction(action, target), 0);
     else onAction(action, target);
   };

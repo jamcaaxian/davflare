@@ -1,5 +1,6 @@
+import { alpha } from "@mui/material/styles";
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -40,6 +41,7 @@ import { useFeatures } from "./app/features";
 import { NotifyFn } from "./app/notify";
 import { strings, translate } from "./app/strings";
 import { ApiKeyInfo } from "./app/types";
+import { errorMessage } from "./app/utils";
 
 function formatExpiry(expiresAt: string | null) {
   if (!expiresAt) return strings.apiNever;
@@ -90,7 +92,7 @@ function ApiKeysPanel({
     try {
       setKeys(await listApiKeys());
     } catch (error) {
-      onNotify((error as Error).message, "error");
+      onNotify(errorMessage(error), "error");
     } finally {
       setLoading(false);
     }
@@ -147,7 +149,7 @@ function ApiKeysPanel({
       await load();
       onNotify(translate("keyCreatedToast"), "success");
     } catch (error) {
-      onNotify((error as Error).message, "error");
+      onNotify(errorMessage(error), "error");
     } finally {
       setCreating(false);
     }
@@ -160,7 +162,7 @@ function ApiKeysPanel({
       await revokeApiKey(id);
       onNotify(translate("keyRevokedToast"), "success");
     } catch (error) {
-      onNotify((error as Error).message, "error");
+      onNotify(errorMessage(error), "error");
       await load();
     }
   };
@@ -244,7 +246,7 @@ function ApiKeysPanel({
                   backgroundColor: "background.default",
                   color: "text.primary",
                   border: "1px solid",
-                  borderColor: "rgba(243, 128, 32, 0.28)",
+                  borderColor: (t) => alpha(t.palette.primary.main, 0.28),
                 }}
               >
                 <Typography variant="subtitle2" sx={{ mb: 0.5 }}>

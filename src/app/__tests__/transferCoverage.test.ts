@@ -1,3 +1,4 @@
+import { vi, type Mock } from "vitest";
 import {
   blobDigest,
   collectFilesFromDataTransfer,
@@ -12,41 +13,46 @@ import {
 } from "../transfer";
 import { authFetch, basicAuthHeader } from "../auth";
 import { setLang } from "../strings";
+import {
+  asAuthFetchMock,
+  propfindResponse,
+  type PropfindEntry,
+} from "../testUtils";
 
-jest.mock("p-limit", () => ({
+vi.mock("p-limit", () => ({
   __esModule: true,
   default: () => (fn: () => Promise<unknown>) => fn(),
 }));
 
-jest.mock("../auth", () => ({
-  authFetch: jest.fn(),
-  basicAuthHeader: jest.fn(() => "Basic abc"),
+vi.mock("../auth", () => ({
+  authFetch: vi.fn(),
+  basicAuthHeader: vi.fn(() => "Basic abc"),
 }));
 
-const mockAuthFetch = authFetch as unknown as jest.Mock;
-const mockBasic = basicAuthHeader as unknown as jest.Mock;
+const mockAuthFetch = asAuthFetchMock(authFetch);
+const mockBasic = basicAuthHeader as unknown as Mock;
 
-function xmlResponse(body: string) {
-  return {
-    ok: true,
-    status: 207,
-    headers: {
-      get: (n: string) =>
-        n.toLowerCase() === "content-type" ? "application/xml; charset=utf-8" : null,
-    },
-    text: async () => body,
-  } as unknown as Response;
-}
+// 空 href 跳过 / 纯 collection 目录 / 带缩略图的图片（等价于原手写 XML）
+const PROPFIND_LEFTOVERS: PropfindEntry[] = [
+  { href: "" },
+  { href: "/webdav/docs/", isDir: true },
+  {
+    href: "/webdav/pic.png",
+    contentType: "image/png",
+    size: 9,
+    thumbnail: "abc",
+  },
+];
 
 beforeEach(() => {
   mockAuthFetch.mockReset();
   mockBasic.mockReturnValue("Basic abc");
   setLang("zh");
   if (!(URL as any).createObjectURL) {
-    (URL as any).createObjectURL = jest.fn(() => "blob:x");
+    (URL as any).createObjectURL = vi.fn(() => "blob:x");
   }
   if (!(URL as any).revokeObjectURL) {
-    (URL as any).revokeObjectURL = jest.fn();
+    (URL as any).revokeObjectURL = vi.fn();
   }
 });
 
@@ -58,26 +64,7 @@ describe("davHrefToKey leftovers", () => {
 
 describe("fetchPath leftovers", () => {
   test("parses collection dirs, thumbnails, and skips empty href", async () => {
-    const xml = `<?xml version="1.0"?>
-<multistatus>
-  <response><href></href><propstat><prop/></propstat></response>
-  <response>
-    <href>/webdav/docs/</href>
-    <propstat><prop>
-      <resourcetype><collection/></resourcetype>
-    </prop></propstat>
-  </response>
-  <response>
-    <href>/webdav/pic.png</href>
-    <propstat><prop>
-      <getcontenttype>image/png</getcontenttype>
-      <getcontentlength>9</getcontentlength>
-      <getlastmodified></getlastmodified>
-      <thumbnail xmlns="flaredrive">abc</thumbnail>
-    </prop></propstat>
-  </response>
-</multistatus>`;
-    mockAuthFetch.mockResolvedValue(xmlResponse(xml));
+    mockAuthFetch.mockResolvedValue(propfindResponse(PROPFIND_LEFTOVERS));
     const items = await fetchPath("");
     const dir = items.find((i) => i.key === "docs");
     const pic = items.find((i) => i.key === "pic.png");
@@ -94,16 +81,16 @@ describe("downloadArchive success", () => {
       blob: async () => new Blob(["zip"]),
       text: async () => "",
     } as unknown as Response);
-    const click = jest.fn();
+    const click = vi.fn();
     const orig = document.createElement.bind(document);
-    jest.spyOn(document, "createElement").mockImplementation((tag: string) => {
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
       const el = orig(tag);
       if (tag === "a") (el as HTMLAnchorElement).click = click;
       return el;
     });
     await downloadArchive(["a.txt"], "pack.zip");
     expect(click).toHaveBeenCalled();
-    (document.createElement as jest.Mock).mockRestore();
+    (document.createElement as Mock).mockRestore();
   });
 });
 
@@ -126,8 +113,8 @@ describe("blobDigest / generateThumbnail", () => {
       }
     }
     (global as any).Image = MockImage;
-    HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
-      drawImage: jest.fn(),
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      drawImage: vi.fn(),
     })) as any;
     HTMLCanvasElement.prototype.toBlob = function (cb: BlobCallback) {
       cb(new Blob(["png"], { type: "image/png" }));
@@ -147,8 +134,8 @@ describe("blobDigest / generateThumbnail", () => {
       }
     }
     (global as any).Image = MockImage;
-    HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
-      drawImage: jest.fn(),
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      drawImage: vi.fn(),
     })) as any;
     await expect(
       generateThumbnail(new File(["xx"], "a.png", { type: "image/png" }))
@@ -284,11 +271,11 @@ describe("xhr / multipart leftovers", () => {
       } as unknown as Response);
     const file = new File(["ab"], "big.bin", { type: "application/octet-stream" });
     Object.defineProperty(file, "size", { value: SIZE_LIMIT });
-    file.slice = jest.fn(() => new Blob(["ab"])) as any;
-    const onState = jest.fn();
+    file.slice = vi.fn(() => new Blob(["ab"])) as any;
+    const onState = vi.fn();
     const res = await multipartUpload("big.bin", file, {
       onState,
-      onUploadProgress: jest.fn(),
+      onUploadProgress: vi.fn(),
     });
     expect(res.ok).toBe(true);
     expect(onState).toHaveBeenCalled();

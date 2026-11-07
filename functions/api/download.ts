@@ -1,3 +1,5 @@
+import { contentDisposition } from "./_disposition";
+import { withUtf8Charset } from "../_contentType";
 import {
   authorizeApiKey,
   decodeRawPath,
@@ -18,12 +20,7 @@ function basename(key: string) {
 }
 
 function attachmentDisposition(filename: string) {
-  const fallback = filename.replace(/["\\\r\n]/g, "_") || "download";
-  const encoded = encodeURIComponent(filename || "download").replace(
-    /['()]/g,
-    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`
-  );
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+  return contentDisposition(filename, "attachment", "download");
 }
 
 function normalizeObjectKey(raw: string | null): string | Response {
@@ -107,8 +104,9 @@ export const onRequestGet: PagesFunction<DownloadEnv> = async (context) => {
   await touchLastUsed(env.BUCKET, auth);
 
   const headers = new Headers();
-  const contentType =
-    object.httpMetadata?.contentType || "application/octet-stream";
+  const contentType = withUtf8Charset(
+    object.httpMetadata?.contentType || "application/octet-stream"
+  );
   headers.set("Content-Type", contentType);
   headers.set("Content-Disposition", attachmentDisposition(basename(key)));
   headers.set("Accept-Ranges", "bytes");

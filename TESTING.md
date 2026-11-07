@@ -1,8 +1,203 @@
 # FlareDrive 回归测试清单
 
-> 最近一轮：2026-08-30 第三轮四批（Sites 管理面板 + MCP 深化 + davflare-cli，另含第 0 批缺陷修复）
-> 前几轮：2026-08-29 第六批（缺陷修复 + B5/B9/C9 收尾 + i18n 第二阶段收编 + 界面美化 + 单测/e2e 落地）、第五批（A9 i18n 第一阶段 + scripts/api-e2e.sh 回归套件沉淀）、第四批（多选拖拽/面包屑下拉/图标扩展）、第三批（目录分享/回收站清理/搜索高亮/动效 11 项）、第二批（目录级 API 等）、首批（暗色模式等）
+> 最近一轮：2026-09-06 0a-16（筛选预设选中后 ✕ 同步，issue #84）
+> 前几轮：2026-09-06 0a-15（筛选预设 + 可移植性文档，issue #63 #64 P2 收尾）、2026-09-06 0a-14（书签库批量操作 + 置顶/文件夹管理 + 写回浏览器书签栏 + HamHome 往返，issue #63 #64）、2026-09-06 0a-13（库页面实时同步外部收藏写入 + 显式刷新入口，issue #77）、2026-09-06 0a-12（工具栏收藏弹窗 + 快捷键 + omnibox，issue #62）、2026-09-06 0a-11（扩展书签导入导出改为文件 + 收编 HamHome 一级入口，issue #65）、2026-09-06 0a-10（扩展设置并入主页 + 首次使用强制配置 + 删除 newtab 变体；书签库 UI 打磨 #57）、2026-09-05 0a-8（扩展网盘视图去 iframe，原生挂载 Web 端 React App）、2026-08-30 第三轮四批（Sites 管理面板 + MCP 深化 + davflare-cli）、2026-08-29 第六批（缺陷修复 + B5/B9/C9 收尾 + i18n 第二阶段收编 + 界面美化 + 单测/e2e 落地）、第五批（A9 i18n 第一阶段 + scripts/api-e2e.sh 回归套件沉淀）、第四批（多选拖拽/面包屑下拉/图标扩展）、第三批（目录分享/回收站清理/搜索高亮/动效 11 项）、第二批（目录级 API 等）、首批（暗色模式等）
 > 约束：所有测试数据操作仅在自己创建的目录内进行，测试后清理。
+
+## 0a-16. 筛选预设选中后 ✕ / 下拉同步（issue #84，2026-09-06）
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 根因 | `applyPreset` 只改 filter/since 并 `renderAll()`，未刷新预设下拉/✕；`renderAll` 与 `sinceSelect` 也不回写 preset chrome，导致选中已有预设后筛选已生效但 ✕ 偶发不出现 |
+| 修复 | `BookmarksView.findActivePreset` 抽出匹配逻辑；`renderAll` 与 `since` 变更均调用 `renderPresetSelect`，选中预设后立即同步下拉选中态与 ✕ |
+| 版本 | extension manifest 1.3.7 → 1.3.8 |
+
+### 待手动回归（Chrome 加载扩展）
+1. 存预设 → 清空筛选 → 下拉选中该预设：标签+时间生效，且 ✕ **立即**出现（无需再保存）。
+2. 手动改 `since` 使不再匹配 → 下拉回占位、✕ 隐藏；再改回匹配值 → 下拉选中且 ✕ 再现。
+3. 点侧栏其它标签/全部后预设 chrome 同步清空；再点回匹配标签+时间后恢复。
+
+## 0a-15. 筛选预设 + 可移植性文档（issue #63 #64 P2 收尾，2026-09-06）
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 筛选预设 | 顶栏新增「筛选预设」下拉 + ＋/✕：把当前「标签+时间」筛选组合存为预设（chrome.storage.sync `bookmarkPresets`，`normalizePresets` 规范化、上限 12、同名覆盖），选中即应用；当前筛选恰为某预设时显示 ✕ 删除（带确认）；非标签筛选时点 ＋ 提示 |
+| 可移植性文档 | 新增 `docs/bookmarks-portability.md` / `.zh-CN.md`：三种格式权威面、导入嗅探规则、字段映射表（Davflare ↔ HamHome）、冲突策略（If-Match/412、HamHome 写回永不删除、分类签名合并幂等、Netscape 成员权威） |
+
+### 待手动回归（Chrome 加载扩展）
+1. 点某个标签进入筛选 → 选好时间范围 → 顶栏 ＋ 输入名称保存 → 预设出现在下拉；切换到其它筛选再选回该预设，标签+时间组合即时生效。
+2. 当前筛选恰好等于某预设内容时下拉自动选中且 ✕ 出现；点 ✕ 确认后预设消失。
+3. 未选标签筛选时点 ＋ → 顶部横幅提示先选标签；同名保存会覆盖旧预设。
+4. 中英文案与暗色主题下预设控件样式正常；顶栏在窄窗口不溢出（预设下拉限宽 170px）。
+
+## 0a-14. 书签库批量操作 + 置顶/文件夹管理 + 可移植性写回（issue #63 #64，2026-09-06）
+
+对照 HamHome 非 AI 库页补齐 Davflare 书签库的交互能力（#63 P0/P1），并把可移植性从单向导入扩展为双向（#64 P1）。
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 多选 | 网格/列表每条书签带复选框；Shift+点击区间选择；顶栏「全选/取消全选」作用于当前筛选结果 |
+| 批量栏 | 选中后顶部出现批量栏：已选计数 + 移动（datalist 可输入新路径）/ 标签（批量加/减）/ 置顶·取消置顶 / 删除（带确认）+ 清除选择；一次操作处理全部选中项，单次 If-Match PUT 收敛 |
+| 置顶 | 模型新增 `pinned`/`pinnedAt`（sanitize/normalize 保字段，JSON sidecar 持久化，`adoptRichFields` 回填）；列表置顶区按 pinnedAt 倒序在前；卡片/行有 📌 标记与行内按钮、⋯ 菜单项；侧栏新增「置顶」入口（含空态） |
+| 文件夹 | 模型新增声明式 `folders` 数组（空文件夹可存在，随 JSON/HTML 往返）；侧栏「分类」标题旁＋新建；文件夹行 hover ⋯ 菜单支持重命名（含子路径级联改写）与空文件夹删除；空文件夹与筛选空态一致展示 |
+| 写回浏览器书签栏 | 导出对话框新增「浏览器」区：目标文件夹下拉（来自 chrome.bookmarks.getTree）、跳过重复（urlKey 对比）、可选先清空目标夹（确认）；按 buildChromeWritePlan 计划递归创建；bookmarks 权限仍为 optional，写回时按需申请 |
+| HamHome 往返 | `HamHome.exportTo(model, remoteMeta, remoteCats, now)` 把当前库合并写入 /HamHomeSync/bookmarks/meta.json + categories.json（categories.json 先写、meta.json 后写，与 HamHome 自身安全写序一致）；合并语义：同 URL 复用 HamHome 原条目 id 原地更新，新条目用 dav-<urlhash> 确定性 id，HamHome 已有条目永不删除；分类按 name_parentId 签名复用、缺省以路径为 id 声明 |
+| 顺手修复 | `applyCopy` 中 `t.settingsUrlHint` 引用了不存在的 key，设置页「实例地址」提示文案从未显示；改为 `t.urlHint` |
+
+### 单元测试
+`extensionBatch.test.ts`（pinned 字段/批量移动/加减标签/批量删除/文件夹增删重命名/HTML 往返含空文件夹/buildChromeWritePlan 去重）、`extensionHamhome.test.ts`（exportTo 往返、分类签名合并、isDeleted 不吞更新、hash URL 等价）、`extensionBookmarksView.test.ts`（空文件夹列表、pinned 筛选、置顶排序）；`npm test` 901 例全绿，`tsc --noEmit` 通过。
+
+### 待手动回归（Chrome 加载扩展）
+1. 多选：列表页勾选若干书签 → 批量栏出现；Shift+点击做区间选择；「全选」后批量删除 ≥10 条 → 一次确认后远端 bookmarks.html/json 同步更新。
+2. 批量移动/标签：选中多条 → 移动到新输入的路径（如 qa/tmp）→ 库页与 JSON sidecar 均出现新分类；批量加减标签后搜索可命中。
+3. 置顶：单条/批量置顶 → 列表置顶区按最近置顶在前，侧栏「置顶」计数正确；刷新页面、重新打开库页（缓存回放）后置顶仍在；导出 JSON 再导入，置顶保留。
+4. 文件夹：＋新建空文件夹 → 侧栏出现且空态展示与筛选空态一致；重命名含子层的分类 → 卡片分类 chip 与计数跟随；删除空文件夹后侧栏消失。
+5. 写回浏览器书签栏：导出对话框选择目标文件夹 → 写回后 Chrome 书签管理器可见（含空文件夹结构）；再次写回勾选「跳过重复」不产生重复项；勾选「先清空」并确认后目标夹旧内容被移除。
+6. HamHome 往返：已用 HamHome 同步过的实例上执行「写回 HamHomeSync」→ HamHome 端下一次同步能把 Davflare 新增条目拉进本地库，且 HamHome 原有条目无丢失；重复执行写回幂等（不新增重复分类/条目）。
+7. 中英文案、明暗主题下新增批量栏/菜单/对话框样式与整体一致。
+
+## 0a-13. 库页面实时同步外部收藏写入 + 显式刷新入口（issue #77，2026-09-06）
+
+修复「右键/弹窗收藏成功（远端已写入）后，已打开的库页面搜索仍搜不到新条目」的偶发陈旧：popup / quickSave 与库页面之间此前没有任何通知通道，库页面只在整页刷新时才重读缓存。
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 实时应用外部写入 | `bookmarksApp.js` 新增 `chrome.storage.onChanged` 监听（仅 local 区 `bookmarksCache`）：popup / 右键快藏成功后写回的最新 model+etag 即时并入内存态并重渲染，搜索词/筛选保持不变，命中新收藏 |
+| 自写回声过滤 | `applyExternalCache` 对 `syncedAt === state.syncedAt` 的变化（refresh/persist 自身 `saveCache` 的回声）直接忽略，避免重复渲染闪烁 |
+| 在途同步守卫 | `refresh()`/`persist()` 以 `inflightSync` 计数标记在途；在途时暂缓应用外部缓存，等 PUT/GET 收敛（成功写回或 412→refresh），避免中途替换内存 model/etag 吞掉本地变更或让条件请求失效（If-Match 保证最终一致） |
+| 显式刷新入口 | 书签视图顶栏新增「刷新」按钮（`#libRefresh`，中英文案齐全）：走既有 `refresh()` 条件 GET，远端未变时 304 秒回；外部缓存写入失败（如 quota）等漏报场景用它兜底 |
+
+### 待手动回归（Chrome 加载扩展）
+1. 打开书签库页签并停留在搜索结果页 → 另一标签页右键「收藏此页到 Davflare」→ 不刷新库页签，直接搜索刚收藏的关键词即可命中；列表计数/分类/标签同步更新。
+2. 同场景改用工具栏弹窗收藏（填分类/标签）→ 库页签同样即时可见。
+3. 库页签保持打开，点顶栏「刷新」→ 304 秒回（列表不闪、无网络大流量）；远端被其它端改动后点刷新 → 新内容立刻出现。
+4. 库页面内增删改书签 → 行为与之前一致（无重复渲染闪烁、412 冲突仍走重载提示）。
+5. 「刷新」按钮中英文案随浏览器语言切换，明暗主题下样式与顶栏其它控件一致。
+
+
+## 0a-12. 工具栏收藏弹窗 + 快捷键 + omnibox（issue #62，HamHome 式；2026-09-06）
+
+工具栏左键从「直开主页」改为弹出收藏弹窗；主页入口移入弹窗 footer。P1 补齐可配置快捷键与 omnibox 检索。
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 弹窗 | 新增 `popup.html/css/js`：页头（favicon+标题+URL）、标题/分类（datalist 选现有分类，含祖先前缀）/标签三个输入、收藏按钮 + 行内状态（保存中/已收藏/已存在/错误）；右键一键收藏（contextMenus）保留 |
+| 弹窗状态机 | loading → ready；非 http(s) 页显示「只能收藏」；未配置实例显示引导 + 「去设置」按钮；加载失败显示错误 + 重试；412 冲突自动重载远端并保留用户输入；成功后禁用按钮并记忆 `popupLastFolder` |
+| 主页入口 | 弹窗 footer「插件主页 / 设置」：优先聚焦已开的 bookmarks.html 标签页，否则新开（?view= 指定视图）；复用已开标签时若指定 view 会导航过去（settings 修复） |
+| manifest | `action.default_popup: "popup.html"`；描述同步更新 |
+| 快捷键（P1） | manifest `commands.save-current-page`（建议 Alt+Shift+S）：优先 `chrome.action.openPopup()` 弹出收藏弹窗（与左键同一 UI）；openPopup 不可用/失败（旧 Chrome）退化为后台静默收藏（复用右键菜单的 savePage 路径） |
+| omnibox（P1） | manifest `omnibox.keyword: "df"`：地址栏输入 `df <词>` 用 `Bookmarks.searchBookmarks`（title/url/标签/分类大小写不敏感子串 AND 匹配，不引拼音词典）检索 `bookmarksCache` 缓存；首条设为默认建议，回车/下拉选择按 disposition 打开；无命中回退书签库页 |
+| background | 删 `chrome.action.onClicked` 直开逻辑（`handleToolbarClick`/`openLibraryPage`）；右键「切换工具栏默认模式」改为「切换插件主页默认视图」，通知文案同步 |
+| 主页默认视图 | shell 初始视图改由 `resolveToolbarTarget` 决定（显式 `?view=` 优先；未配置实例落 settings 保持先配置后使用）；设置页文案改为「插件主页默认视图」 |
+| Bookmarks API | 新增 `folderPaths(model)`：排序去重的分类路径（含祖先前缀），供弹窗 datalist；新增 `searchBookmarks(model, query, limit)` 供 omnibox |
+| 设置页 | modeLabel/modeHint/settingsCleared 文案更新为「插件主页默认视图」语义 |
+
+### 待手动回归（Chrome 加载扩展）
+1. 任意网页点工具栏图标 → 弹出收藏弹窗，favicon/标题/URL 正确；填分类与标签 → 收藏 → 提示「已收藏」，书签库中可见且分类/标签正确。
+2. 同一页面再点图标 → 显示「该页面已在书签库中」且收藏按钮禁用。
+3. 弹窗「插件主页」→ 落在设置的默认视图；弹窗「设置」→ 落在设置视图；已开主页标签页时聚焦复用并导航到目标 view（非仅聚焦）。
+4. chrome:// 页面点图标 → 显示「只能收藏 http(s) 页面」，表单隐藏。
+5. 未配置实例时点图标 → 引导文案 + 「去设置」；配置保存后弹窗可正常收藏。
+6. 断网/错误凭据点图标 → 对应错误文案 + 重试按钮；412 冲突 → 自动重载并提示再点一次。
+7. 右键工具栏图标「切换插件主页默认视图」→ 通知正确、主页初始视图随之切换；右键页面「收藏此页到 Davflare」一键收藏不受影响。
+8. 明暗主题：弹窗跟随系统/主页主题设置。
+9. 快捷键（chrome://extensions/shortcuts 可改）按 Alt+Shift+S → 弹出收藏弹窗且预填当前页；在 openPopup 不可用的环境退化为通知式静默收藏。
+10. 地址栏输入 `df` + 空格 → 提示「搜索 Davflare 书签…」；输入已藏站点关键词 → 下拉出标题+标签+URL 建议，回车打开；`df 不存在的词` 回车 → 打开书签库页。
+
+## 0a-11. 扩展书签导入导出改为文件 + 收编 HamHome 入口（issue #65，2026-09-06）
+
+「导入」从 Chrome bookmarks API 改为文件优先（JSON/HTML），导出补 JSON 完整备份，HamHome 独立一级入口收进导入对话框。
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 导入对话框 | 「⋯ 更多 → 导入」改为弹导入面板：主按钮「选择文件…（JSON / HTML）」走系统文件选择器（点不动问题闭环）；「从浏览器书签导入」（原一级行为，仍走 bookmarks 可选权限）与「从本实例 HamHomeSync 目录导入」（原独立 HamHome 一级按钮）收编为面板内次要选项；空态按钮从三收二（添加 / 导入） |
+| 格式识别 | `Bookmarks.sniffJsonImport` 按条目字段嗅探 JSON 归属（Davflare: folder/note/added/id；HamHome: categoryId/description/createdAt，裸数组也算 HamHome），`Bookmarks.importBackup` 统一入口吃 Davflare JSON / HamHome JSON（含内联 categories）/ Netscape HTML；`HamHome.importFrom` 支持直接传已解析对象 |
+| 导出对话框 | 「⋯ 更多 → 导出」弹导出面板：HTML（Netscape，浏览器可再导入）+ JSON（完整备份 davflare-bookmarks.json，含 folder/tags/note）；下载逻辑抽 `downloadText` 共用 |
+| 去重与文案 | 导入一律按 URL 合并去重（`mergeModels`），成功提示新增条数；解析失败/文件无书签分别有明确文案（importInvalid / importEmpty，显示在面板内） |
+
+### 待手动回归（Chrome 加载扩展）
+1. 「⋯ 更多 → 导入」弹面板；选 HamHome 导出的 meta.json（或含 categories 的合并 JSON）→ 提示导入条数，文件夹路径正确；选浏览器导出的 HTML → 导入成功。
+2. 重复导入同一文件 → 提示「没有需要导入的新书签」；选无关文件（乱码 JSON/无书签 HTML）→ 面板内明确报错。
+3. 「⋯ 更多 → 导出」分别下载 bookmarks.html 与 davflare-bookmarks.json；HTML 可被 Chrome 书签管理器再导入；JSON 重新导入后标签/备注/文件夹不丢。
+4. 侧栏「⋯ 更多」只剩导入/导出两项；空态只剩「添加 / 导入」；全 UI 无一级 HamHome 入口；导入面板内两个次要选项可用。
+
+## 0a-10. 扩展书签库 UI 打磨（issue #57，借鉴 HamHome 观感；2026-09-06）
+
+只动 UI/交互呈现，不动 WebDAV 同步协议。
+
+### 改动
+| 项 | 内容 |
+|----|------|
+| 空态（P0） | 结构化空态组件 `renderEmptyState`：内联 SVG 插画 + 标题/描述 + 按钮组。书签库空态带「添加 / 导入浏览器书签 / 从 HamHome 迁入」三按钮；筛选无结果带「清除筛选」（同时清空搜索词与时间范围）；工作区空态带「保存当前窗口」、Tab 分组空态带「按规则分组当前窗口」 |
+| 侧栏主次（P0） | 底部重排：主按钮「添加」独占一行 → 「⋯ 更多」菜单收纳导入/HamHome/导出 → 分隔线下「网盘 / 设置」弱化行（透明底灰字，hover 浅橙） |
+| 卡片（P0） | favicon 块 34→40px（_favicon 改请求 size=64 保 retina 清晰）、note 两行截断、标签芯片收窄（padding 1px 7px）；✎/✕ 换成右下角 ⋯ 菜单（编辑/快照/删除，快照项打开编辑弹窗并滚动到快照区） |
+| 导航选中态（P0） | 侧栏与顶部切换的 active 从整块实心橙改为浅橙底 + 深橙字，侧栏另加左侧 3px 指示条；count 徽标改纸底 |
+| 顶栏对齐（P0） | 搜索/两个 select/视图切换/主题按钮统一 36px 高、0.875rem 字号、10px 圆角 |
+| 列表密度（P1） | 行改为 favicon | 标题+域名（两行堆叠）| 分类+标签芯片 | 时间 | 操作，并补上标签列 |
+| 空占位（P1） | 空分类/空标签有专属标题 + 清除筛选引导 |
+| 暗色对比（P1） | 暗色 --bg 加深（#14110c）、--line 提亮（0.13），减少灰橙糊 |
+| 菜单基建 | `popMenu`/`menuToggle` 委托：document 级开合、点外关闭、aria-expanded；卡片 ⋯ 不经 iconButton（其 stopPropagation 会挡委托） |
+
+### 待手动回归（Chrome 加载扩展）
+1. 空库 → 空态插画 + 三个入口都能完成对应动作；筛选空态「清除筛选」复位搜索/分类/标签/时间。
+2. 侧栏：「添加」主按钮、「⋯ 更多」展开收纳项且点外收起、网盘/设置弱化行可切换视图。
+3. 卡片：大 favicon、有 note 的书签两行截断、⋯ 菜单三动作（编辑/快照/删除）正确；列表视图为列式布局且 hover 显示 ✎/✕。
+4. 导航选中态为浅橙+指示条；顶栏控件等高对齐；暗色模式下背景/卡片层次分明。
+
+## 0a-9. 扩展设置并入主页 + 删除 newtab 变体（2026-09-06）
+
+### 改动
+| 项 | 内容 | 验证 |
+|----|------|------|
+| 设置视图 | 主页第 5 视图：options 表单（实例地址/书签目录/工具栏默认视图/凭据/测试连接）整体移植进 `#viewSettings`，样式作用域化适配明暗主题；`openOptions()`→`openSettings()`=`switchView("settings")`，全部 banner「打开设置」与 settingsBtn 统一入口 | ✅ extension.test 断言 shell 含 viewSettings/switchSettings/settingsForm 且无 openOptionsPage |
+| 首次配置 | boot 时无 instanceUrl → 强制 `switchView("settings")` + bannerSettings 引导；保存并授权后自动切到工具栏默认视图并 refresh | ✅ 全量 vitest 通过；待 GUI 手测 |
+| 删选项页 | manifest 删 `options_ui`；删 options.html/css/js | ✅ 测试断言文件不存在 + manifest 无 options_ui |
+| 删 newtab | 删 `extension-newtab/`、url.js 的 `resolveNewTabTarget`/`DEFAULT_NTP`；打包脚本单 zip（并断言 manifest 无 chrome_url_overrides/options_ui）；CI 只附一个 zip | ✅ zip 列表无 options/newtab 文件、含 drive/drive.js |
+| 路由 | `resolveToolbarTarget` 未配置 → `{action:"settings"}`；background 未配置 → `openLibraryPage("settings")`；ERROR_COPY.unauthorized 文案改指书签库设置 | ✅ toolbar helper 测试 options→settings |
+
+### 待手动回归（需要 Chrome 加载扩展）
+1. 全新配置（清空 storage）：打开扩展页直接落设置视图 → 填地址/凭据 → 保存 → 授权弹窗 → 自动进入网盘视图并正常列目录。
+2. 侧栏「设置」随时进入，改地址/凭据/默认视图，保存后行为立即生效；测试连接四种结果（ok/disabled/401/网络）文案正确。
+3. 未配置时点工具栏 → 打开书签库页设置视图（复用已开标签页逻辑）；各视图 banner「打开设置」跳转正常。
+4. 书签保存：右键「收藏此页」在配置完成后正常工作；412 冲突提示文案指向设置。
+5. newtab 变体移除后：Chrome 新标签页保持 Chrome 默认；旧的 newtab zip 用户需改装单包。
+
+### 已知影响
+- `chrome://extensions` 详情页的「扩展选项」入口消失（设置并入主页侧栏，属预期）。
+- 曾安装 newtab 变体的用户升级后新标签页覆盖自然消失（需重新加载单包）。
+
+## 0a-8. 扩展网盘视图：去 iframe，直接复用 Web 端 React 组件（2026-09-05）
+
+### 背景与方案
+实例 `_headers` 对全站下发 `X-Frame-Options: DENY`，扩展网盘视图的 iframe 被 Chrome 拒绝渲染（「拒绝了我们的连接请求」）。方案：不再嵌网页，把 Web 端 `<App/>` 整棵 React 树打进扩展，挂载到 `bookmarks.html` 的 `#driveRoot`（用户选定「改动最小」路线：整 App 挂载，不新写组合层）。
+
+### 改动
+| 项 | 内容 | 验证 |
+|----|------|------|
+| authFetch apiBase | `src/app/auth.tsx` 新增 `setApiBase()`（默认空串=现状），`authFetch` 对 `/` 开头字符串拼接 base；全站 API 与 AuthThumbnail 都走它，一处改动全通 | ✅ 新增 authApiBase.test 3 用例（拼接/绝对 URL/空 base 不变） |
+| 凭据镜像 | `src/extensionDrive/credentials.ts` 纯函数 + main.tsx 订阅：chrome.storage.local（davUsername/davPassword）↔ auth 模块 localStorage 双向镜像，挂载时 chrome.storage 权威覆盖（含清空） | ✅ credentials.test 4 用例；main.test 播种用例 |
+| 权限门 | `DriveGate`：`chrome.permissions.contains` 检查实例 origin，未授权显示授权卡片（`request` 需用户手势，放在按钮里）；授权后渲染 `<App/>`。原因：`/api/*` 无 CORS，必须 host 权限 | ✅ main.test 权限门 2 用例 |
+| 挂载桥 | `src/extensionDrive/main.tsx` 暴露 `window.DavflareDrive = { mount, reload }`；换实例强制重挂（清残留路由/列表）；reload=整树重挂 | ✅ main.test 4 用例（jsdom + chrome mock） |
+| 扩展壳 | `bookmarks.html` iframe→`#driveRoot` + `<script type="module" src="drive/drive.js">`；`bookmarksApp.js` loadDriveView 改调 mount，`DavflareDrive` 缺失时显示构建提示（保留「新标签页打开」兜底）；切走视图 React 保活；`.driveFrame` 加 overflow:hidden | ✅ 既有 9 个 extension vitest 全过 |
+| 构建管线 | `vite.extension.config.ts`（显式 TS 入口 + `publicDir:false` + inlineDynamicImports 单文件 `drive.js` ≈719KB/gzip 229KB）；`npm run build:extension`；`extension/drive/` 入 .gitignore；`package-extension.sh` zip 前构建；release workflow 加 `npm ci`；devDeps + `@types/chrome` | ✅ build:extension 产物仅 drive.js；打包脚本端到端跑通，zip 含 drive/drive.js |
+| 不改动项 | pdf.js CDN 动态 import：`processTransferTask` 调用点已有 try/catch，MV3 CSP 拦截时静默跳过缩略图不阻塞上传；`_headers` 的 DENY 保留（不再需要 iframe，且是合理安全默认） | ✅ 全量测试无回归 |
+
+### 待手动回归（需要 Chrome 加载扩展）
+1. `npm run build:extension` → 加载 `extension/` → 配置实例 → 网盘视图出现授权卡片 → 授权后 App 渲染、目录列出。
+2. 上传/下载/预览/重命名/删除/回收站/分享/全局搜索/传输管理在扩展内正常；`openFile` 的 `window.open(blob:)` 行为需实测（失败则降级下载）。
+3. 未构建状态加载源码目录：网盘视图显示构建提示，书签/工作区/Tab 分组不受影响。
+4. 扩展内登录/登出 → background 右键「收藏此页」仍能用同一份凭据（镜像生效）。
+5. 换实例地址后进网盘视图：旧实例目录状态不残留（强制重挂）。
+
+### 已知取舍
+- 扩展 zip 从 ~100KB 增至 ~830KB（React+MUI 打入）；网盘视图内自带 Web 顶栏与扩展侧栏并存。
+- 非 Davflare 纯 WebDAV 实例：网盘视图按 Davflare API 工作（与 iframe 时代一致），「新标签页打开」兜底。
 
 ## 0a-7. 第三轮四批（2026-08-30）
 
@@ -172,7 +367,7 @@ npm install
 echo 'WEBDAV_USERNAME=admin' >> .dev.vars
 echo 'WEBDAV_PASSWORD=你的密码' >> .dev.vars
 
-npm run build                      # CRA 构建到 build/
+npm run build                      # Vite 构建到 build/（先 tsc --noEmit 类型检查）
 npx wrangler pages dev build       # http://localhost:8788，前端 + functions + 本地模拟 R2
 ```
 
@@ -247,3 +442,40 @@ npx wrangler pages dev build       # http://localhost:8788，前端 + functions 
 - `formatRelativeDateTime` 非响应式：页面长开时「刚刚」不会自动变「N 分钟前」（重渲染后正确）。
 - 单测覆盖为首批基线（纯函数 + 上传队列状态机）；functions/ 端点继续由 e2e 覆盖，后续可考虑 vitest 直测 Workers 代码。
 - ~~`npm test`（CRA Jest）当前无任何测试用例~~ 第六批已落地 43 项单测与 `npm run test:e2e` 一键回归。
+
+## 分享管理升级 + 分享落地页（第四轮 B4/B5，2026-09-04）
+
+| 项 | 内容 | 验证 |
+|----|------|------|
+| C3 分享管理升级（前端） | SharesView 卡片与 ShareDialog 列表项新增二维码（qrcode 前端 toDataURL → dataURL，Popover 弹层「扫码访问/Scan to open」，新组件 `src/ShareQrButton.tsx`）；过期倒计时 Chip（纯函数 `shareExpiryView`/`formatShareCountdown`：>48h 天 / 2-48h 小时 / <2h 分钟，<24h warning 色，永久显示「永久有效」，已过期标「已过期」）；创建时间 Chip（相对时间 + tooltip 绝对时间，参考 FileGrid 写法；旧记录无 createdAt 不显示，`ShareInfo.createdAt` 改可选） | ✅ Jest 新增 14 用例：倒计时纯函数四象限（>=48h / 2-48h / <2h / 永久 + 过期/24h 分界/英文插值）、SharesView/ShareDialog 徽标与二维码弹层渲染断言；全量 53 套件 463 用例全绿 |
+| A1 分享落地页（后端） | `GET /share/<token>` 默认返回零脚本 SSR 落地页（文件名/类型/大小/分享时间 + 下载按钮，暖纸色调 + `prefers-color-scheme` 暗色双套，`Accept-Language` 含 zh → 中文否则英文，全插值 escapeHtml）；提取码表单复用同套视觉（校验逻辑/参数不动）；`?download=1` 固定 attachment 直链下载（目录仍 zip 流）；`?raw=1` 内联返回（可预览类型 inline，其余回退 attachment），`CSP sandbox`/`nosniff`/no-store/Range 全保留；落地页预览 src 指向 `?raw=1` 并继承 `?code=`，cookie 门禁对 img/iframe 子请求天然生效；HEAD 与 GET 语义对齐（默认 text/html，?download/?raw 返回对象元数据） | ✅ e2e 分享 section 18 → 39 项断言全过：落地页中英文/文件名/下载链接/HEAD、download=1 字节与 attachment、raw=1 200+inline+sandbox+nosniff、图片分享 `<img>` 预览、目录 zip（改走 ?download=1）与 HEAD、**410 过期（expiresInHours 小数 0.00001 制造）**、撤销 404（落地页+download 双路）、提取码 200/403/303/cookie 解锁/raw 预览 |
+| 分享记录 createdAt | 复查 `functions/api/shares.ts` 创建时已写入 createdAt（ISO），本批仅把 `ShareInfo.createdAt` 类型改可选以兼容旧记录 | ✅ tsc 0 错误 |
+| 文档 | README(.zh-CN).md 功能列表与分享链接行为说明（默认落地页 / ?download=1 直链 / ?raw=1 内联）、docs/API(.zh-CN).md Shares 端点行为重写、e2e 断言计数更新（79 → ~170） | ✅ 与实现逐条核对 |
+
+**本批验证汇总**：`npx tsc --noEmit` 0 错误；`CI=true npx react-scripts test --watchAll=false` **53 套件 463 用例全绿**（基线 449 + 14）；`npm run build` 成功；`SKIP_BUILD=1 bash scripts/run-e2e.sh` **171 项断言全过（0 FAIL）**。取舍说明：`?raw=1` 对非可预览类型（octet-stream 等）回退 attachment 而非强行 inline；过期分享的 Chip 显示「已过期」并用 warning 色；落地页不展示有效期信息（规格未要求，避免泄露多余元数据）。
+
+## 测试覆盖率体系与后端直测（第四轮 C 组，2026-09-05）
+
+| 批 | 内容 | 结果 |
+|----|------|------|
+| 测试基础设施 | 新增 `src/app/testUtils.ts`（jsonResponse/AsAuthFetchMock/clearStorage/PROPFIND XML fixture/MCP rpc 构造器，12 个测试文件去重改造）；package.json jest 配置 `collectCoverageFrom` 纳入 `functions/**`（`src/index.js`、testUtils、InMemoryBucket 排除）；新增 `functionsLoader.test.ts` 强制加载全部 functions 模块绕过 CRA jest roots 限制；coverageThreshold 按「实测-0.5」棘轮（src / functions / global 三组路径键，注意 jest 阈值 glob 键是逐文件校验、路径键才是分组聚合）；cli 加 `test:coverage`（v8 provider）与 vitest.config.ts | ✅ src 组阈值 91.6/84.5/85.9/93.5（stmts/branch/funcs/lines），functions 组 58.67/53.23/66.69/60.92 |
+| CI 工作流 | `.github/workflows/ci.yml`：push main + 全 PR，三 job——frontend（npm ci → typecheck → test:ci → build）、cli（npm ci → npm test，独立 lockfile 缓存）、e2e（`npm install --no-save wrangler@4` 钉版本后跑 `npm run test:e2e`，本地完整预演通过） | ✅ 本地预演 171 断言全过 |
+| cli 补测 | client.ts（>100MB 三段式真实临时文件分块、分块失败 abort 清理、Range 断点续传 206/200/等长跳过/偏大重下、ApiError 文本回退、createKeyWithSession/revokeKey）、config.ts（XDG 临时目录注入、0600 权限、环境变量覆盖/合并、损坏文件）、util.ts 全覆盖、index.ts（commander 分发 + 错误路径） | ✅ cli 6 文件 58 用例全绿；stmts 86.11% / branch 90.09%，client.ts lines 98.56%、config.ts 100% |
+| 后端直测 | 新增 `src/app/testInMemoryBucket.ts`：R2Bucket 内存模拟（get/put/delete/head 含 onlyIf 条件语义、list 忠实模拟 prefix/cursor/delimiter/include/UTF-8 字典序/truncated、multipart 全生命周期）；新增 5 个测试套件 185 用例：webdavProtocol（84：304/206/412/423/LOCK 互斥与刷新/Overwrite/内部前缀/鉴权 fail-closed）、trashApi（25：marker/虚拟目录/父级重建/惰性过期）、shareToken（32：落地页转义/download/raw 安全头/提取码 cookie/410/404）、uploadApi（20：413/乱序/缺块/abort 幂等）、middleware（24：SPA/404.html/穿越/Host 接管） | ✅ **functions/ 覆盖率 lines 18.75% → 61.42%、branches 53.73%**；protocol.ts 80.16%、trash 98.05%、shares 96.55%、share token 92.86%、upload 92.82%、middleware 97.62% |
+| 顺手修的两个后端健壮性 bug | ① protocol.ts handleGet 未捕获 R2 InvalidRange → 非法 Range 500（现回退全量 200，与 download.ts 同类处理一致）；② trash.ts handleRestore 对损坏元数据 JSON 无 try/catch → 整个还原 500（现返回结构化「回收站项目损坏」） | ✅ 各有用例固化 |
+| 前端洼地补测 | 新增 5 套件 104 用例：hooksExtra（30：快捷键全分支/多选 shift/拖拽遮罩/粘贴上传）、transferMultipart（28：分块/断点续传/AbortError 时序/缩略图副作用）、PreviewDialogExtra（13：缩放钳制/平移/旋转补偿/倍速/pager）、AppExtra（10：队列顶替/去重/主题三态）、MainExtra（23：加载更多/undo 闭环/拖拽入文件夹） | ✅ **src/ lines 84.94 → 94.01%、branches 75.88 → 85.04%**；useKeyboardShortcuts/useMultiSelect/useUploadInputs/useDragDropUpload/usePasteUpload 全部 100% lines |
+| 顺手修的两个前端交互 bug | ① useMultiSelect shift 范围选择失效（setState updater 延迟求值期间 selectionAnchor 已被覆写为点击目标，退化为「原选中+目标」→ updater 前捕获 anchor）；② App Snackbar 队列重开竞态（退场完成前 effect 重开，onExited 永不触发，消息每轮 autoHideDuration 重闪 → shownSnackKeyRef 挡住已展示消息的重开） | ✅ jsdom 复现→修复→回归，AppExtra 断言「12s 后消失且不再重闪」 |
+
+**本批验证汇总**：`npx tsc --noEmit` 0 错误；`CI=true npx react-scripts test --watchAll=false` **64 套件 754 用例全绿**（基线 53/463 → +11 套件/+291 用例）；`npm run build` 成功；`SKIP_BUILD=1 bash scripts/run-e2e.sh` **171 断言全过（0 FAIL）**；cli `npm test` 58 用例全绿。已知环境限制：upload.ts 的 multipart/form-data 分支在 whatwg-fetch 测试环境无法解析 multipart 请求体（e2e 兜底）；protocol.ts handlePutMultipart 对未知 uploadId 的 part PUT 未捕获（边缘，已记录）。
+
+## 现代化批次：CRA → Vite + Jest → Vitest + MUI v5 → v7（2026-09-05）
+
+| 改动 | 内容 | 验证 |
+| --- | --- | --- |
+| 构建迁移 | 移除 react-scripts（连带 @babel/plugin-proposal-private-property-in-object、eslintConfig、browserslist、overrides、package.json jest 字段）；新增 vite@5.4 + @vitejs/plugin-react，`build.outDir` 保持 `build/`（wrangler 部署配置不动）；`public/index.html` 迁至根目录（`%PUBLIC_URL%/` → `/`），入口 `src/index.js` → `src/index.jsx`（⚠ 不能叫 `main.jsx`：macOS 大小写不敏感文件系统上会遮蔽 `Main.tsx`）；`npm run build` = `tsc --noEmit && vite build` | ✅ |
+| 测试迁移 | jest 27 → vitest 2.1（vite.config.ts `test` 字段：jsdom + globals + setupFiles）；`@testing-library/jest-dom` v5 → v6（`/vitest` 入口）；64 个测试文件 codemod：`jest.*` → `vi.*`、`jest.Mock` 类型 → vitest `Mock`、`jest.requireActual` → `await vi.importActual`（工厂改 async）；`setupTests.ts` 增加 `configure({ asyncUtilTimeout: 3000 })`（仅放宽等待上限，不改断言）与 crypto.subtle 兜底（jsdom 的 crypto 无 subtle） | ✅ **64 套件 / 754 用例全绿** |
+| 环境垫片 | vitest jsdom 默认 URL 是 `:3000`，用 `environmentOptions.jsdom.url` 对齐 CRA 的 `http://localhost/`（直链拼接断言依赖 origin）；undici `Request` 拒绝 TRACE 等保留方法、`Response.redirect()` headers immutable（workerd 允许），webdavProtocol.test 用 defineProperty/redirect 垫片对齐 workerd 语义 | ✅ |
+| 覆盖率 | istanbul → v8 provider，阈值按「实测-0.5」重设棘轮（global 84.05/83.51/80.96/84.05、src 96.31/88.46/85.33/96.31、functions 65.27/75.6/72.22/65.27；实测 global 84.55/84.01/81.46/84.55、src 96.81/88.96/85.83/96.81、functions 65.77/76.10/72.72/65.77）；注意 text 报告目录行只聚合该层直属文件，分组总量以 coverage-final.json 汇总为准）；CI 新增 `npm run test:coverage` 阈值步骤 | ✅ |
+| MUI v7 | @mui/material、@mui/icons-material ^5.15 → ^7.3（emotion 11 不动）；FileGrid 旧 Grid API → `<Grid size={{ xs, sm, md, lg }}>`；Typography `textAlign` system prop → `sx`；Switch 的 `inputProps` v7 已不透传 → `slotProps.input`，且 input 显式 `role="switch"`（原隐式 checkbox），相关测试查询同步更新 | ✅ |
+| e2e 陈旧断言修正 | 「dir share HEAD 200 zip」是 8150589 改 HEAD 语义（默认落地页 text/html）前的残留，在基线 2ad064f 上用 CRA 产物复跑同样失败（170/171）；按 TESTING.md 已记载的现行语义改为「默认 text/html + ?download=1 为 zip」，并把 ?download=1 的 HEAD 单独断言（171 → 172 条） | ✅ **172 断言全过** |
+| 体积对比 | build JS 总量：CRA 766,362 B raw / 231,577 B gzip → Vite+MUI7 731,560 B raw / 229,938 B gzip（raw -4.5%、gzip -0.7%） | ✅ |

@@ -1,17 +1,19 @@
+import { vi } from "vitest";
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 
 import FileGrid from "../../FileGrid";
 import { translate } from "../strings";
 import { FileItem } from "../types";
 
-jest.mock("../../AuthThumbnail", () => ({
+vi.mock("../../AuthThumbnail", () => ({
   __esModule: true,
   default: () => <span data-testid="auth-thumb" />,
+  LazyThumbnail: () => <span data-testid="lazy-thumb" />,
 }));
 
-jest.mock("../../MimeIcon", () => ({
+vi.mock("../../MimeIcon", () => ({
   __esModule: true,
   default: () => <span data-testid="mime-icon" />,
 }));
@@ -41,10 +43,10 @@ function renderList(
     files: [file, folder],
     view: "list" as const,
     selectedKeys: [] as string[],
-    onToggleSelect: jest.fn(),
-    onNavigate: jest.fn(),
-    onOpen: jest.fn(),
-    onOpenMenu: jest.fn(),
+    onToggleSelect: vi.fn(),
+    onNavigate: vi.fn(),
+    onOpen: vi.fn(),
+    onOpenMenu: vi.fn(),
     ...overrides,
   };
   const result = render(
@@ -97,5 +99,69 @@ describe("FileGrid list row", () => {
     fireEvent.keyDown(more, { key: "Enter" });
     expect(props.onOpen).not.toHaveBeenCalled();
     expect(props.onNavigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("FileGrid ARIA", () => {
+  test("grid: role=grid > row > gridcell，卡片带 aria-selected 与 roving tabindex", () => {
+    renderList({ view: "grid", selectedKeys: [file.key], focusedKey: folder.key });
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+
+    const cells = screen.getAllByRole("gridcell");
+    expect(cells).toHaveLength(2);
+    expect(cells[0]).toHaveAttribute("aria-selected", "true");
+    expect(cells[1]).toHaveAttribute("aria-selected", "false");
+    // 焦点在 folder（活动项）上：它 tabIndex=0，其余 -1
+    expect(cells[1]).toHaveAttribute("tabindex", "0");
+    expect(cells[0]).toHaveAttribute("tabindex", "-1");
+  });
+
+  test("grid: 无焦点项时首卡片持有 tabIndex=0", () => {
+    renderList({ view: "grid" });
+    const cells = screen.getAllByRole("gridcell");
+    expect(cells[0]).toHaveAttribute("tabindex", "0");
+    expect(cells[1]).toHaveAttribute("tabindex", "-1");
+  });
+
+  test("list: role=listbox > option，行带 aria-selected", () => {
+    renderList({ view: "list", selectedKeys: [file.key] });
+    const listbox = screen.getByRole("listbox");
+    const options = within(listbox).getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    expect(options[1]).toHaveAttribute("aria-selected", "false");
+    // 无焦点项时首行持有 tabIndex=0（roving）
+    expect(options[0]).toHaveAttribute("tabindex", "0");
+    expect(options[1]).toHaveAttribute("tabindex", "-1");
+  });
+});
+
+describe("FileGrid thumbnails (#149)", () => {
+  const image = (patch: Partial<FileItem>): FileItem => ({
+    key: "vault/附件/a.png",
+    name: "a.png",
+    isDir: false,
+    size: 200 * 1024,
+    uploaded: "2026-10-06T00:00:00.000Z",
+    contentType: "image/png",
+    ...patch,
+  });
+
+  test.each(["grid", "list"] as const)("%s: pre-generated → AuthThumbnail, small image → lazy, others → icon", (view) => {
+    renderList({
+      view,
+      files: [
+        image({ key: "a.png", thumbnail: "digest" }),
+        image({ key: "b.png", name: "b.png" }),
+        image({ key: "c.png", name: "c.png", size: 50 * 1024 * 1024 }),
+        image({ key: "d.svg", name: "d.svg", contentType: "image/svg+xml" }),
+        file,
+      ],
+    });
+    expect(screen.getAllByTestId("auth-thumb")).toHaveLength(1);
+    expect(screen.getAllByTestId("lazy-thumb")).toHaveLength(1);
+    // 大图、svg、文本 + 列表里的其它图标
+    expect(screen.getAllByTestId("mime-icon").length).toBeGreaterThanOrEqual(3);
   });
 });
