@@ -69,8 +69,9 @@ describe("feature gates", () => {
   })
 
   it("public surfaces are reachable without credentials", async () => {
-    expect((await call("/share/abc")).status).toBe(501)
-    expect((await call("/collect/abc")).status).toBe(501)
+    // Unknown tokens: the public routers answer (404), never the auth layer (401).
+    expect((await call("/share/abc")).status).toBe(404)
+    expect((await call("/collect/abc")).status).toBe(404)
   })
 
   it("errors are negotiated: JSON for the app, text for scripts", async () => {
