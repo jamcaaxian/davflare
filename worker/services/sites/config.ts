@@ -3,7 +3,7 @@
  * Reads are isolate-cached for 10 s and refreshed on every write in the same isolate; other
  * isolates may serve a previous config for up to that long (password changes included).
  */
-import { R2_KEYS, SITES_PREFIX } from "@shared/constants"
+import { R2_KEYS } from "@shared/constants"
 import type { SiteStats } from "@shared/api/sites"
 import { TtlCache } from "../../core/cache"
 
@@ -24,10 +24,6 @@ export interface SiteConfig {
 
 export function siteConfigKey(slug: string): string {
   return `${R2_KEYS.siteConfigs}${slug}.json`
-}
-
-export function sitePrefix(slug: string): string {
-  return `${SITES_PREFIX}${slug}/`
 }
 
 const configCache = new TtlCache<string, SiteConfig | null>(10_000, 500)
@@ -67,6 +63,13 @@ export async function deleteSiteConfig(bucket: R2Bucket, slug: string): Promise<
 
 export function newCacheEpoch(): string {
   return crypto.randomUUID().replaceAll("-", "").slice(0, 12)
+}
+
+/** Versioned assets are edge-cached only for sites with an epoch (rotated on delete/password change). */
+export async function ensureCacheEpoch(bucket: R2Bucket, slug: string): Promise<void> {
+  const config = await loadSiteConfig(bucket, slug, { fresh: true })
+  if (config?.cacheEpoch) return
+  await saveSiteConfig(bucket, { ...(config ?? { slug }), slug, cacheEpoch: newCacheEpoch() })
 }
 
 export function siteConfigPolicyAt(config: SiteConfig | null | undefined): Date | null {

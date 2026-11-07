@@ -47,8 +47,10 @@ export function renderNavPage(options: { lang: SiteLang; title: string; groups: 
         .map((link) => {
           const title = link.title || link.href
           const initial = escapeHtml(Array.from(title.trim())[0]?.toUpperCase() ?? "•")
-          const inner = `<span class="avatar">${initial}</span><span class="body"><span class="name">${escapeHtml(title)}</span><span class="sub">${escapeHtml(hostOf(link.href) || link.href)}</span></span>`
-          if (!isSafeNavHref(link.href)) return `<li><span class="row dead">${inner}</span></li>`
+          const safe = isSafeNavHref(link.href)
+          const sub = safe ? `<span class="sub">${escapeHtml(hostOf(link.href))}</span>` : ""
+          const inner = `<span class="avatar">${initial}</span><span class="body"><span class="name">${escapeHtml(title)}</span>${sub}</span>`
+          if (!safe) return `<li><span class="row dead">${inner}</span></li>`
           return `<li><a class="row" href="${escapeHtml(link.href.trim())}" target="_blank" rel="noopener noreferrer">${inner}${icon("external", "i muted")}</a></li>`
         })
         .join("")
