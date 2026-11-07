@@ -52,6 +52,30 @@ export function FileThumbnail({ fallback }: FileThumbnailProps): React.ReactNode
   return fallback
 }
 
+export interface PhotoGridProps {
+  /** Items in display order; non-visual files are rendered as compact tiles. */
+  items: readonly ListItem[]
+  /** Folder the items live in ("" = root). */
+  folder: string
+  /** Scroll container the grid virtualises against. */
+  scrollElement: HTMLElement | null
+  isSelected?: (key: string) => boolean
+  /** Click on a tile (the browser applies its selection rules; plain clicks usually open). */
+  onItemClick?: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
+  onItemContextMenu?: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
+  /** Extra per-tile UI drawn by the browser (selection check, drag handle…). */
+  renderOverlay?: (item: ListItem) => React.ReactNode
+}
+
+/**
+ * Justified, virtualised photo layout (rows keep each photo's aspect ratio). Used by the file
+ * browser's "photos" view and by the Photos timeline. Stub: renders nothing.
+ */
+export function PhotoGrid(_props: PhotoGridProps): React.ReactNode {
+  // TODO(wave2:media): justified rows from known aspect ratios (`/api/list?media=1`), virtualised.
+  return null
+}
+
 export interface UploadedFile {
   /** The object key the file was stored under. */
   key: string

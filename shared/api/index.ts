@@ -12,9 +12,9 @@ export * from "./uploads"
 export * from "./thumbs"
 export * from "./photos"
 export * from "./usage"
+export * from "./trash"
 
 // Domains added by their slices (one file each, re-exported here):
-//   trash.ts     — GET/POST/DELETE /api/trash, restore                  (slice: files/trash)
 //   shares.ts    — /api/shares + /share/{token} landing                 (slice: shares/collect/images)
 //   collect.ts   — /api/collects + /collect/{token}/*                   (slice: shares/collect/images)
 //   images.ts    — /api/images + SITES_HOST/i/{id}                      (slice: shares/collect/images)
