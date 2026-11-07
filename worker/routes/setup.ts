@@ -1,9 +1,23 @@
 /**
- * Slice: mcp/setup. Implements `GET /api/setup` (owner only): post-deploy health check — R2
- * read/write/delete probe, WebDAV PROPFIND, flags, SITES_HOST sanity, MCP tools/list with a
- * temporary token. Contract: legacy/functions/api/_setup.ts + setup.ts, docs/deploy.md;
- * add shared/api/setup.ts.
+ * `GET /api/setup` — post-deploy health check (shared/api/setup.ts). Owner only; tokens get 401.
+ * Probes go through the Worker's own entry, imported lazily to avoid an import cycle
+ * (index → app → routes/setup → index).
  */
-import { placeholderRouter } from "./placeholder"
+import { requireOwner } from "../core/auth"
+import { json } from "../core/http"
+import { createRouter } from "../hono"
+import { runSetupChecks, type Dispatch } from "../services/setup"
 
-export const setupRoutes = placeholderRouter("/api/setup")
+export const setupRoutes = createRouter()
+
+setupRoutes.get("/", async (c) => {
+  requireOwner(c.get("principal"))
+  // Hono types its own ExecutionContext; at runtime it is the Workers context object.
+  const executionCtx = c.executionCtx as unknown as ExecutionContext
+  const dispatch: Dispatch = async (request) => {
+    const { default: entry } = await import("../index")
+    return entry.fetch(request as Parameters<typeof entry.fetch>[0], c.env, executionCtx)
+  }
+  const report = await runSetupChecks({ env: c.env, request: c.req.raw, dispatch })
+  return json(report, 200, { "Cache-Control": "no-store" })
+})
