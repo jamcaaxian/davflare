@@ -26,8 +26,12 @@ export interface AppBindings {
 
 export type Env = AppBindings
 
+// Augments the runtime's global `Cloudflare.Env` so `import { env } from "cloudflare:workers"`
+// (tests and runtime) is typed with our bindings.
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Cloudflare {
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     interface Env extends AppBindings {}
   }
 }

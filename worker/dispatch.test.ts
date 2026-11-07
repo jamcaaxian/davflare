@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest"
+import { R2_KEYS } from "@shared/constants"
+import { bucket, call, login, ORIGIN, ownerBasic, putFile, useFreshState } from "./test/helpers"
+import { isAppPath } from "./index"
+
+async function setFlags(flags: Record<string, boolean>) {
+  await bucket().put(R2_KEYS.config, JSON.stringify(flags))
+}
+
+describe("host dispatch", () => {
+  useFreshState()
+
+  it("recognises app paths", () => {
+    for (const path of ["/api", "/api/list", "/webdav", "/webdav/a", "/mcp", "/share/x", "/collect/y"]) {
+      expect(isAppPath(path)).toBe(true)
+    }
+    for (const path of ["/", "/files/a", "/apix", "/webdavx", "/shares", "/requests"]) {
+      expect(isAppPath(path)).toBe(false)
+    }
+  })
+
+  it("sends every SITES_HOST request to the sites host handler, even /api paths", async () => {
+    const res = await call("https://sites.test/api/list", { headers: { Authorization: ownerBasic() } })
+    expect(res.status).toBe(501)
+    expect((await call("https://Sites.Test./hello/")).status).toBe(501)
+  })
+
+  it("serves a custom site domain at / but keeps app paths on the drive", async () => {
+    await bucket().put(`${R2_KEYS.siteHostnames}blog.example.com`, "blog")
+    expect((await call("https://blog.example.com/")).status).toBe(501)
+    const api = await call("https://blog.example.com/api/list?path=", { headers: { Authorization: ownerBasic() } })
+    expect(api.status).toBe(200)
+  })
+})
+
+describe("feature gates", () => {
+  useFreshState()
+
+  it("webdav off: 404 for Basic/token clients, the web session still passes", async () => {
+    await setFlags({ webdav: false })
+    expect((await call("/webdav/", { method: "PROPFIND", headers: { Authorization: ownerBasic() } })).status).toBe(404)
+    const cookie = await login()
+    // passes the gate (and reaches the not-yet-ported WebDAV router)
+    expect((await call("/webdav/", { method: "PROPFIND", cookie, headers: { Origin: ORIGIN } })).status).toBe(501)
+  })
+
+  it("webdav on: custom methods reach the WebDAV router", async () => {
+    for (const method of ["PROPFIND", "MKCOL", "LOCK", "OPTIONS"]) {
+      expect((await call("/webdav/x", { method, headers: { Authorization: ownerBasic() } })).status).toBe(501)
+    }
+  })
+
+  it("the X-Davflare-UI header is no longer a bypass", async () => {
+    await setFlags({ webdav: false })
+    const res = await call("/webdav/", { method: "PROPFIND", headers: { Authorization: ownerBasic(), "X-Davflare-UI": "1" } })
+    expect(res.status).toBe(404)
+  })
+
+  it("mcp needs both the mcp and the apiKey switch", async () => {
+    await setFlags({ mcp: false })
+    expect((await call("/mcp", { method: "POST" })).status).toBe(404)
+    await setFlags({ apiKey: false })
+    const { clearAllCaches } = await import("./core/cache")
+    clearAllCaches()
+    expect((await call("/mcp", { method: "POST" })).status).toBe(404)
+    await setFlags({})
+    clearAllCaches()
+    expect((await call("/mcp", { method: "POST" })).status).toBe(501)
+  })
+
+  it("public surfaces are reachable without credentials", async () => {
+    expect((await call("/share/abc")).status).toBe(501)
+    expect((await call("/collect/abc")).status).toBe(501)
+  })
+
+  it("errors are negotiated: JSON for the app, text for scripts", async () => {
+    await putFile("a.txt")
+    const json = await call("/api/list?path=a.txt", { headers: { Authorization: ownerBasic(), Accept: "application/json" } })
+    expect(json.headers.get("Content-Type")).toContain("application/json")
+    expect(await json.json()).toEqual({ error: { code: "not_a_directory", message: "path 是文件，请使用 /api/download 下载" } })
+    const text = await call("/api/list?path=a.txt", { headers: { Authorization: ownerBasic() } })
+    expect(text.headers.get("Content-Type")).toContain("text/plain")
+    expect(await text.text()).toBe("path 是文件，请使用 /api/download 下载")
+  })
+})

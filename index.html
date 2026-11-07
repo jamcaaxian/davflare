@@ -4,17 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0b" />
     <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/logo144.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>Davflare</title>
     <script>
-      // Apply the stored theme before first paint so there is no flash.
+      // Apply the saved theme before first paint (src/lib/prefs.ts persists `state.theme`).
       try {
-        var t = localStorage.getItem("davflare.theme") || "system"
+        var saved = JSON.parse(localStorage.getItem("davflare.prefs") || "{}")
+        var t = (saved.state && saved.state.theme) || "system"
         var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
         document.documentElement.classList.add(dark ? "dark" : "light")
       } catch (e) {}

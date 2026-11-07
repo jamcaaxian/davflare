@@ -28,11 +28,23 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
     rules: {
       "react-refresh/only-export-components": "off",
+      // Match TypeScript's noUnusedParameters convention: a leading underscore marks intent.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
     },
   },
   {
     files: ["worker/**/*.ts", "shared/**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: { globals: globals.serviceworker },
+    rules: {
+      // Match TypeScript's noUnusedParameters convention: a leading underscore marks intent.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+    },
   },
 ])

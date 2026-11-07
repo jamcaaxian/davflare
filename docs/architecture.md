@@ -80,10 +80,14 @@ feature-flag gates → CSRF (cookie principals, unsafe methods) → route.
 ### 3.1 Conventions
 
 - Hono generics: `type AppEnv = { Bindings: Env; Variables: { principal: Principal; requestId: string } }`.
-- **Errors:** throw `new HttpError(status, code, message?)` from anywhere. `/api/*` renders
-  `{"error":{"code":"…","message":"…"}}`; WebDAV renders plain text (or a DAV error XML where the
-  RFC says so); pages render HTML. Exception: endpoints whose documented legacy body differs keep it
-  (e.g. collect uses `{"error":"<code>"}`; WebDAV status codes are part of the contract).
+- **Errors:** throw `new HttpError(status, code, message?)` from anywhere (helpers in
+  `core/http.ts`: `badRequest`, `unauthorized`, `forbidden`, `notFound`, `conflict`, `pathError`,
+  `expectKey`, `tooManyObjects`, `notImplemented`). `/api/*` and `/mcp` negotiate the body: a request
+  whose `Accept` includes `application/json` (the web app) gets `{"error":{"code","message"}}`;
+  anything else (curl, davflare-cli, scripts) gets the message as `text/plain` — the legacy bodies,
+  including the legacy Chinese messages, which are kept verbatim. WebDAV renders plain text (or DAV
+  error XML where the RFC says so); pages render HTML. Collect keeps its documented
+  `{"error":"<code>"}`. `/api` errors never send `WWW-Authenticate` (no browser login popups).
 - **Validation:** small typed helpers in `core/validate.ts`; never trust `as`.
 - **Bulk R2 work** goes through `mapLimit(items, limit, fn)` (default 6). Never unbounded
   `Promise.all` over user-controlled lists. Recursive operations are capped by
@@ -120,18 +124,25 @@ It owns the on-bucket conventions:
   over `uploaded`. Metadata-only rewrites (LOCK, PROPPATCH) must preserve it so `getlastmodified`
   and sync clients do not see a phantom change.
 
-API sketch (final signatures are in the code):
+API (`new Storage(env.BUCKET)`; see the file for details):
 
 ```ts
-stat(key): Promise<{ kind: "file"; object: R2Object } | { kind: "dir"; marker?: R2Object } | null>
-listChildren(dir, { cursor?, limit?, include? }): Promise<{ items: Entry[]; cursor?: string }>
-walk(prefix, { limit }): AsyncIterable<R2Object>        // recursive, enforces MAX_TREE_OBJECTS
-ensureDirectory(key) / ensureParents(key)               // marker objects for missing ancestors
-copyObject(from, to, { customMetadata? })               // streaming get → put
-moveTree(from, to, { overwrite }) / copyTree(…)         // copy first, then delete; never delete target first
-deleteKeys(keys)                                        // batched delete(keys[≤1000])
-putFile(key, body, { contentType, customMetadata, onlyIf? })
+stat(key)                     → { kind: "file", key, object } | { kind: "dir", key, marker: R2Object | null } | null
+listChildren(prefix, { cursor?, limit? }) → { entries: Entry[], cursor? }   // one R2 page, "" or "a/b/"
+listAllChildren(prefix)       → Entry[]                                     // merged across pages
+walk(prefix, { limit? })      → AsyncGenerator<R2Object>   // recursive; throws too_many_objects past limit
+collectTree(dirKey, limit?)   → R2Object[]                 // descendants (no marker), before mutating
+ensureParents(key) / ensureDirectory(key) → "created" | "directory" | "prefix" | "file"
+putFile(key, body, { contentType?, customMetadata?, mtime?, onlyIf?, ensureParents? }) → R2Object | null
+rewriteMetadata(key, update, { expected? }) → R2Object | null   // etagMatches + uploadedBefore guard
+copyObject(from, to) / copyFile(from, to, { overwrite? }) / moveFile(…)
+copyTree(from, to, { overwrite?, limit?, move? }) / moveTree(…) → { copied, deleted }
+deleteTree(dirKey) / deleteObjects(objects) / deleteKeys(keys)  // ≤1000 per batch; deleteObjects releases v1 thumbnail refs
 ```
+
+Helpers: `isDirectoryMarker`, `directoryMarkerOptions`, `logicalMtime`, `parseMtime`,
+`isValidThumbnailDigest`, `thumbnailObjectKey`, `thumbnailRefKey`. Copies drop WebDAV lock
+metadata and pin `mtime`; `copyObject`/`putFile` add v1 thumbnail refs, deletes release them.
 
 ### 3.3 Authentication and authorisation
 
@@ -165,9 +176,14 @@ env; empty credentials fail closed.
   `readOnly`, `root` (path prefix the token is confined to), `kind: "api" | "device"` (UI grouping).
   A token with scope `webdav` can be used as the WebDAV password (any username) — that is how
   per-device, revocable, optionally read-only WebDAV credentials work. Lookup is O(1) through
-  `_$flaredrive$/apikey-index/{keyHash}` → `{ id }`, back-filled lazily for legacy keys (fallback
-  scan once, then index). `lastUsedAt` is written at most hourly with an ETag condition so a
+  `_$flaredrive$/apikey-index/{keyHash}` → `{ id }`. Legacy keys have no index entry: the first
+  miss scans all records once, indexes every one and writes `apikey-index/.complete`; from then on a
+  miss means "invalid key" without scanning (new tokens are indexed on creation). Lookups are
+  isolate-cached for 60 s. `lastUsedAt` is written at most hourly with an ETag condition so a
   revoked key is never resurrected.
+- An invalid presented credential resolves to `{ kind: "public", failure }` (`bad_credentials`,
+  `session_invalid`, `token_invalid`, `token_expired`, `token_disabled`) so routes answer 401 with
+  the legacy message (`缺少 API 密钥`, `无效的 API 密钥`, `API 密钥已过期`, `API 密钥已关闭`).
 - **Passkeys (WebAuthn)** are an optional second login method for the owner:
   `_$flaredrive$/passkeys/{credentialId}.json`; `@simplewebauthn/server`.
 - **Guards** (`core/auth/guards.ts`): `requireOwner()`, `requireScope("api" | "mcp" | "webdav")`
@@ -280,70 +296,162 @@ Isolate caches (TTL): flags 5 s, session validation 60 s, token lookups 60 s, si
 60 s (including negative results). v2 thumbnails: `Cache-Control: private, max-age=31536000, immutable`
 (ETag-addressed). Hashed SPA assets are immutable (asset `_headers`).
 
+### 3.9 Building a slice
+
+- **Routers:** `createRouter()` from `worker/hono.ts` (typed `AppEnv`). Each domain owns one file in
+  `worker/routes/` that `worker/app.ts` already mounts; not-yet-ported routers are
+  `placeholderRouter(...)` answering 501 `not_implemented` — replace the placeholder, keep the export
+  name. `/share` and `/collect` are mounted without the authenticate middleware.
+- **Context variables:** `c.get("principal")`, `c.get("flags")`, `c.get("token")`,
+  `c.get("session")`, `c.get("requestId")`. Background work: `runInBackground(c, promise)`
+  (`worker/middleware.ts`).
+- **Guards** (`worker/core/auth`): `requireOwner(p, { tokenStatus? })`, `requireScope(p, "api" |
+  "mcp" | "webdav")`, `requireWritable(p)`, `assertWithinRoot(p, key)`, `canSee(p, key)`,
+  `apiUnauthorized(p)`. Typical mutation:
+
+  ```ts
+  const p = c.get("principal")
+  requireScope(p, "api"); requireWritable(p)
+  const key = expectKey(normalizeKey(url.searchParams.get("path")))
+  assertWithinRoot(p, key)
+  await new Storage(c.env.BUCKET).deleteTree(key)
+  ```
+- **Maintenance:** `registerMaintenance({ name, run: (env, ctx) => … })` from `worker/scheduled.ts`
+  at module top level of the service; the daily cron runs every registered task.
+- **Hosts:** `worker/core/hosts.ts` has the SITES_HOST/hostname/slug helpers and the cached custom
+  domain lookup (`lookupCustomSiteSlug`, `invalidateCustomSiteSlug`).
+- **Tests** (`worker/test/helpers.ts`): R2 storage is isolated per test *file* but shared between
+  tests in a file, and isolate caches persist — call `useFreshState()` in every `describe` (wipes the
+  bucket and caches before each test). `call(path, { json, cookie, headers })` goes through the
+  real entry with `SELF.fetch`; `ownerBasic()`, `login()` (returns a Cookie header),
+  `createToken(body)`, `seedLegacyToken(raw, extra)`, `putFile`, `putDir`, `bucket()`. Every call
+  gets a fresh `CF-Connecting-IP` so rate limits do not leak between tests. Background writes
+  (`waitUntil`) may land after the response — poll for them. The local R2 simulator ignores
+  `uploadedBefore` on `put`.
+
 ## 4. Frontend
 
 ### 4.1 Stack
 
-React 19 · Vite 8 · Tailwind v4 · shadcn/ui `base-luma` (Base UI) · lucide-react · TanStack Router
-(code-based routes) · TanStack Query · TanStack Virtual · zustand · motion · sonner · cmdk · exifr ·
-heic-to (lazy).
+React 19 · Vite 8 · Tailwind v4 · shadcn/ui `base-luma` (Base UI primitives, `render` prop instead
+of `asChild`) · lucide-react · TanStack Router (code-based routes) · TanStack Query · TanStack
+Virtual · zustand · motion · sonner · cmdk · exifr · heic-to (lazy).
 
 ### 4.2 Structure
 
 ```
-src/app/            providers.tsx router.tsx shell/ (sidebar, topbar, mobile tab bar, command palette host)
-src/features/
-  auth/             login page, passkeys, session bootstrap, legacy-credential upgrade
-  files/            browser (grid/list/photos layouts), selection, context menus, dnd, keyboard, inspector, dialogs
-  media/            thumbnail pipeline (web worker), lightbox/preview, photos timeline
-  transfers/        upload/download engine (framework-free store) + UI
-  shares/ requests/ images/ paste/ trash/    sharing & inbox features
-  sites/            sites page + publish dialogs
-  settings/         appearance, features, access tokens/devices, sessions, passkeys, integrations, setup
-  playground/       MCP playground
-  search/           command palette + global search
-src/lib/            api/ (client + endpoint modules), i18n/, format.ts, paths.ts, utils.ts
+src/main.tsx              CSS, i18n catalog, feature registrations, legacy URL redirect, <App/>
+src/app/
+  App.tsx providers.tsx   QueryClient → Theme → I18n → Tooltip + Toaster → RouterProvider
+  router.tsx              every route, typed search params, auth guard (`_app` layout route)
+  i18n.ts                 registers every namespace (only file listing them)
+  query-client.ts         singleton QueryClient (retry: network/5xx only)
+  legacy-redirect.ts      `#/…` and `?p=` → real paths
+  shell/                  AppShell, AppSidebar, Topbar, MobileTabBar, AccountMenu, StorageMeter,
+                          NewMenu, CommandPalette, builtin-commands, FeatureHosts, nav, system pages
+src/components/
+  ui/                     shadcn base-luma components (CLI-managed; sonner/scroll-area/use-mobile patched)
+  page.tsx                PageContainer, PageHeader, PlaceholderPage
+  page-chrome.tsx         PageBreadcrumb / PageActions / PageTitle portals into the top bar
+  file-action-menu.tsx    renders registered file actions into dropdown/context menus
+  segmented-control.tsx   Luma segmented control (icon or text options)
+  scroll-container.tsx    the shell's scroll element (virtualisation parent)
+  theme-provider.tsx logo.tsx coming-soon-dialog.tsx
+src/lib/
+  api/                    client.ts (+ auth, config, tokens, files endpoint modules)
+  i18n/                   core.ts (typed t, translate()), index.tsx (provider, useT), common.ts
+  file-actions.ts         file action registry (below)
+  commands.ts             palette registry + `useCommandPalette` / `openCommandPalette()`
+  dialog-store.ts         `createDialogStore<Payload>()` for imperative dialogs
+  prefs.ts                persisted preferences (zustand, key `davflare.prefs`)
+  config.ts               `useFeatureFlags()`, config/usage query options
+  format.ts paths.ts file-kind.ts storage.ts registry.ts utils.ts
+src/features/<feature>/   index.ts (public surface), i18n.ts, register.ts, pages, components, hooks
+src/features/registry.ts  imports every feature's register.ts once
 ```
 
 Features may import from `@/lib`, `@/components`, `@/hooks` and their own folder. Cross-feature
-imports go through a feature's `index.ts` public surface.
+imports go through the other feature's `index.ts`. `src/app` may import anything.
 
 ### 4.3 Routes
 
-| Path | Page |
-| --- | --- |
-| `/` | redirect → `/files` |
-| `/files/$` | file browser at a folder (`/files/Photos/2024/`) |
-| `/photos` | timeline of all photos/videos |
-| `/recent` | recently opened |
-| `/shares` · `/requests` · `/images` · `/sites` · `/trash` | features |
-| `/settings/$section?` | settings (appearance, features, access, sessions, integrations…) |
-| `/setup` | post-deploy checklist |
-| `/playground` | MCP playground |
-| `/login` | sign in |
+| Path | Page | Owner |
+| --- | --- | --- |
+| `/` | redirect → `/files` | app |
+| `/files/$` | file browser; `_splat` is the decoded folder key (`/files/照片/2024`) | files |
+| `/photos` | timeline of all photos/videos | media |
+| `/recent` | recently opened | files |
+| `/shares` · `/requests` · `/images` | shared links · file requests · image host | shares |
+| `/sites` | published sites | sites |
+| `/trash` | trash | trash |
+| `/settings/{-$section}` | `appearance` (default) · `features` · `access` · `sessions` · `webdav` · `integrations` | settings |
+| `/setup` | post-deploy checklist | settings |
+| `/playground` | MCP playground | sites |
+| `/login` | sign in (`?redirect=`) | auth |
 
-Search params (typed): `view`, `sort`, `order`, `q`, `preview` (open file). Legacy URLs are
-redirected on boot: `#/a/b/` → `/files/a/b/`, `#/trash|shares|sites|images|settings|setup` →
-same path, `#/mcp` → `/playground`, `?p=folder` → `/files/folder/`.
+Everything except `/login` sits under the pathless `_app` route, whose `beforeLoad` ensures
+`["me"]` and redirects to `/login?redirect=<href>` when signed out. Files search params
+(`validateFilesSearch`): `view` (`grid|list|photos`, overrides the saved view), `q`, `preview`.
+Sort, order, density and the default view are preferences, not URL state. Trailing slashes are
+never used. Legacy URLs are rewritten before the router starts: `#/a/b/` → `/files/a/b`,
+`#/trash|shares|sites|images|settings|setup` → same path, `#/mcp` → `/playground`,
+`?p=folder` → `/files/folder` (only when the hash is empty).
 
-### 4.4 Data
+### 4.4 Extension points
 
-TanStack Query owns server state. Query keys: `["folder", path]` (infinite, `/api/list` pages of
-500), `["stat", path]`, `["search", q]`, `["photos", prefix]`, `["trash"]`, `["shares"]`,
-`["requests"]`, `["images"]`, `["sites"]`, `["tokens"]`, `["sessions"]`, `["config"]`, `["me"]`.
-Mutations update caches optimistically and invalidate affected folders. Local UI state lives in
-small zustand stores (prefs persisted to `localStorage` under `davflare.*`; selection; transfers).
+These exist so feature slices never edit shared files:
 
-### 4.5 API client
+- **File actions** (`@/lib/file-actions`): `registerFileAction({ id, group, label, icon?, shortcut?,
+  order?, surfaces?, variant?, primary?, when?, run })`. Groups render in order `create · open ·
+  share · transfer · organize · publish · info · danger` with separators. Surfaces: `context`
+  (right-click / ⋯; item(s)), `selection` (multi-select bar), `toolbar` (top bar, no items;
+  `primary` actions become buttons), `create` (the "New" menu in the sidebar, top bar, phone FAB
+  and empty-space right-click). `run(ctx)` gets `{ folder, items, surface }`; thrown errors become
+  toasts. Register in your feature's `register.ts`.
+- **Commands** (`@/lib/commands`): `registerCommand`, `registerCommandGroup`, and
+  `registerCommandProvider({ id, group, minQuery?, search(query, { signal }) })` for async results
+  (debounced, cancelled). Built-ins: navigation, theme, language, sign out.
+- **Page chrome** (`@/components/page-chrome`): `<PageBreadcrumb>`, `<PageActions>`, `<PageTitle>`
+  portal into the top bar; `useDocumentTitle()`.
+- **Imperative dialogs**: features expose `openXDialog(payload)` backed by
+  `createDialogStore<Payload>()` and render one `<XHost/>` (mounted by `src/app/shell/FeatureHosts.tsx`).
+- **Feature surfaces** (stubs until each slice lands; signatures are contracts):
+  `media` — `openPreview({ item, items?, folder, origin? })`, `closePreview()`,
+  `<FileThumbnail item size fallback className?>`, `<MediaHost/>`;
+  `transfers` — `enqueueUpload({ folder, files, relativePaths? })`, `openUploadPicker({ folder,
+  directory? })`, `useTransferSummary()`, `<TransfersIndicator/>` (top bar), `<TransfersHost/>`;
+  `shares` — `openShareDialog(item)`, `<ShareDialog open onOpenChange target>`;
+  `requests` — `openCollectDialog(folder)`, `<CollectDialog open onOpenChange folder>`;
+  `paste` — `openPasteDialog(folder)`; `sites` — `openPublishDialog({ kind, sources, folder })` with
+  `PublishKind = site|album|dir|docs|podcast|downloads|bookshelf|nav`;
+  `files` — `useFolder`, `folderQueryKey`, `sortItems`, `FileIcon`, `FolderGlyph`;
+  `settings` — `SETTINGS_SECTIONS`, `SettingsGroup` / `SettingsRow` (settings/components).
 
-`src/lib/api/client.ts`: `fetch` wrapper with `credentials: "same-origin"`, JSON helpers, typed
-`ApiError { status, code, message }`, 401 → session expired event → login route. Endpoint modules
-per domain return types from `shared/api/*`. Media URLs come from `fileUrl(key)` (`/webdav/` +
-encoded segments). **Extension embed mode** (`src/embed/extension.tsx`): API base URL and an
-`Authorization` header come from `chrome.storage`; media then loads via authenticated fetch → blob
-(only in that mode); router uses hash history.
+### 4.5 Data
 
-### 4.6 Media pipeline
+TanStack Query owns server state. Keys in use: `["me"]` (session, `meQueryOptions`), `["config"]`,
+`["usage"]`, `["folder", key]` (infinite `/api/list` pages of 500; remaining pages load in the
+background and merge, so sorting is global). Reserve: `["stat", key]`, `["search", q]`,
+`["photos", prefix]`, `["trash"]`, `["shares"]`, `["requests"]`, `["images"]`, `["sites"]`,
+`["tokens"]`, `["sessions"]`. Mutations update caches optimistically and invalidate affected
+folders. Write the cache with `xQueryOptions().queryKey` (typed keys). UI state lives in small
+zustand stores; preferences persist under `davflare.prefs` (index.html reads `state.theme` before
+first paint).
+
+### 4.6 API client
+
+`@/lib/api/client`: `apiFetch` / `apiJson` send `Accept: application/json` (the backend then
+returns `{ error: { code, message } }`; legacy plain-text and `{ error: "code" }` bodies are mapped
+too) and throw `ApiError { status, code, message, isNetwork }`. Any 401 (unless
+`allowUnauthorized`) emits `sessionEvents.onExpired` → the shell clears `["me"]` and navigates to
+`/login?redirect=…`. Web mode uses the session cookie (`credentials: "same-origin"`); media loads
+natively from `fileUrl(key)` (`/webdav/` + encoded segments), `downloadUrl(key)`,
+`thumbUrl(etag, size)` and `legacyThumbUrl(digest)` (`@/lib/paths`). **Embed mode**
+(`configureApi({ mode: "embed", baseUrl, headers })`, for the extension drive view) sends an
+explicit `Authorization` header with `credentials: "omit"`; media must then be fetched as blobs and
+the router should be created with hash history (`createAppRouter({ queryClient, history })`).
+
+### 4.7 Media pipeline
 
 - Grid thumbnails: `/api/thumbs/{etag}/grid`; on 404 the client generates it in a Web Worker
   (`createImageBitmap` + `OffscreenCanvas` → WebP, aspect preserved; HEIC via lazy `heic-to`; video
@@ -356,34 +464,45 @@ encoded segments). **Extension embed mode** (`src/embed/extension.tsx`): API bas
   then original on zoom, video/audio native players with Range, PDF, text/code with editing
   (`PUT /webdav/…` + `If-Match`).
 
-### 4.7 Design language — Luma
+### 4.8 Design language — Luma
 
 Luma is shadcn's macOS-Tahoe-inspired style without glass: rounded geometry, soft elevation,
-generous spacing. Rules:
+generous spacing. Tokens live in `src/index.css`:
 
-- Use the shadcn components in `src/components/ui`; compose, don't fork. Variants via `cva`.
-- Colours only through tokens (`bg-background`, `text-muted-foreground`, `bg-card`, `border`…);
-  the brand accent `--brand` (Davflare orange) is for the logo, active navigation, selection and
-  progress — primary actions stay neutral (Luma default). Never hard-code hex/rgb in components.
-- Radius scale from `--radius`; pills (`rounded-4xl`) for buttons/chips per Luma; cards
-  `rounded-2xl`–`rounded-3xl`; soft shadows (`shadow-xs`…`shadow-lg`) instead of heavy borders.
-- Typography: Inter Variable + CJK fallback (`PingFang SC`, `Hiragino Sans GB`, `Microsoft YaHei`,
-  `Noto Sans SC`); `tabular-nums` for sizes/dates/counters; restrained weights (400/500/600).
-- Content first: thumbnails fill their cells, chrome recedes; progressive disclosure (hover/focus
-  actions, overflow menus grouped with separators, destructive items in `variant="destructive"`).
-- Motion: 150–250 ms, ease-out or spring; functional transitions only (enter/exit, shared element,
-  layout); honour `prefers-reduced-motion`.
-- Responsive: sidebar ≥ md; mobile gets a bottom tab bar, drawers for menus, full-screen lightbox.
-- Accessibility: WCAG AA contrast, visible `focus-visible` rings, real `button`/`a` elements,
-  roving focus in grids, labelled icon buttons, `aria-live` for transfer status.
-- Light and dark are both first-class; check every screen in both.
+- Neutral Luma palette (oklch). The shell is an **inset** layout: chrome `--sidebar`
+  (light 0.972 / dark 0.12) with the content on a raised panel (`--background`, `shadow-panel`).
+  Elevated surfaces are lighter in dark mode.
+- Brand `--brand` Davflare orange — light `oklch(0.665 0.19 46)` (≥3:1 on white, for rings,
+  indicators, progress), dark `oklch(0.745 0.165 55)`; text-safe `--brand-strong` (light
+  `oklch(0.545 0.165 42)`, ≥4.5:1); tints `--brand-soft`, `--selection`, `--selection-ring`.
+  Use it for the logo, active navigation icons, selection and progress only — primary actions stay
+  neutral (`bg-primary`, near-black / near-white).
+- File-kind tints `--kind-{folder,image,video,audio,pdf,doc,sheet,slides,archive,code,text,font,
+  other}` → `text-kind-*`, `bg-kind-*/10`. Never hard-code colours in components (illustrations
+  such as the theme previews are the only exception).
+- Elevation: `shadow-card`, `shadow-card-hover`, `shadow-float`, `shadow-panel` (layered, low
+  alpha; dark mode adds a hairline inner ring). Prefer them over borders.
+- Radius from `--radius` (0.625rem): pills `rounded-full`/`rounded-4xl` for buttons and controls,
+  `rounded-2xl` tiles, `rounded-3xl` cards and groups, `rounded-4xl` dialogs.
+- Type: Inter Variable (`cv11`, `ss03`) with CJK fallback (PingFang SC → Hiragino Sans GB →
+  Microsoft YaHei → Noto Sans SC). `text-display` for page titles (tight tracking), `numeric`
+  (tabular, slashed zero) for sizes/dates/counters, weights 400/500/600.
+- Motion: `ease-out-strong`, `ease-in-out-strong`, `ease-drawer`; 150–250 ms; press feedback
+  (`active:scale-[0.985]` on cards); hover effects behind the `hover-device:` variant; no animation
+  on keyboard-summoned UI (the ⌘K palette opens instantly); reduced motion collapses durations.
+- Responsive: sidebar ≥ md (collapsible to icons, ⌘B); phones get the bottom tab bar (Files,
+  Photos, New, Shared, More), drawers for menus, safe-area padding (`pb-safe`).
+- Accessibility: AA contrast in both themes, `focus-visible` rings, real `a`/`button` elements,
+  labelled icon buttons, `aria-live` status text, skip link to the content panel.
 
-### 4.8 i18n
+### 4.9 i18n
 
-Typed dictionaries per feature (`src/features/<f>/i18n.ts`, `{ key: { zh, en } }`) registered in
-`src/lib/i18n`. `useT()` returns `t(key, vars?)` with compile-time key checking. Default language
-from the browser (`zh*` → Chinese), user override persisted. Dates/numbers via `Intl` with the
-active locale. No user-visible string literals in components.
+Each feature owns `src/features/<f>/i18n.ts` (`defineMessages({ key: { zh, en } })`; values are
+`{var}` templates or functions for plurals). `src/app/i18n.ts` registers namespaces and augments
+`I18nRegister`, so `t("files.emptyTitle")` is checked at compile time. `useT()` / `useLocale()` in
+components, `translate()` outside React. Default language follows the browser (`zh*` → Chinese),
+the user override persists; dates/numbers via `Intl` (`@/lib/format`). No user-visible string
+literals in components.
 
 ## 5. Testing
 

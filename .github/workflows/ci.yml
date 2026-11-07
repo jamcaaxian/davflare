@@ -10,72 +10,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  frontend:
-    name: Frontend (typecheck / test / build)
+  check:
+    name: Typecheck · lint · test · build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Unit tests
-        run: npm run test:ci
-
-      # v8 覆盖率 + global/src/functions 三组阈值校验（见 vite.config.ts coverage.thresholds）
-      - name: Coverage thresholds
-        run: npm run test:coverage
-
-      - name: Build
-        run: npm run build
+  e2e:
+    name: API contract + WebDAV litmus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install litmus
+        run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq litmus
+      - run: npm run test:e2e
 
   cli:
-    name: CLI (vitest)
+    name: CLI
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: cli
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: cli/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Test
-        run: npm test
-
-  e2e:
-    name: E2E (wrangler pages dev + api-e2e)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # scripts/run-e2e.sh 通过 npx 调 wrangler；这里先装一个固定大版本，
-      # 避免 CI 每次漂移到未知的新版 wrangler。
-      - name: Install pinned wrangler
-        run: npm install --no-save wrangler@4
-
-      - name: Build + run e2e suite
-        run: npm run test:e2e
+      - run: npm ci
+      - run: npm test

@@ -3,6 +3,11 @@
   "name": "Davflare",
   "icons": [
     {
+      "src": "favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
       "src": "favicon.png",
       "type": "image/png",
       "sizes": "48x48"
@@ -13,8 +18,8 @@
       "sizes": "144x144"
     }
   ],
-  "start_url": ".",
+  "start_url": "/files",
   "display": "standalone",
-  "theme_color": "#f38020",
-  "background_color": "#f4f1ec"
+  "theme_color": "#f5f5f5",
+  "background_color": "#f5f5f5"
 }
