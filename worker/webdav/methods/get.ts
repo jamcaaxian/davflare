@@ -68,6 +68,22 @@ function isSingleRange(header: string | null): boolean {
   return /^bytes=(\d+-\d*|-\d+)$/.test(value) && !/^bytes=-0+$/.test(value)
 }
 
+/** The byte span a single-range header asks for, or null when it is unsatisfiable for `size`. */
+function requestedSpan(header: string, size: number): { offset: number; end: number } | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!match) return null
+  const [, first, last] = match
+  if (first === "") {
+    const suffix = Number(last)
+    if (!(suffix > 0) || size === 0) return null
+    return { offset: Math.max(size - suffix, 0), end: size - 1 }
+  }
+  const offset = Number(first)
+  if (offset >= size) return null
+  const end = last === "" ? size - 1 : Math.min(Number(last), size - 1)
+  return end >= offset ? { offset, end } : null
+}
+
 /** `If-Range` keeps the Range only while the validator still matches. */
 function rangeAllowed(request: Request, object: R2Object): boolean {
   const ifRange = request.headers.get("If-Range")
@@ -177,30 +193,38 @@ export async function handleGet(ctx: DavContext, head = false): Promise<Response
     return redirectToCollection(ctx.url)
   }
   if (!("body" in object)) throw davError(412, "Precondition Failed")
-  if (meta === null && wantsRange && !rangeAllowed(request, object)) {
-    // If-Range without other conditionals: re-read without the range when the validator changed.
-    await object.body.cancel()
-    object = (await storage.get(key)) as R2ObjectBody | null
-    if (object === null) throw davError(404, "Not Found")
+
+  let body: R2ObjectBody = object
+  const refetchWhole = async (): Promise<R2ObjectBody> => {
+    await body.body.cancel()
+    const whole = await storage.get(key)
+    if (whole === null || !("body" in whole)) throw davError(404, "Not Found")
+    return whole
   }
 
-  const headers = fileHeaders(object, key)
-  const range = (object as R2ObjectBody).range
-  let status = 200
-  let length = object.size
-  if (wantsRange && range) {
-    let offset = 0
-    let end = object.size - 1
-    if ("suffix" in range) {
-      offset = Math.max(object.size - range.suffix, 0)
+  let span: { offset: number; end: number } | null = null
+  if (wantsRange) {
+    if (meta === null && !rangeAllowed(request, body)) {
+      // If-Range without other conditionals: the validator changed, serve the whole representation.
+      body = await refetchWhole()
     } else {
-      offset = range.offset ?? 0
-      end = Math.min(offset + (range.length ?? object.size - offset) - 1, object.size - 1)
+      // Trust the span computed from the request; if R2 reports something else (or the range is
+      // unsatisfiable), serve the whole body as the legacy server did.
+      const requested = requestedSpan(request.headers.get("Range")!, body.size)
+      const reported = body.range as { offset?: number; length?: number; suffix?: number } | undefined
+      const reportedOffset =
+        typeof reported?.suffix === "number" ? Math.max(body.size - reported.suffix, 0) : (reported?.offset ?? 0)
+      if (requested && reportedOffset === requested.offset) span = requested
+      else body = await refetchWhole()
     }
-    length = end - offset + 1
-    status = 206
-    headers.set("Content-Range", `bytes ${offset}-${end}/${object.size}`)
   }
-  headers.set("Content-Length", String(length))
-  return new Response((object as R2ObjectBody).body, { status, headers })
+
+  const headers = fileHeaders(body, key)
+  if (span) {
+    headers.set("Content-Range", `bytes ${span.offset}-${span.end}/${body.size}`)
+    headers.set("Content-Length", String(span.end - span.offset + 1))
+    return new Response(body.body, { status: 206, headers })
+  }
+  headers.set("Content-Length", String(body.size))
+  return new Response(body.body, { status: 200, headers })
 }
