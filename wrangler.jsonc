@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "davflare-photo",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "workers_dev": true,
+  // Variables set in the dashboard (SITES_HOST, TRASH_RETENTION_DAYS, ...) survive deploys.
+  "keep_vars": true,
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // The Worker decides per host: SITES_HOST and custom site domains never fall through
+    // to the SPA, and API/WebDAV/MCP/share/collect routes are handled in code.
+    "run_worker_first": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "davflare-photo"
+    }
+  ],
+  "vars": {
+    "WEBDAV_PUBLIC_READ": "0"
+  },
+  // Edge rate limiters (no dashboard setup needed). Keys are per client IP + purpose.
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
+    { "name": "PUBLIC_LIMITER", "namespace_id": "4202", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // Daily maintenance: trash retention, stale uploads, collect staging, orphaned thumbnails.
+  "triggers": {
+    "crons": ["23 3 * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+  // Secrets (set with `wrangler secret put` or the dashboard, never committed):
+  //   WEBDAV_USERNAME, WEBDAV_PASSWORD
+  // Optional vars: SITES_HOST, TRASH_RETENTION_DAYS, WEBDAV_PUBLIC_READ
+}

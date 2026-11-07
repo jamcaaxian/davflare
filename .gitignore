@@ -1,40 +1,38 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
 /node_modules
-/.pnp
-.pnp.js
 
-# testing
-/coverage
-
-# production
+# build output
+/dist
 /build
+/coverage
+*.tsbuildinfo
+
+# Cloudflare local state and secrets
+/.wrangler
+/.wrangler-local
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# test artifacts
+/test-results
+/playwright-report
+/.playwright
+/.playwright-mcp/
+/redesign-artifacts/
 
 # misc
 .DS_Store
 .env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
+.env.*.local
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
 /.vscode
-/.wrangler
-.dev.vars
 /.zcode
-/.wrangler-local
 
 # davflare-cli
 cli/node_modules
 cli/dist
-dist-extension/
-# 扩展网盘视图构建产物(vite.extension.config.ts → extension/drive/drive.js)
-/extension/drive/
 
-# Local redesign verification outputs
-/redesign-artifacts/
-/.playwright-mcp/
+# extension drive view build output (vite.extension.config.ts -> extension/drive/)
+dist-extension/
+/extension/drive/
