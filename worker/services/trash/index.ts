@@ -39,6 +39,7 @@ export {
   emptyTrash,
   listTrash,
   purgeExpiredTrash,
+  purgeTrashEntries,
   repairTrash,
   restoreTrash,
   retentionDays,
