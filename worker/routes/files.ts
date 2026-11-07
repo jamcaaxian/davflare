@@ -203,12 +203,13 @@ filesRoutes.get("/download", async (c) => {
   })
   assertWithinRoot(principal, key)
 
-  // Invalid or unsatisfiable ranges fall back to the whole file (legacy) instead of a 500.
-  const ranged = c.req.raw.headers.has("Range")
+  // Invalid, multi-part or unsatisfiable ranges fall back to the whole file (legacy) instead of a 500.
+  let range = parseByteRange(c.req.header("Range"))
   let object: R2ObjectBody | R2Object | null
   try {
-    object = await c.env.BUCKET.get(key, ranged ? { range: c.req.raw.headers } : undefined)
+    object = await c.env.BUCKET.get(key, range ? { range } : undefined)
   } catch {
+    range = undefined
     object = await c.env.BUCKET.get(key)
   }
   if (!object) {
@@ -229,30 +230,46 @@ filesRoutes.get("/download", async (c) => {
   })
   if (object.httpEtag) headers.set("ETag", object.httpEtag)
 
-  if (ranged && object.range) {
-    const { offset, end } = contentRange(object)
-    headers.set("Content-Range", `bytes ${offset}-${end}/${object.size}`)
-    headers.set("Content-Length", String(end - offset + 1))
+  const served = range ? rangeBounds(range, object.size) : null
+  if (served) {
+    headers.set("Content-Range", `bytes ${served.offset}-${served.end}/${object.size}`)
+    headers.set("Content-Length", String(served.end - served.offset + 1))
     return new Response(object.body, { status: 206, headers })
+  }
+  if (range) {
+    // R2 accepted a range we cannot serve as 206 (e.g. past the end): send the whole file instead.
+    await object.body.cancel()
+    const full = await c.env.BUCKET.get(key)
+    if (!full || !("body" in full)) throw notFound("文件不存在")
+    headers.set("Content-Length", String(full.size))
+    return new Response(full.body, { status: 200, headers })
   }
   headers.set("Content-Length", String(object.size))
   return new Response(object.body, { status: 200, headers })
 })
 
-/** Byte range R2 served (suffix or offset/length form). */
-function contentRange(object: R2ObjectBody): { offset: number; end: number } {
-  const range = object.range
-  let offset = 0
-  let end = object.size - 1
-  if (range) {
-    if ("suffix" in range) {
-      offset = Math.max(object.size - range.suffix, 0)
-    } else {
-      offset = range.offset ?? 0
-      end = Math.min(offset + (range.length ?? object.size - offset) - 1, object.size - 1)
-    }
+/** A single `bytes=` range (`a-b`, `a-`, `-n`); anything else means "send the whole file". */
+export function parseByteRange(header: string | undefined): R2Range | undefined {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? "")
+  if (!match) return undefined
+  const [, start = "", end = ""] = match
+  if (start === "" && end === "") return undefined
+  if (start === "") return Number(end) > 0 ? { suffix: Number(end) } : undefined
+  const offset = Number(start)
+  if (end === "") return { offset }
+  const last = Number(end)
+  return last >= offset ? { offset, length: last - offset + 1 } : undefined
+}
+
+/** Inclusive byte bounds of `range` within `size`, or null when it is not satisfiable. */
+function rangeBounds(range: R2Range, size: number): { offset: number; end: number } | null {
+  if (size === 0) return null
+  if ("suffix" in range && typeof range.suffix === "number") {
+    return { offset: Math.max(size - range.suffix, 0), end: size - 1 }
   }
-  return { offset, end }
+  const { offset = 0, length } = range as { offset?: number; length?: number }
+  if (offset >= size) return null
+  return { offset, end: Math.min(length === undefined ? size - 1 : offset + length - 1, size - 1) }
 }
 
 filesRoutes.post("/mkdir", async (c) => {
