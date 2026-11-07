@@ -1,51 +1,33 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
-import type { ListItem } from "@shared/api"
 
 import { useScrollContainer } from "@/components/scroll-container"
 import { fileKind } from "@/lib/file-kind"
 import { formatBytes, formatDateTime, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT, type MessageKey } from "@/lib/i18n"
 import { usePrefs, type Density, type SortField } from "@/lib/prefs"
+import { encodeKeyForUrl } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
+import { useDropTarget } from "../hooks/use-drop-target"
+import { listLayout } from "../model/grid-nav"
+import { useFolderCount, useItemInteraction } from "./browser-context"
 import type { FileItemViewProps } from "./FileCard"
+import { useScrollMargin, type FileViewProps } from "./FileGrid"
 import { FileIcon, KIND_LABELS } from "./FileIcon"
+import { ItemMenuButton, SelectCheck } from "./ItemControls"
 
 const ROW_HEIGHT: Record<Density, number> = { comfortable: 48, compact: 38 }
 
 const COLUMNS =
-  "grid-cols-[minmax(0,1fr)_5.5rem] sm:grid-cols-[minmax(0,1fr)_6rem_10rem] lg:grid-cols-[minmax(0,1fr)_6.5rem_11rem_9rem]"
+  "grid-cols-[minmax(0,1fr)_5.5rem_1.75rem] sm:grid-cols-[minmax(0,1fr)_6rem_10rem_1.75rem] lg:grid-cols-[minmax(0,1fr)_6.5rem_11rem_9rem_1.75rem]"
 
-export interface FileListProps extends Pick<FileItemViewProps, "onOpen"> {
-  items: readonly ListItem[]
-  density: Density
-  isSelected?: (item: ListItem) => boolean
-  itemProps?: (item: ListItem) => React.HTMLAttributes<HTMLElement> | undefined
-}
-
-export function FileList({ items, density, onOpen, isSelected, itemProps }: FileListProps) {
+export function FileList({ items, density, selection, focusKey, cut, selecting, navRef, "aria-label": label }: FileViewProps) {
   const scroller = useScrollContainer()
   const [element, setElement] = React.useState<HTMLDivElement | null>(null)
-  const [scrollMargin, setScrollMargin] = React.useState(0)
+  const scrollMargin = useScrollMargin(element, scroller)
   const rowHeight = ROW_HEIGHT[density]
-
-  React.useLayoutEffect(() => {
-    if (!element || !scroller) return
-    const measure = () => {
-      const next = Math.round(
-        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
-      )
-      setScrollMargin((previous) => (previous === next ? previous : next))
-    }
-    measure()
-    if (typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(measure)
-    observer.observe(scroller)
-    return () => observer.disconnect()
-  }, [element, scroller])
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -59,12 +41,25 @@ export function FileList({ items, density, onOpen, isSelected, itemProps }: File
     virtualizer.measure()
   }, [virtualizer, rowHeight])
 
+  React.useEffect(() => {
+    navRef.current = {
+      layout: listLayout(items.map((item) => item.key)),
+      scrollToKey: (key) => {
+        const index = items.findIndex((item) => item.key === key)
+        if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
+      },
+      pageRows: Math.max(1, Math.floor((scroller?.clientHeight ?? 600) / rowHeight)),
+    }
+  }, [navRef, items, virtualizer, scroller, rowHeight])
+
   return (
     <div className="w-full">
       <ListHeader />
       <div
         ref={setElement}
-        role="list"
+        role="listbox"
+        aria-multiselectable
+        aria-label={label}
         className="relative w-full"
         style={{ height: virtualizer.getTotalSize() }}
       >
@@ -73,15 +68,16 @@ export function FileList({ items, density, onOpen, isSelected, itemProps }: File
           return (
             <div
               key={item.key}
-              role="listitem"
+              role="presentation"
               className="absolute inset-x-0 top-0"
               style={{ height: rowHeight, transform: `translateY(${row.start - scrollMargin}px)` }}
             >
               <FileRow
                 item={item}
-                onOpen={onOpen}
-                selected={isSelected?.(item)}
-                interactionProps={itemProps?.(item)}
+                selected={selection.has(item.key)}
+                focused={focusKey === item.key}
+                cut={cut.has(item.key)}
+                selecting={selecting}
               />
             </div>
           )
@@ -100,7 +96,7 @@ function ListHeader() {
         COLUMNS
       )}
     >
-      <SortHeader field="name" label="common.name" />
+      <SortHeader field="name" label="common.name" className="pl-8" />
       <SortHeader field="size" label="common.size" className="justify-end" />
       <SortHeader field="modified" label="common.modified" className="hidden sm:flex" />
       <SortHeader field="type" label="common.kind" className="hidden lg:flex" />
@@ -109,15 +105,7 @@ function ListHeader() {
   )
 }
 
-function SortHeader({
-  field,
-  label,
-  className,
-}: {
-  field: SortField
-  label: MessageKey
-  className?: string
-}) {
+function SortHeader({ field, label, className }: { field: SortField; label: MessageKey; className?: string }) {
   const t = useT()
   const sort = usePrefs((state) => state.sort)
   const order = usePrefs((state) => state.order)
@@ -141,31 +129,65 @@ function SortHeader({
   )
 }
 
-const FileRow = React.memo(function FileRow({
-  item,
-  onOpen,
-  selected = false,
-  interactionProps,
-}: FileItemViewProps) {
+const FileRow = React.memo(function FileRow({ item, selected = false, focused = false, cut, selecting }: FileItemViewProps) {
   const t = useT()
   const locale = useLocale()
+  const interaction = useItemInteraction()
+  const count = useFolderCount(item.key)
+  const drop = useDropTarget(item.isDir ? item.key : "\u0000", { springLoad: true })
+  const dropHandlers = item.isDir ? drop.handlers : undefined
   const modified = item.mtime ?? item.uploaded
 
-  const content = (
-    <>
+  return (
+    <div
+      role="option"
+      aria-selected={selected}
+      tabIndex={focused ? 0 : -1}
+      data-key={item.key}
+      data-selected={selected || undefined}
+      draggable={interaction?.canDrag ?? false}
+      onClick={(event) => interaction?.onClick(item, event)}
+      onDoubleClick={(event) => interaction?.onDoubleClick(item, event)}
+      onFocus={() => interaction?.onFocus(item)}
+      onDragStart={(event) => interaction?.onDragStart(item, event)}
+      onDragEnd={() => interaction?.onDragEnd()}
+      onAuxClick={(event) => {
+        if (event.button === 1 && item.isDir) window.open(`/files/${encodeKeyForUrl(item.key)}`, "_blank", "noopener")
+      }}
+      {...dropHandlers}
+      className={cn(
+        "group/item -mx-2 grid h-full w-[calc(100%+1rem)] cursor-default items-center gap-4 rounded-2xl px-4 text-left outline-none select-none",
+        "transition-[background-color,opacity] duration-150 hover-device:hover:bg-muted/60 focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring/30",
+        selected && "bg-selection hover-device:hover:bg-selection",
+        cut && "opacity-45",
+        item.isDir && drop.active && "bg-brand-soft ring-2 ring-brand",
+        COLUMNS
+      )}
+    >
       <span className="flex min-w-0 items-center gap-3">
-        <FileIcon item={item} variant="inline" />
+        <span className="relative flex size-5 shrink-0 items-center justify-center">
+          <FileIcon
+            item={item}
+            variant="inline"
+            className={cn("transition-opacity", (selected || selecting) && "opacity-0", "group-hover/item:opacity-0")}
+          />
+          <SelectCheck item={item} selected={selected} visible={selecting} className="absolute size-5 [&_svg]:size-3" />
+        </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium" title={item.name}>
             {item.name}
           </span>
           <span className="numeric block truncate text-xs text-muted-foreground sm:hidden">
-            {item.isDir ? t("files.folder") : formatRelativeTime(modified, locale)}
+            {item.isDir
+              ? count === undefined
+                ? t("files.folder")
+                : t("files.itemCount", { count })
+              : formatRelativeTime(modified, locale)}
           </span>
         </span>
       </span>
       <span className="numeric text-right text-[0.8125rem] text-muted-foreground">
-        {item.isDir ? "—" : formatBytes(item.size, locale)}
+        {item.isDir ? (count === undefined ? "—" : t("files.itemCount", { count })) : formatBytes(item.size, locale)}
       </span>
       <span
         className="numeric hidden truncate text-[0.8125rem] text-muted-foreground sm:block"
@@ -176,41 +198,7 @@ const FileRow = React.memo(function FileRow({
       <span className="hidden truncate text-[0.8125rem] text-muted-foreground lg:block">
         {t(KIND_LABELS[fileKind(item)])}
       </span>
-    </>
-  )
-
-  const className = cn(
-    "-mx-2 grid h-full w-[calc(100%+1rem)] items-center gap-4 rounded-2xl px-4 text-left outline-none select-none",
-    "transition-colors duration-150 hover-device:hover:bg-muted/60 focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring/30",
-    selected && "bg-selection hover-device:hover:bg-selection",
-    COLUMNS
-  )
-
-  if (item.isDir) {
-    return (
-      <Link
-        to="/files/$"
-        params={{ _splat: item.key }}
-        className={className}
-        data-key={item.key}
-        data-selected={selected || undefined}
-        draggable={false}
-        {...interactionProps}
-      >
-        {content}
-      </Link>
-    )
-  }
-  return (
-    <button
-      type="button"
-      className={className}
-      data-key={item.key}
-      data-selected={selected || undefined}
-      onClick={(event) => onOpen(item, event.currentTarget)}
-      {...interactionProps}
-    >
-      {content}
-    </button>
+      <ItemMenuButton item={item} className="size-7 bg-transparent shadow-none max-md:opacity-100" />
+    </div>
   )
 })

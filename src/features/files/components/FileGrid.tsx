@@ -7,7 +7,8 @@ import { useElementSize } from "@/hooks/use-element-size"
 import { useT } from "@/lib/i18n"
 import type { Density } from "@/lib/prefs"
 
-import { FileCard, FolderCard, type FileItemViewProps } from "./FileCard"
+import type { NavRow } from "../model/grid-nav"
+import { FileCard, FolderCard } from "./FileCard"
 
 export interface GridMetrics {
   columns: number
@@ -41,8 +42,8 @@ function folderColumns(width: number, density: Density, gap: number): number {
 
 type GridRow =
   | { kind: "header"; label: "folders" | "files"; height: number }
-  | { kind: "folders"; items: ListItem[]; height: number }
-  | { kind: "files"; items: ListItem[]; height: number }
+  | { kind: "folders"; items: ListItem[]; height: number; columns: number }
+  | { kind: "files"; items: ListItem[]; height: number; columns: number }
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const rows: T[][] = []
@@ -58,20 +59,30 @@ export function buildGridRows(items: readonly ListItem[], width: number, density
   const both = folders.length > 0 && files.length > 0
   const rows: GridRow[] = []
   if (folders.length) {
+    const columns = folderColumns(width, density, metrics.columnGap)
     if (both) rows.push({ kind: "header", label: "folders", height: HEADER_HEIGHT })
-    for (const group of chunk(folders, folderColumns(width, density, metrics.columnGap)))
-      rows.push({ kind: "folders", items: group, height: FOLDER_HEIGHT + metrics.columnGap })
+    for (const group of chunk(folders, columns))
+      rows.push({ kind: "folders", items: group, height: FOLDER_HEIGHT + metrics.columnGap, columns })
   }
   if (files.length) {
     if (both) rows.push({ kind: "header", label: "files", height: HEADER_HEIGHT + 8 })
     for (const group of chunk(files, metrics.columns))
-      rows.push({ kind: "files", items: group, height: metrics.rowHeight })
+      rows.push({ kind: "files", items: group, height: metrics.rowHeight, columns: metrics.columns })
   }
   return rows
 }
 
+/** What keyboard navigation needs from a view. */
+export interface NavHandle {
+  layout: NavRow[]
+  /** Brings `key` into view (virtualised views mount it first). */
+  scrollToKey: (key: string) => void
+  /** Rows per screen, for PageUp/PageDown. */
+  pageRows: number
+}
+
 /** Offset of `element` from the top of the scroll container's content. */
-function useScrollMargin(element: HTMLElement | null, scroller: HTMLElement | null) {
+export function useScrollMargin(element: HTMLElement | null, scroller: HTMLElement | null) {
   const [margin, setMargin] = React.useState(0)
   React.useLayoutEffect(() => {
     if (!element || !scroller) return
@@ -91,16 +102,20 @@ function useScrollMargin(element: HTMLElement | null, scroller: HTMLElement | nu
   return margin
 }
 
-export interface FileGridProps extends Pick<FileItemViewProps, "onOpen"> {
+export interface FileViewProps {
   items: readonly ListItem[]
   density: Density
-  /** TODO(wave2:files): selection model. */
-  isSelected?: (item: ListItem) => boolean
-  itemProps?: (item: ListItem) => React.HTMLAttributes<HTMLElement> | undefined
+  selection: ReadonlySet<string>
+  focusKey: string | null
+  cut: ReadonlySet<string>
+  /** Touch selection mode. */
+  selecting: boolean
+  navRef: React.RefObject<NavHandle | null>
+  "aria-label"?: string
 }
 
 /** Virtualised, responsive grid: only visible rows are mounted, at any folder size. */
-export function FileGrid({ items, density, onOpen, isSelected, itemProps }: FileGridProps) {
+export function FileGrid({ items, density, selection, focusKey, cut, selecting, navRef, "aria-label": label }: FileViewProps) {
   const t = useT()
   const scroller = useScrollContainer()
   const [sizeRef, { width }] = useElementSize<HTMLDivElement>()
@@ -128,13 +143,26 @@ export function FileGrid({ items, density, onOpen, isSelected, itemProps }: File
     virtualizer.measure()
   }, [virtualizer, rows])
 
-  const folderCols = folderColumns(width, density, metrics.columnGap)
+  React.useEffect(() => {
+    navRef.current = {
+      layout: rows.flatMap((row) =>
+        row.kind === "header" ? [] : [{ keys: row.items.map((item) => item.key), columns: row.columns }]
+      ),
+      scrollToKey: (key) => {
+        const index = rows.findIndex((row) => row.kind !== "header" && row.items.some((item) => item.key === key))
+        if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
+      },
+      pageRows: Math.max(1, Math.floor((scroller?.clientHeight ?? 600) / metrics.rowHeight)),
+    }
+  }, [navRef, rows, virtualizer, scroller, metrics.rowHeight])
 
   return (
     <div
       ref={ref}
-      role="list"
-      className="relative w-full"
+      role="listbox"
+      aria-multiselectable
+      aria-label={label}
+      className="relative w-full outline-none"
       style={{ height: width > 0 ? virtualizer.getTotalSize() : undefined }}
     >
       {width > 0
@@ -155,34 +183,27 @@ export function FileGrid({ items, density, onOpen, isSelected, itemProps }: File
                 </div>
               )
             }
-            const isFolders = row.kind === "folders"
+            const Card = row.kind === "folders" ? FolderCard : FileCard
             return (
               <div
                 key={virtualRow.key}
+                role="presentation"
                 className="absolute inset-x-0 top-0 grid"
                 style={{
                   ...style,
-                  gridTemplateColumns: `repeat(${isFolders ? folderCols : metrics.columns}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${row.columns}, minmax(0, 1fr))`,
                   columnGap: metrics.columnGap,
                 }}
               >
                 {row.items.map((item) => (
-                  <div key={item.key} role="listitem" className="min-w-0">
-                    {isFolders ? (
-                      <FolderCard
-                        item={item}
-                        onOpen={onOpen}
-                        selected={isSelected?.(item)}
-                        interactionProps={itemProps?.(item)}
-                      />
-                    ) : (
-                      <FileCard
-                        item={item}
-                        onOpen={onOpen}
-                        selected={isSelected?.(item)}
-                        interactionProps={itemProps?.(item)}
-                      />
-                    )}
+                  <div key={item.key} role="presentation" className="min-w-0">
+                    <Card
+                      item={item}
+                      selected={selection.has(item.key)}
+                      focused={focusKey === item.key}
+                      cut={cut.has(item.key)}
+                      selecting={selecting}
+                    />
                   </div>
                 ))}
               </div>

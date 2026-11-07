@@ -9,52 +9,69 @@ import {
   type FileActionContext,
 } from "@/lib/file-actions"
 
+import type { ItemInteraction } from "./browser-context"
+
 /**
- * One context menu for the whole browser: the item under the pointer (via `data-key`) gets the
- * `context` surface; empty space gets the folder's `create` surface (New folder, Upload…).
- * Opening is vetoed when nothing is registered for that target.
- * TODO(wave2:files): when the item is part of the selection, act on the whole selection.
+ * One context menu for the whole browser. On an item it acts on the selection when the item is
+ * part of it (otherwise the item becomes the selection, like Finder); on empty space it offers the
+ * folder's `create` actions. Touch long-presses go to `onTouchMenu` (a sheet) instead.
  */
 export function FileBrowserContextMenu({
   folder,
-  items,
+  byKey,
+  interaction,
+  pointerType,
+  onTouchMenu,
   children,
   className,
+  ...props
 }: {
   folder: string
-  items: readonly ListItem[]
+  byKey: ReadonlyMap<string, ListItem>
+  interaction: ItemInteraction
+  pointerType: React.RefObject<string>
+  onTouchMenu: (ctx: FileActionContext) => void
   children: React.ReactNode
   className?: string
-}) {
-  const byKey = React.useMemo(() => new Map(items.map((item) => [item.key, item])), [items])
-  const empty = React.useMemo<FileActionContext>(
-    () => ({ folder, items: [], surface: "create" }),
-    [folder]
-  )
+} & Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "className">) {
+  const empty = React.useMemo<FileActionContext>(() => ({ folder, items: [], surface: "create" }), [folder])
   const [ctx, setCtx] = React.useState<FileActionContext>(empty)
   const pending = React.useRef<FileActionContext>(empty)
   const [open, setOpen] = React.useState(false)
 
-  function onContextMenuCapture(event: React.MouseEvent) {
+  function target(event: React.SyntheticEvent): FileActionContext {
     const element = (event.target as HTMLElement).closest<HTMLElement>("[data-key]")
     const item = element?.dataset.key ? byKey.get(element.dataset.key) : undefined
-    const next: FileActionContext = item
-      ? { folder, items: [item], surface: "context" }
-      : empty
-    pending.current = next
-    setCtx(next)
+    if (!item) return empty
+    const next = interaction.menuContext(item)
+    interaction.prepareMenu(item)
+    return next
   }
 
   return (
     <ContextMenu
       open={open}
       onOpenChange={(next) => {
+        if (next && pointerType.current === "touch") {
+          if (pending.current.items.length) onTouchMenu(pending.current)
+          return
+        }
         if (next && resolveFileActions(getRegisteredFileActions(), pending.current).length === 0) return
         setOpen(next)
       }}
     >
       <ContextMenuTrigger
-        render={<div className={className} onContextMenuCapture={onContextMenuCapture} />}
+        render={
+          <div
+            {...props}
+            className={className}
+            onContextMenuCapture={(event) => {
+              const next = target(event)
+              pending.current = next
+              setCtx(next)
+            }}
+          />
+        }
       >
         {children}
       </ContextMenuTrigger>

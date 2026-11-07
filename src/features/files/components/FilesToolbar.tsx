@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrowIcon, LayoutGridIcon, ListIcon } from "lucide-react"
+import { ArrowDownWideNarrowIcon, ImagesIcon, LayoutGridIcon, ListIcon } from "lucide-react"
 
 import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { useT, type MessageKey } from "@/lib/i18n"
-import { usePrefs, type SortField, type SortOrder, type ViewMode } from "@/lib/prefs"
+import { usePrefs, type Density, type SortField, type SortOrder, type ViewMode } from "@/lib/prefs"
 
 const SORT_LABELS: Record<SortField, MessageKey> = {
   name: "files.sortName",
@@ -42,10 +42,12 @@ export function FilesToolbar({
   const t = useT()
   const sort = usePrefs((state) => state.sort)
   const order = usePrefs((state) => state.order)
+  const density = usePrefs((state) => state.density)
   const setSort = usePrefs((state) => state.setSort)
+  const setDensity = usePrefs((state) => state.setDensity)
 
   return (
-    <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
+    <div className="mb-4 flex min-h-8 items-center justify-between gap-3" data-no-marquee>
       <p className="numeric flex min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground" aria-live="polite">
         {ready ? <span className="truncate">{t("files.summary", { folders, files })}</span> : null}
         {loadingMore ? <Spinner className="size-3.5" aria-label={t("files.loadingMore")} /> : null}
@@ -55,7 +57,12 @@ export function FilesToolbar({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2.5 text-[0.8125rem] text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t("files.viewOptions")}
+                className="h-8 gap-1.5 px-2.5 text-[0.8125rem] text-muted-foreground"
+              >
                 <ArrowDownWideNarrowIcon className="size-4" />
                 <span className="hidden sm:inline">{t(SORT_LABELS[sort])}</span>
               </Button>
@@ -77,17 +84,26 @@ export function FilesToolbar({
               <DropdownMenuRadioItem value="asc">{t("files.ascending")}</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="desc">{t("files.descending")}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t("files.density")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={density} onValueChange={(value) => setDensity(value as Density)}>
+                <DropdownMenuRadioItem value="comfortable">{t("files.densityComfortable")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="compact">{t("files.densityCompact")}</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
 
         <SegmentedControl
           aria-label={t("files.view")}
           iconOnly
-          value={view === "photos" ? "grid" : view}
+          value={view}
           onValueChange={onViewChange}
           options={[
             { value: "grid", label: t("files.viewGrid"), icon: LayoutGridIcon },
             { value: "list", label: t("files.viewList"), icon: ListIcon },
+            { value: "photos", label: t("files.viewPhotos"), icon: ImagesIcon },
           ]}
         />
       </div>
