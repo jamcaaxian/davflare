@@ -374,13 +374,20 @@ export class TransferEngine {
   }
 
   private pump(): void {
+    // A task resumed while its previous run is still unwinding must wait for that run to finish.
+    const unwinding: string[] = []
     while (this.active.size < this.options.maxActiveUploads && this.queue.length > 0) {
       const id = this.queue.shift()!
       const record = this.records.get(id)
-      if (!record || record.kind !== "upload" || record.status !== "queued" || this.active.has(id)) continue
+      if (!record || record.kind !== "upload" || record.status !== "queued") continue
+      if (this.active.has(id)) {
+        unwinding.push(id)
+        continue
+      }
       this.active.add(id)
       void this.runUpload(record)
     }
+    if (unwinding.length > 0) this.queue.unshift(...unwinding)
     this.updateTicker()
   }
 
@@ -439,9 +446,10 @@ export class TransferEngine {
     record.etag = body?.etag ?? null
   }
 
+  /** The configured part size, grown (in whole MiB) only when it would need more than 10,000 parts. */
   private partSizeFor(size: number): number {
-    const minimum = Math.ceil(size / MULTIPART_MAX_PARTS / MiB) * MiB
-    return Math.max(this.options.partSize, minimum)
+    if (Math.ceil(size / this.options.partSize) <= MULTIPART_MAX_PARTS) return this.options.partSize
+    return Math.ceil(size / MULTIPART_MAX_PARTS / MiB) * MiB
   }
 
   private async uploadMultipart(record: UploadRecord, signal: AbortSignal): Promise<void> {
