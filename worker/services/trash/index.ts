@@ -59,6 +59,7 @@ interface Plan {
   head: R2Object | null
   descendants: R2Object[]
   virtualDir: boolean
+  isDir: boolean
 }
 
 /**
@@ -79,13 +80,14 @@ export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteRe
     const stat = await storage.stat(key)
     if (!stat) throw notFound()
     if (stat.kind === "file") {
-      plans.push({ key, head: stat.object, descendants: [], virtualDir: false })
+      plans.push({ key, head: stat.object, descendants: [], virtualDir: false, isDir: false })
     } else {
       plans.push({
         key,
         head: stat.marker ?? null,
         descendants: await storage.collectTree(key),
         virtualDir: !stat.marker,
+        isDir: true,
       })
     }
   }
@@ -108,6 +110,7 @@ export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteRe
       deletedAt: new Date().toISOString(),
       size: sources.reduce((total, object) => total + object.size, 0),
       virtualDir: plan.virtualDir,
+      isDir: plan.isDir,
       items,
       state: "moving",
     }

@@ -44,6 +44,11 @@ describe("purgeIn", () => {
       days: 7,
     })
   })
+  it("never purges when retention is off", () => {
+    expect(
+      purgeIn(new Date(now - 400 * 86_400_000).toISOString(), now, -1)
+    ).toEqual({ kind: "never" })
+  })
 })
 
 describe("groupByDeletedDay", () => {

@@ -17,19 +17,21 @@ import type { TrashItem as TrashListItem, TrashRestoreResult } from "@shared/api
 import { R2_KEYS } from "@shared/constants"
 import { isWithinRoot } from "@shared/paths"
 import { mapLimit } from "../../core/concurrency"
-import { isValidThumbnailDigest, Storage, thumbnailRefKey } from "../../core/storage"
+import { isDirectoryMarker, isValidThumbnailDigest, Storage, thumbnailRefKey } from "../../core/storage"
 import type { Env } from "../../env"
 import { registerMaintenance } from "../../scheduled"
 import {
   listTrashObjects,
   listTrashTop,
   readRecord,
+  recordIsDir,
   summaryFromMetadata,
   TRASH_ID_RE,
   trashIdTime,
   trashObjectPrefix,
   trashRecordKey,
   writeRecord,
+  type TrashRecord,
   type TrashSummary,
 } from "./records"
 
@@ -92,11 +94,19 @@ async function purgeEntry(storage: Storage, id: string, budget: Budget, recordFi
   return done
 }
 
+/** Older records do not say whether they are a folder; one lone zero-byte copy may be a folder marker. */
+async function resolveIsDir(bucket: R2Bucket, record: TrashRecord): Promise<boolean> {
+  const known = recordIsDir(record)
+  if (known !== null) return known
+  const copy = await bucket.head(record.items[0]!.target)
+  return copy !== null && isDirectoryMarker(copy)
+}
+
 async function summarize(bucket: R2Bucket, id: string, meta: Record<string, string> | undefined): Promise<TrashSummary | null> {
   const summary = summaryFromMetadata(meta)
-  if (summary) return summary
+  if (summary && summary.isDir !== null) return summary
   const read = await readRecord(bucket, id)
-  if (!read.ok) return null
+  if (!read.ok) return summary ? { ...summary, isDir: false } : null
   const { record } = read
   return {
     originalKey: record.originalKey,
@@ -104,6 +114,7 @@ async function summarize(bucket: R2Bucket, id: string, meta: Record<string, stri
     deletedAt: record.deletedAt,
     size: record.size,
     pending: record.state === "moving",
+    isDir: await resolveIsDir(bucket, record),
   }
 }
 
@@ -140,6 +151,7 @@ export async function listTrash(env: Env, options: { root?: string | null; now?:
       size: summary.size,
     }
     if (summary.pending) item.pending = true
+    if (summary.isDir) item.isDir = true
     return item
   })
   return { items: rows.filter((row): row is TrashListItem => row !== null), expired }

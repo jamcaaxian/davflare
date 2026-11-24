@@ -21,24 +21,28 @@ import { purgeIn } from "../lib/trash"
 export const TrashRow = React.memo(function TrashRow({
   item,
   now,
+  retentionDays,
   restoring,
   onRestore,
   onDelete,
 }: {
   item: TrashItem
   now: number
+  retentionDays: number
   restoring: boolean
   onRestore: (item: TrashItem) => void
   onDelete: (item: TrashItem) => void
 }) {
   const t = useT()
   const locale = useLocale()
-  const purge = purgeIn(item.deletedAt, now)
+  const purge = purgeIn(item.deletedAt, now, retentionDays)
   const folder = parentKey(item.originalKey)
   const purgeLabel =
-    purge.kind === "soon"
-      ? t("trash.purgeSoon")
-      : t("trash.purgeDays", { count: purge.days })
+    purge.kind === "never"
+      ? null
+      : purge.kind === "soon"
+        ? t("trash.purgeSoon")
+        : t("trash.purgeDays", { count: purge.days })
 
   return (
     <li
@@ -48,7 +52,7 @@ export const TrashRow = React.memo(function TrashRow({
     >
       <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-tile shadow-card ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]">
         <FileIcon
-          item={{ name: item.name, contentType: undefined }}
+          item={{ name: item.name, isDir: item.isDir, contentType: undefined }}
           variant="tile"
         />
       </span>
@@ -82,17 +86,21 @@ export const TrashRow = React.memo(function TrashRow({
           </span>
           <span aria-hidden>·</span>
           <span>{formatBytes(item.size, locale)}</span>
-          <span aria-hidden className="max-sm:hidden">
-            ·
-          </span>
-          <span
-            className={cn(
-              "max-sm:basis-full",
-              purge.kind === "soon" && "text-brand-strong"
-            )}
-          >
-            {purgeLabel}
-          </span>
+          {purgeLabel ? (
+            <>
+              <span aria-hidden className="max-sm:hidden">
+                ·
+              </span>
+              <span
+                className={cn(
+                  "max-sm:basis-full",
+                  purge.kind === "soon" && "text-brand-strong"
+                )}
+              >
+                {purgeLabel}
+              </span>
+            </>
+          ) : null}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">

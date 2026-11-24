@@ -13,6 +13,10 @@ export const trashMessages = defineMessages({
     zh: "删除的文件会先放在这里，{days} 天内都可以还原。",
     en: "Deleted files wait here for {days} days before they're gone for good.",
   },
+  emptyBodyKept: {
+    zh: "删除的文件会先放在这里，随时可以还原。",
+    en: "Deleted files wait here until you restore or remove them.",
+  },
   noMatches: { zh: "没有匹配的项目", en: "Nothing matches" },
   loadFailed: { zh: "回收站加载失败", en: "Couldn't load the trash" },
   today: { zh: "今天", en: "Today" },

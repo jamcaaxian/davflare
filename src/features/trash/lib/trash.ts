@@ -1,18 +1,23 @@
 import type { TrashItem, TrashRestoreResult } from "@shared/api"
 
-/** The server's default (`TRASH_RETENTION_DAYS`); it isn't part of `/api/config`, so this is what we show. */
+/** The server's default `TRASH_RETENTION_DAYS`; shown until `/api/config` (`trashRetentionDays`) loads. */
 export const DEFAULT_RETENTION_DAYS = 30
 
 const DAY = 86_400_000
 
-export type Purge = { kind: "days"; days: number } | { kind: "soon" }
+export type Purge =
+  { kind: "days"; days: number } | { kind: "soon" } | { kind: "never" }
 
-/** Time before the item is purged automatically: whole days rounded up, or "soon" within the last day. */
+/**
+ * Time before the item is purged automatically: whole days rounded up, "soon" within the last day,
+ * or "never" when retention is off (negative `TRASH_RETENTION_DAYS`).
+ */
 export function purgeIn(
   deletedAt: string,
   now = Date.now(),
   retentionDays = DEFAULT_RETENTION_DAYS
 ): Purge {
+  if (retentionDays < 0) return { kind: "never" }
   const deleted = Date.parse(deletedAt)
   const left =
     (Number.isFinite(deleted) ? deleted : now) + retentionDays * DAY - now

@@ -21,6 +21,8 @@ export interface TrashItem {
   size: number
   /** v2: true while the move is still running (or was interrupted); the item is restorable. */
   pending?: boolean
+  /** v2: the entry is a deleted folder (inferred from the record for entries written by older versions). */
+  isDir?: boolean
 }
 
 export interface TrashSoftDeleteRequest {

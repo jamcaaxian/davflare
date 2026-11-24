@@ -12,6 +12,7 @@ import { badRequest, HttpError, json, unauthorized } from "../core/http"
 import { readJson } from "../core/validate"
 import type { Env } from "../env"
 import { createRouter, type AppEnv } from "../hono"
+import { retentionDays } from "../services/trash"
 
 export const configRoutes = createRouter()
 
@@ -20,6 +21,7 @@ function configBody(env: Env, flags: FeatureFlags): ConfigResponse {
     username: env.WEBDAV_USERNAME || "",
     publicRead: env.WEBDAV_PUBLIC_READ === "1",
     sitesHost: normalizeSitesHost(env.SITES_HOST) || null,
+    trashRetentionDays: retentionDays(env),
     ...flags,
   }
 }

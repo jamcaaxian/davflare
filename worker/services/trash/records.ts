@@ -25,6 +25,8 @@ export interface TrashRecord {
   items: TrashItem[]
   /** Present only while a move is in progress (or was interrupted). */
   state?: "moving"
+  /** v2: the entry is a folder. Records written before this field existed are inferred (`recordIsDir`). */
+  isDir?: boolean
 }
 
 export interface TrashSummary {
@@ -33,6 +35,8 @@ export interface TrashSummary {
   deletedAt: string
   size: number
   pending: boolean
+  /** null: the metadata predates the `dir` field; read the record to find out. */
+  isDir: boolean | null
 }
 
 /** Ids are generated as `${Date.now()}-${hex}`; anything else is refused before it reaches a key. */
@@ -67,6 +71,7 @@ export async function writeRecord(env: Env, id: string, record: TrashRecord): Pr
     deletedAt: record.deletedAt,
   }
   if (record.state) customMetadata.state = record.state
+  if (record.isDir !== undefined) customMetadata.dir = record.isDir ? "1" : "0"
   await env.BUCKET.put(trashRecordKey(id), JSON.stringify(record), {
     httpMetadata: { contentType: "application/json" },
     customMetadata,
@@ -93,6 +98,7 @@ export function summaryFromMetadata(meta: Record<string, string> | undefined): T
     deletedAt: meta.deletedAt ?? "",
     size: Number(meta.size) || 0,
     pending: meta.state === "moving",
+    isDir: meta.dir === "1" ? true : meta.dir === "0" ? false : null,
   }
 }
 
@@ -113,7 +119,21 @@ export function parseRecord(raw: unknown): TrashRecord | null {
     virtualDir: record.virtualDir === true,
     items,
     ...(record.state === "moving" ? { state: "moving" as const } : {}),
+    ...(typeof record.isDir === "boolean" ? { isDir: record.isDir } : {}),
   }
+}
+
+/**
+ * Whether a record is a folder. Older records do not say: a folder has no marker (virtual), more than
+ * one object, or an object below its key. A lone object at the key is a file, unless it is an empty
+ * folder's zero-byte marker — `null` asks the caller to check that copy's content type.
+ */
+export function recordIsDir(record: TrashRecord): boolean | null {
+  if (record.isDir !== undefined) return record.isDir
+  if (record.virtualDir || record.items.length !== 1) return true
+  const [only] = record.items
+  if (only!.source !== record.originalKey) return true
+  return record.size === 0 ? null : false
 }
 
 export type ReadRecordResult = { ok: true; record: TrashRecord } | { ok: false; reason: "missing" | "corrupt" }

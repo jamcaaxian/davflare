@@ -73,6 +73,42 @@ describe("/api/trash", () => {
     expect((await list()).find((item) => item.trashKey === moved!.trashKey)?.pending).toBe(true)
   })
 
+  it("marks folders, inferring them for records that predate the flag", async () => {
+    await putDir("pics")
+    await putFile("pics/1.jpg", "1")
+    await putFile("note.txt", "n")
+    const [folder, file] = await softDelete(env, ["pics", "note.txt"])
+    // Legacy records: a file, a zero-byte file, an empty folder (lone marker copy) and a virtual folder.
+    await seedLegacyEntry(`${Date.now() - 4000}-file`, "old/file.txt")
+    await seedLegacyEntry(`${Date.now() - 3000}-empty`, "old/empty.txt", "")
+    const markerId = `${Date.now() - 2000}-marker`
+    await seedLegacyEntry(markerId, "old/box", "")
+    await env.BUCKET.put(`${R2_KEYS.trash}${markerId}/box`, "", { httpMetadata: { contentType: "application/x-directory" } })
+    const virtualId = `${Date.now() - 1000}-virtual`
+    await env.BUCKET.put(`${R2_KEYS.trash}${virtualId}/x.txt`, "x")
+    await env.BUCKET.put(
+      trashRecordKey(virtualId),
+      JSON.stringify({
+        originalKey: "old/virtual",
+        name: "virtual",
+        deletedAt: new Date().toISOString(),
+        size: 1,
+        virtualDir: true,
+        items: [{ source: "old/virtual/x.txt", target: `${R2_KEYS.trash}${virtualId}/x.txt` }],
+      })
+    )
+    const byKey = Object.fromEntries((await list()).map((item) => [item.originalKey, item.isDir ?? false]))
+    expect(byKey).toEqual({
+      pics: true,
+      "note.txt": false,
+      "old/file.txt": false,
+      "old/empty.txt": false,
+      "old/box": true,
+      "old/virtual": true,
+    })
+    expect(folder && file).toBeTruthy()
+  })
+
   it("restores content, metadata, parents and virtual folders", async () => {
     await putFile("rst/parent/deep/file.txt", "restore-me", { customMetadata: { [META.mtime]: "42" } })
     const [deep] = await softDelete(env, ["rst/parent/deep"])

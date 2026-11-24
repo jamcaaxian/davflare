@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { folderQueryKey, goToFolder, ItemRowGroup } from "@/features/files"
 import { useNow } from "@/features/shares"
 import { isApiError } from "@/lib/api"
+import { configQueryOptions } from "@/lib/config"
 import { formatBytes, formatDate } from "@/lib/format"
 import { useLocale, useT } from "@/lib/i18n"
 import { parentKey } from "@/lib/paths"
@@ -43,6 +44,9 @@ export function TrashPage() {
   const client = useQueryClient()
   const now = useNow(60_000)
   const query = useQuery(trashQueryOptions())
+  const config = useQuery(configQueryOptions())
+  const retentionDays =
+    config.data?.trashRetentionDays ?? DEFAULT_RETENTION_DAYS
   const [search, setSearch] = React.useState("")
   const [restoring, setRestoring] = React.useState<ReadonlySet<string>>(
     new Set()
@@ -198,7 +202,9 @@ export function TrashPage() {
             </EmptyMedia>
             <EmptyTitle>{t("trash.emptyTitle")}</EmptyTitle>
             <EmptyDescription>
-              {t("trash.emptyBody", { days: DEFAULT_RETENTION_DAYS })}
+              {retentionDays < 0
+                ? t("trash.emptyBodyKept")
+                : t("trash.emptyBody", { days: retentionDays })}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -234,6 +240,7 @@ export function TrashPage() {
                     key={item.trashKey}
                     item={item}
                     now={now}
+                    retentionDays={retentionDays}
                     restoring={restoring.has(item.trashKey)}
                     onRestore={(target) => void restore(target)}
                     onDelete={setDeleting}

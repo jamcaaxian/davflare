@@ -35,6 +35,8 @@ export interface ConfigResponse extends FeatureFlags {
   publicRead: boolean
   /** Normalised SITES_HOST (lower case, no trailing dot) or null. */
   sitesHost: string | null
+  /** v2: TRASH_RETENTION_DAYS (default 30); negative = never purged, 0 = purged on the next pass. */
+  trashRetentionDays: number
 }
 
 export type ConfigPatchRequest = Partial<FeatureFlags>
