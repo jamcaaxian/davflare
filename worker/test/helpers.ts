@@ -15,6 +15,7 @@ import { R2_KEYS } from "@shared/constants"
 import { clearAllCaches } from "../core/cache"
 import { sha256Hex, utf8ToBase64 } from "../core/security"
 import { directoryMarkerOptions } from "../core/storage"
+import { edgeCacheKey } from "../routes/thumbs"
 import type { StoredToken } from "../core/auth/tokens"
 
 export const ORIGIN = "https://drive.test"
@@ -35,6 +36,11 @@ export async function wipeBucket(): Promise<void> {
   let cursor: string | undefined
   do {
     const listing = await env.BUCKET.list({ cursor })
+    // Thumbnails read during a test sit in the colo cache, which outlives the bucket: drop them too.
+    for (const { key } of listing.objects) {
+      const match = key.startsWith(R2_KEYS.thumbsV2) ? /^([^/]+)\/(grid|view)\.webp$/.exec(key.slice(R2_KEYS.thumbsV2.length)) : null
+      if (match) await caches.default.delete(edgeCacheKey(ORIGIN, match[1]!, match[2] as "grid" | "view"))
+    }
     if (listing.objects.length > 0) await env.BUCKET.delete(listing.objects.map((object) => object.key))
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)

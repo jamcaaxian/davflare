@@ -11,11 +11,16 @@ import { isInternalKey } from "@shared/paths"
 import type { Env } from "../../env"
 import { registerMaintenance } from "../../scheduled"
 
+export { generateServerThumbs, serverThumbnailable } from "./generate"
+
 export interface ThumbMeta {
   w: number
   h: number
   /** Key of the object the thumbnail was generated from. */
   src?: string
+  /** v2, server-generated view only: the original's upright size. */
+  ow?: number
+  oh?: number
 }
 
 export function thumbKey(etag: string, size: ThumbSize): string {
@@ -41,6 +46,10 @@ export function writeThumb(
 ): Promise<R2Object> {
   const customMetadata: Record<string, string> = { w: String(meta.w), h: String(meta.h) }
   if (meta.src) customMetadata.src = meta.src
+  if (meta.ow && meta.oh) {
+    customMetadata.ow = String(meta.ow)
+    customMetadata.oh = String(meta.oh)
+  }
   return bucket.put(thumbKey(etag, size), body, {
     httpMetadata: { contentType, cacheControl: "private, max-age=31536000, immutable" },
     customMetadata,

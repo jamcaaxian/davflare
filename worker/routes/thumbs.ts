@@ -1,7 +1,12 @@
 /**
- * `GET`/`HEAD`/`PUT /api/thumbs/:etag/:size` — v2 thumbnails (contract: shared/api/thumbs.ts).
- * Thumbnails are private (owner/token only) but immutable: the URL is addressed by the source
- * object's ETag, so a changed file simply gets a new URL.
+ * `GET`/`HEAD`/`PUT /api/thumbs/:etag/:size` and `POST /api/thumbs/generate` — v2 thumbnails
+ * (contract: shared/api/thumbs.ts). Thumbnails are private (owner/token only) but immutable: the URL
+ * is addressed by the source object's ETag, so a changed file simply gets a new URL.
+ *
+ * Reads go through the colo's Cache API after authentication: a thumbnail fetched once from R2 (in
+ * APAC) is served from the visitor's colo next time — another device, a cleared browser cache.
+ * Entries live under a path nothing routes to, are stored `public` (the Cache API skips `private`
+ * responses) and leave the Worker `private`.
  */
 import {
   THUMB_CONTENT_TYPES,
@@ -17,13 +22,36 @@ import {
 import { THUMB_MAX_BYTES } from "@shared/constants"
 import { normalizeFileKey } from "@shared/paths"
 import { assertWithinRoot, requireScope, requireWritable } from "../core/auth"
-import { badRequest, expectKey, HttpError, noContent, notFound } from "../core/http"
+import { badRequest, expectKey, HttpError, json, noContent, notFound } from "../core/http"
+import { isRecord, readJson, stringField } from "../core/validate"
 import { createRouter } from "../hono"
-import { readThumb, writeThumb } from "../services/thumbs"
+import { generateServerThumbs, readThumb, writeThumb } from "../services/thumbs"
 
 export const thumbsRoutes = createRouter()
 
 const CACHE_CONTROL = "private, max-age=31536000, immutable"
+const EDGE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+function edgeCache(): Cache | null {
+  return typeof caches === "undefined" ? null : caches.default
+}
+
+/** Exported for tests, which drop entries when they wipe the bucket. */
+export function edgeCacheKey(requestUrl: string, etag: string, size: ThumbSize): Request {
+  return new Request(new URL(`/__edge-cache/thumbs/v2/${etag}/${size}`, requestUrl))
+}
+
+/** A cached entry as this caller's response: private again, 304 when their copy is current. */
+function fromEdgeCache(cached: Response, request: Request): Response {
+  const headers = new Headers(cached.headers)
+  headers.set("Cache-Control", CACHE_CONTROL)
+  const etag = headers.get("ETag")
+  if (etag && request.headers.get("If-None-Match") === etag) {
+    headers.delete("Content-Length")
+    return new Response(null, { status: 304, headers })
+  }
+  return new Response(request.method === "HEAD" ? null : cached.body, { status: 200, headers })
+}
 
 function parseParams(etagParam: string, sizeParam: string): { etag: string; size: ThumbSize } {
   const etag = unquoteEtag(etagParam)
@@ -43,6 +71,11 @@ function parseDimension(raw: string | undefined, name: string): number {
 thumbsRoutes.on(["GET", "HEAD"], "/:etag/:size", async (c) => {
   requireScope(c.get("principal"), "api")
   const { etag, size } = parseParams(c.req.param("etag"), c.req.param("size"))
+  const cache = edgeCache()
+  const cacheKey = edgeCacheKey(c.req.url, etag, size)
+  const cached = cache ? await cache.match(cacheKey) : undefined
+  if (cached) return fromEdgeCache(cached, c.req.raw)
+
   const object = await readThumb(c.env.BUCKET, etag, size, c.req.raw.headers)
   if (!object) throw notFound("Thumbnail not generated", "not_found")
 
@@ -58,7 +91,27 @@ thumbsRoutes.on(["GET", "HEAD"], "/:etag/:size", async (c) => {
   // get() with onlyIf (If-None-Match) returns the object without a body when it is unchanged.
   if (!("body" in object)) return new Response(null, { status: 304, headers })
   headers.set("Content-Length", String(object.size))
-  return new Response(c.req.method === "HEAD" ? null : object.body, { status: 200, headers })
+  if (c.req.method === "HEAD") return new Response(null, { status: 200, headers })
+
+  if (!cache) return new Response(object.body, { status: 200, headers })
+  const [forCaller, forCache] = object.body.tee()
+  const stored = new Headers(headers)
+  stored.set("Cache-Control", EDGE_CACHE_CONTROL)
+  c.executionCtx.waitUntil(cache.put(cacheKey, new Response(forCache, { headers: stored })).catch(() => undefined))
+  return new Response(forCaller, { status: 200, headers })
+})
+
+thumbsRoutes.post("/generate", async (c) => {
+  const principal = c.get("principal")
+  requireScope(principal, "api")
+  requireWritable(principal)
+  const body = await readJson(c.req.raw, 8 * 1024)
+  const rawKey = isRecord(body) ? stringField(body, "key") : undefined
+  if (!rawKey) throw badRequest("key is required", "invalid_key")
+  const key = expectKey(normalizeFileKey(rawKey))
+  assertWithinRoot(principal, key)
+  const etag = isRecord(body) ? stringField(body, "etag") : undefined
+  return json(await generateServerThumbs(c.env, key, etag))
 })
 
 thumbsRoutes.put("/:etag/:size", async (c) => {

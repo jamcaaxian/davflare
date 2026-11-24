@@ -32,6 +32,9 @@
     { "name": "AUTH_LIMITER", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
     { "name": "PUBLIC_LIMITER", "namespace_id": "4202", "simple": { "limit": 120, "period": 60 } }
   ],
+  // Cloudflare Images: server-side thumbnails (Images Free: 5,000 unique transformations a month,
+  // then requests fail and the browser builds the thumbnails instead — no charge).
+  "images": { "binding": "IMAGES" },
   // Daily maintenance: trash retention, stale uploads, collect staging, orphaned thumbnails.
   "triggers": {
     "crons": ["23 3 * * *"]

@@ -12,6 +12,8 @@ export interface AppBindings {
   /** Edge rate limiters; absent in some test setups, so callers treat them as optional. */
   AUTH_LIMITER?: RateLimit
   PUBLIC_LIMITER?: RateLimit
+  /** Cloudflare Images (server-side thumbnails). Optional: without it the browser builds them. */
+  IMAGES?: ImagesBinding
 
   /** Owner credentials (secrets). Empty ⇒ owner login is impossible (fail closed). */
   WEBDAV_USERNAME?: string
