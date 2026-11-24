@@ -1,10 +1,17 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { BotIcon, KeyRoundIcon, MonitorSmartphoneIcon, PlusIcon, TriangleAlertIcon } from "lucide-react"
+import {
+  BotIcon,
+  KeyRoundIcon,
+  MonitorSmartphoneIcon,
+  PlusIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { TokenScope, TokenSummary } from "@shared/api"
 
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -15,8 +22,12 @@ import { useLocale, useT, type MessageKey } from "@/lib/i18n"
 
 import { tokensQueryKey, tokensQueryOptions } from "../api"
 import { tokenWizard } from "../index"
-import { ConfirmDialog } from "./ConfirmDialog"
-import { Callout, IconTile, SectionHeader, SettingsGroup } from "./SettingsLayout"
+import {
+  Callout,
+  IconTile,
+  SectionHeader,
+  SettingsGroup,
+} from "./SettingsLayout"
 
 const SCOPE_LABEL: Record<TokenScope, MessageKey> = {
   api: "settings.scopeApi",
@@ -24,9 +35,12 @@ const SCOPE_LABEL: Record<TokenScope, MessageKey> = {
   webdav: "settings.scopeWebdav",
 }
 
-function tokenTone(token: TokenSummary): [React.ComponentType<{ className?: string }>, string] {
+function tokenTone(
+  token: TokenSummary
+): [React.ComponentType<{ className?: string }>, string] {
   if (token.kind === "device") return [MonitorSmartphoneIcon, "--kind-folder"]
-  if (token.scopes.length === 1 && token.scopes[0] === "mcp") return [BotIcon, "--kind-code"]
+  if (token.scopes.length === 1 && token.scopes[0] === "mcp")
+    return [BotIcon, "--kind-code"]
   return [KeyRoundIcon, "--kind-archive"]
 }
 
@@ -34,40 +48,73 @@ export function isExpired(token: TokenSummary, now = Date.now()): boolean {
   return token.expiresAt !== null && Date.parse(token.expiresAt) <= now
 }
 
-function TokenRow({ token, onRevoke }: { token: TokenSummary; onRevoke: () => void }) {
+function TokenRow({
+  token,
+  onRevoke,
+}: {
+  token: TokenSummary
+  onRevoke: () => void
+}) {
   const t = useT()
   const locale = useLocale()
   const [icon, tone] = tokenTone(token)
   const expired = isExpired(token)
   const meta = [
     `${token.prefix}…`,
-    t("settings.createdAgo", { time: formatRelativeTime(token.createdAt, locale) }),
-    token.lastUsedAt ? t("settings.lastUsedAgo", { time: formatRelativeTime(token.lastUsedAt, locale) }) : t("settings.neverUsed"),
+    t("settings.createdAgo", {
+      time: formatRelativeTime(token.createdAt, locale),
+    }),
+    token.lastUsedAt
+      ? t("settings.lastUsedAgo", {
+          time: formatRelativeTime(token.lastUsedAt, locale),
+        })
+      : t("settings.neverUsed"),
   ]
-  if (token.expiresAt && !expired) meta.push(t("settings.expiresOn", { date: formatDate(token.expiresAt, locale) }))
+  if (token.expiresAt && !expired)
+    meta.push(
+      t("settings.expiresOn", { date: formatDate(token.expiresAt, locale) })
+    )
 
   return (
-    <div className="flex items-center gap-3.5 px-5 py-4" data-expired={expired || undefined}>
-      <IconTile icon={icon} tone={tone} className={expired ? "opacity-50 grayscale" : undefined} />
+    <div
+      className="flex items-center gap-3.5 px-5 py-4"
+      data-expired={expired || undefined}
+    >
+      <IconTile
+        icon={icon}
+        tone={tone}
+        className={expired ? "opacity-50 grayscale" : undefined}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="truncate font-medium">{token.name}</span>
-          {expired ? <Badge variant="destructive">{t("settings.expired")}</Badge> : null}
+          {expired ? (
+            <Badge variant="destructive">{t("settings.expired")}</Badge>
+          ) : null}
           {token.scopes.map((scope) => (
             <Badge key={scope} variant="secondary">
               {t(SCOPE_LABEL[scope])}
             </Badge>
           ))}
-          {token.readOnly ? <Badge variant="outline">{t("settings.readOnly")}</Badge> : null}
+          {token.readOnly ? (
+            <Badge variant="outline">{t("settings.readOnly")}</Badge>
+          ) : null}
           {token.root ? (
             <Badge variant="outline" className="max-w-48 truncate font-mono">
               {t("settings.rootBadge", { root: token.root })}
             </Badge>
           ) : null}
         </div>
-        <p className="numeric mt-1 truncate text-[0.8125rem] text-muted-foreground">{meta.join(" · ")}</p>
+        <p className="mt-1 truncate numeric text-[0.8125rem] text-muted-foreground">
+          {meta.join(" · ")}
+        </p>
       </div>
-      <Button variant="ghost" size="sm" className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onRevoke}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={onRevoke}
+      >
         {t("settings.revoke")}
       </Button>
     </div>
@@ -91,7 +138,11 @@ function RowsSkeleton() {
 }
 
 function EmptyRow({ children }: { children: React.ReactNode }) {
-  return <p className="px-5 py-6 text-sm text-pretty text-muted-foreground">{children}</p>
+  return (
+    <p className="px-5 py-6 text-sm text-pretty text-muted-foreground">
+      {children}
+    </p>
+  )
 }
 
 export function AccessSection() {
@@ -104,7 +155,9 @@ export function AccessSection() {
   const revoke = useMutation({
     mutationFn: (token: TokenSummary) => tokensApi.revoke(token.id),
     onSuccess: (_result, token) => {
-      queryClient.setQueryData<TokenSummary[]>(tokensQueryKey, (list) => list?.filter((item) => item.id !== token.id))
+      queryClient.setQueryData<TokenSummary[]>(tokensQueryKey, (list) =>
+        list?.filter((item) => item.id !== token.id)
+      )
       toast.success(t("settings.revoked", { name: token.name }))
     },
     onError: () => toast.error(t("common.unknownError")),
@@ -118,7 +171,13 @@ export function AccessSection() {
     if (tokens.isPending) return <RowsSkeleton />
     if (tokens.isError) return <EmptyRow>{t("common.unknownError")}</EmptyRow>
     if (list.length === 0) return <EmptyRow>{t(empty)}</EmptyRow>
-    return list.map((token) => <TokenRow key={token.id} token={token} onRevoke={() => setRevoking(token)} />)
+    return list.map((token) => (
+      <TokenRow
+        key={token.id}
+        token={token}
+        onRevoke={() => setRevoking(token)}
+      />
+    ))
   }
 
   return (
@@ -140,7 +199,16 @@ export function AccessSection() {
             tone="warning"
             icon={TriangleAlertIcon}
             action={
-              <Button variant="outline" size="sm" render={<Link to="/settings/{-$section}" params={{ section: "features" }} />}>
+              <Button
+                variant="outline"
+                size="sm"
+                render={
+                  <Link
+                    to="/settings/{-$section}"
+                    params={{ section: "features" }}
+                  />
+                }
+              >
                 {t("settings.openFeatures")}
               </Button>
             }
@@ -149,7 +217,10 @@ export function AccessSection() {
           </Callout>
         ) : null}
 
-        <SettingsGroup title={t("settings.apiTokensTitle")} description={t("settings.apiTokensHint")}>
+        <SettingsGroup
+          title={t("settings.apiTokensTitle")}
+          description={t("settings.apiTokensHint")}
+        >
           {group(apiTokens, "settings.noApiTokens")}
         </SettingsGroup>
 
@@ -157,7 +228,11 @@ export function AccessSection() {
           title={t("settings.deviceTokensTitle")}
           description={t("settings.deviceTokensHint")}
           actions={
-            <Button variant="outline" size="sm" onClick={() => tokenWizard.open({ purpose: "device" })}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => tokenWizard.open({ purpose: "device" })}
+            >
               <PlusIcon data-icon="inline-start" />
               {t("settings.purposeDevice")}
             </Button>
@@ -170,10 +245,14 @@ export function AccessSection() {
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
-        title={revoking ? t("settings.revokeTitle", { name: revoking.name }) : ""}
+        title={
+          revoking ? t("settings.revokeTitle", { name: revoking.name }) : ""
+        }
         description={t("settings.revokeDescription")}
         confirmLabel={t("settings.revoke")}
-        onConfirm={() => (revoking ? revoke.mutateAsync(revoking) : undefined)}
+        onConfirm={async () => {
+          if (revoking) await revoke.mutateAsync(revoking)
+        }}
       />
     </div>
   )

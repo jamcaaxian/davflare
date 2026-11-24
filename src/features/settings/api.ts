@@ -14,19 +14,30 @@ export const passkeysApi = {
     return apiJson<PasskeysResponse>("/api/auth/passkeys")
   },
   registrationOptions() {
-    return apiJson<PasskeyRegistrationOptions>("/api/auth/passkeys/register/options", { method: "POST" })
+    return apiJson<PasskeyRegistrationOptions>(
+      "/api/auth/passkeys/register/options",
+      { method: "POST" }
+    )
   },
   verifyRegistration(body: PasskeyRegistrationVerifyRequest) {
-    return apiJson<PasskeySummary>("/api/auth/passkeys/register/verify", { method: "POST", json: body })
-  },
-  rename(id: string, name: string) {
-    return apiJson<PasskeySummary>(`/api/auth/passkeys/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      json: { name },
+    return apiJson<PasskeySummary>("/api/auth/passkeys/register/verify", {
+      method: "POST",
+      json: body,
     })
   },
+  rename(id: string, name: string) {
+    return apiJson<PasskeySummary>(
+      `/api/auth/passkeys/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        json: { name },
+      }
+    )
+  },
   remove(id: string) {
-    return apiJson<void>(`/api/auth/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" })
+    return apiJson<void>(`/api/auth/passkeys/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    })
   },
 }
 
@@ -46,16 +57,25 @@ export const passkeysQueryKey = ["passkeys"] as const
 export function tokensQueryOptions() {
   return queryOptions({
     queryKey: tokensQueryKey,
-    queryFn: async () => (await tokensApi.list()).filter((token) => token.name !== PROBE_TOKEN_NAME),
+    queryFn: async () =>
+      (await tokensApi.list()).filter(
+        (token) => token.name !== PROBE_TOKEN_NAME
+      ),
   })
 }
 
 export function sessionsQueryOptions() {
-  return queryOptions({ queryKey: sessionsQueryKey, queryFn: () => authApi.sessions() })
+  return queryOptions({
+    queryKey: sessionsQueryKey,
+    queryFn: () => authApi.sessions(),
+  })
 }
 
 export function passkeysQueryOptions() {
-  return queryOptions({ queryKey: passkeysQueryKey, queryFn: () => passkeysApi.list() })
+  return queryOptions({
+    queryKey: passkeysQueryKey,
+    queryFn: () => passkeysApi.list(),
+  })
 }
 
 export function setupQueryOptions() {

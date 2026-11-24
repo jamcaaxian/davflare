@@ -33,9 +33,22 @@ export function FolderPicker({
   const segments = path ? path.split("/") : []
 
   return (
-    <div className={cn("overflow-hidden rounded-2xl bg-surface-sunken ring-1 ring-foreground/[0.05]", className)}>
-      <nav aria-label={t("settings.pickerTitle")} className="flex items-center gap-0.5 overflow-x-auto border-b border-border/60 px-2 py-1.5 text-[0.8125rem] no-scrollbar">
-        <Button variant="ghost" size="xs" className="shrink-0 text-muted-foreground" onClick={() => setPath("")}>
+    <div
+      className={cn(
+        "overflow-hidden rounded-2xl bg-surface-sunken ring-1 ring-foreground/[0.05]",
+        className
+      )}
+    >
+      <nav
+        aria-label={t("settings.pickerTitle")}
+        className="no-scrollbar flex items-center gap-0.5 overflow-x-auto border-b border-border/60 px-2 py-1.5 text-[0.8125rem]"
+      >
+        <Button
+          variant="ghost"
+          size="xs"
+          className="shrink-0 text-muted-foreground"
+          onClick={() => setPath("")}
+        >
           <HomeIcon data-icon="inline-start" />
           {t("settings.pickerRoot")}
         </Button>
@@ -45,7 +58,12 @@ export function FolderPicker({
             <Button
               variant="ghost"
               size="xs"
-              className={cn("shrink-0", index === segments.length - 1 ? "text-foreground" : "text-muted-foreground")}
+              className={cn(
+                "shrink-0",
+                index === segments.length - 1
+                  ? "text-foreground"
+                  : "text-muted-foreground"
+              )}
               onClick={() => setPath(segments.slice(0, index + 1).join("/"))}
             >
               {segment}
@@ -62,9 +80,13 @@ export function FolderPicker({
             ))}
           </div>
         ) : listing.isError ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("settings.pickerFailed")}</p>
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            {t("settings.pickerFailed")}
+          </p>
         ) : folders.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("settings.pickerEmpty")}</p>
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            {t("settings.pickerEmpty")}
+          </p>
         ) : (
           <ul>
             {folders.map((folder) => (
@@ -72,7 +94,7 @@ export function FolderPicker({
                 <button
                   type="button"
                   onClick={() => setPath(folder.key.replace(/\/+$/, ""))}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:bg-muted"
                 >
                   <FolderIcon className="size-4 shrink-0 text-(--kind-folder)" />
                   <span className="min-w-0 flex-1 truncate">{folder.name}</span>
@@ -85,7 +107,9 @@ export function FolderPicker({
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-border/60 px-3 py-2">
-        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">/{path}</span>
+        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+          /{path}
+        </span>
         <Button size="sm" onClick={() => onPick(path)}>
           {t("settings.pickerUse")}
         </Button>

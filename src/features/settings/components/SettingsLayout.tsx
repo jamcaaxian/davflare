@@ -28,10 +28,20 @@ export function SettingsGroup({
       {title || description || actions ? (
         <header className="flex items-end justify-between gap-4 px-1">
           <div className="min-w-0 space-y-1">
-            {title ? <h2 className="text-[0.9375rem] font-semibold tracking-tight">{title}</h2> : null}
-            {description ? <p className="text-sm text-pretty text-muted-foreground">{description}</p> : null}
+            {title ? (
+              <h2 className="text-[0.9375rem] font-semibold tracking-tight">
+                {title}
+              </h2>
+            ) : null}
+            {description ? (
+              <p className="text-sm text-pretty text-muted-foreground">
+                {description}
+              </p>
+            ) : null}
           </div>
-          {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+          {actions ? (
+            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          ) : null}
         </header>
       ) : null}
       <div className="divide-y divide-border/70 overflow-hidden rounded-3xl bg-card shadow-card ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.07]">
@@ -66,7 +76,11 @@ export function SettingsRow({
           {icon}
           <div className="min-w-0 space-y-0.5">
             <div className="text-sm font-medium">{label}</div>
-            {hint ? <div className="text-[0.8125rem] text-pretty text-muted-foreground">{hint}</div> : null}
+            {hint ? (
+              <div className="text-[0.8125rem] text-pretty text-muted-foreground">
+                {hint}
+              </div>
+            ) : null}
           </div>
         </div>
         {control ? <div className="shrink-0">{control}</div> : null}
@@ -98,7 +112,9 @@ export function IconTile({
         size === "lg" && "size-11 rounded-2xl [&_svg]:size-5",
         className
       )}
-      style={{ background: `linear-gradient(160deg, color-mix(in oklch, var(${tone}) 82%, white), var(${tone}))` }}
+      style={{
+        background: `linear-gradient(160deg, color-mix(in oklch, var(${tone}) 82%, white), var(${tone}))`,
+      }}
     >
       <Icon />
     </span>
@@ -118,10 +134,18 @@ export function SectionHeader({
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1">
-        <h2 className="hidden text-xl font-semibold tracking-tight md:block">{title}</h2>
-        {description ? <p className="max-w-prose text-sm text-pretty text-muted-foreground">{description}</p> : null}
+        <h2 className="hidden text-xl font-semibold tracking-tight md:block">
+          {title}
+        </h2>
+        {description ? (
+          <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+            {description}
+          </p>
+        ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      ) : null}
     </div>
   )
 }

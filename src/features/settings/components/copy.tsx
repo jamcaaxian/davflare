@@ -13,7 +13,9 @@ export function useCopy() {
     async (text: string, label?: string) => {
       try {
         await navigator.clipboard.writeText(text)
-        toast.success(label ? t("settings.copiedThing", { label }) : t("common.copied"))
+        toast.success(
+          label ? t("settings.copiedThing", { label }) : t("common.copied")
+        )
         return true
       } catch {
         toast.error(t("common.unknownError"))
@@ -25,7 +27,11 @@ export function useCopy() {
 }
 
 /** Trigger a browser download of a text file. */
-export function downloadText(filename: string, content: string, type = "text/plain;charset=utf-8") {
+export function downloadText(
+  filename: string,
+  content: string,
+  type = "text/plain;charset=utf-8"
+) {
   const url = URL.createObjectURL(new Blob([content], { type }))
   const anchor = document.createElement("a")
   anchor.href = url
@@ -85,14 +91,23 @@ export function CopyField({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <div className="px-1 text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="px-1 text-xs font-medium text-muted-foreground">
+        {label}
+      </div>
       <div className="flex min-h-10 items-center gap-2 rounded-2xl bg-surface-sunken py-1.5 pr-1.5 pl-3.5 ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]">
-        <span className={cn("min-w-0 flex-1 text-sm break-all select-all", mono && "font-mono text-[0.8125rem]")}>
+        <span
+          className={cn(
+            "min-w-0 flex-1 text-sm break-all select-all",
+            mono && "font-mono text-[0.8125rem]"
+          )}
+        >
           {value}
         </span>
         <CopyButton value={value} label={label} />
       </div>
-      {hint ? <p className="px-1 text-xs text-pretty text-muted-foreground">{hint}</p> : null}
+      {hint ? (
+        <p className="px-1 text-xs text-pretty text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   )
 }
@@ -114,7 +129,12 @@ export function CodeBlock({
 }) {
   const t = useT()
   return (
-    <div className={cn("group/code relative rounded-2xl bg-surface-sunken ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]", className)}>
+    <div
+      className={cn(
+        "group/code relative rounded-2xl bg-surface-sunken ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]",
+        className
+      )}
+    >
       <pre
         className="overflow-auto px-4 py-3.5 pr-20 font-mono text-[0.78125rem] leading-relaxed whitespace-pre text-foreground/90"
         style={{ maxHeight }}

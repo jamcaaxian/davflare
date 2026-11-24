@@ -20,12 +20,27 @@ export const settingsMessages = defineMessages({
   sectionIntegrations: { zh: "集成", en: "Integrations" },
   sectionAbout: { zh: "存储与关于", en: "Storage & about" },
   hintAppearance: { zh: "主题、语言与密度", en: "Theme, language and density" },
-  hintFeatures: { zh: "WebDAV、MCP、站点与图床开关", en: "WebDAV, MCP, sites and image host" },
-  hintAccess: { zh: "API 密钥与设备专用密码", en: "API keys and device passwords" },
-  hintSessions: { zh: "通行密钥与已登录设备", en: "Passkeys and signed-in devices" },
+  hintFeatures: {
+    zh: "WebDAV、MCP、站点与图床开关",
+    en: "WebDAV, MCP, sites and image host",
+  },
+  hintAccess: {
+    zh: "API 密钥与设备专用密码",
+    en: "API keys and device passwords",
+  },
+  hintSessions: {
+    zh: "通行密钥与已登录设备",
+    en: "Passkeys and signed-in devices",
+  },
   hintWebdav: { zh: "地址与各客户端设置", en: "Address and client setup" },
-  hintIntegrations: { zh: "AI 助手、图床、手机与备份", en: "AI assistants, image host, phones, backups" },
-  hintAbout: { zh: "用量、版本与部署检查", en: "Usage, version and setup check" },
+  hintIntegrations: {
+    zh: "AI 助手、图床、手机与备份",
+    en: "AI assistants, image host, phones, backups",
+  },
+  hintAbout: {
+    zh: "用量、版本与部署检查",
+    en: "Usage, version and setup check",
+  },
 
   /* Appearance ------------------------------------------------------------------------------- */
   theme: { zh: "主题", en: "Theme" },
@@ -34,7 +49,10 @@ export const settingsMessages = defineMessages({
     en: "System follows your device's light or dark appearance automatically.",
   },
   language: { zh: "语言", en: "Language" },
-  languageHint: { zh: "界面文字与日期格式。", en: "Interface text and date formats." },
+  languageHint: {
+    zh: "界面文字与日期格式。",
+    en: "Interface text and date formats.",
+  },
   density: { zh: "文件密度", en: "File density" },
   densityHint: {
     zh: "紧凑模式在同一屏放下更多文件。",
@@ -105,7 +123,10 @@ export const settingsMessages = defineMessages({
   turnOff: { zh: "关闭", en: "Turn off" },
   flagOn: { zh: "已开启{name}", en: "{name} is on" },
   flagOff: { zh: "已关闭{name}", en: "{name} is off" },
-  flagFailed: { zh: "没能保存开关，请重试。", en: "Couldn't save the switch. Try again." },
+  flagFailed: {
+    zh: "没能保存开关，请重试。",
+    en: "Couldn't save the switch. Try again.",
+  },
   deployFacts: { zh: "部署配置", en: "Deployment" },
   deployFactsHint: {
     zh: "这些值来自 Cloudflare 环境变量，在控制台或 wrangler 里修改。",
@@ -177,20 +198,29 @@ export const settingsMessages = defineMessages({
     en: "curl, davflare-cli, PicGo, iOS Shortcuts",
   },
   purposeMcp: { zh: "AI 助手", en: "AI assistant" },
-  purposeMcpHint: { zh: "Cursor、Claude Desktop 通过 /mcp 连接", en: "Cursor or Claude Desktop over /mcp" },
+  purposeMcpHint: {
+    zh: "Cursor、Claude Desktop 通过 /mcp 连接",
+    en: "Cursor or Claude Desktop over /mcp",
+  },
   purposeDevice: { zh: "WebDAV 设备", en: "WebDAV device" },
   purposeDeviceHint: {
     zh: "Finder、手机文件 App、rclone、Obsidian 的专用密码",
     en: "A dedicated password for Finder, phone apps, rclone or Obsidian",
   },
   tokenName: { zh: "名称", en: "Name" },
-  tokenNamePlaceholderApi: { zh: "例如：家里 NAS 的备份脚本", en: "e.g. NAS backup script" },
+  tokenNamePlaceholderApi: {
+    zh: "例如：家里 NAS 的备份脚本",
+    en: "e.g. NAS backup script",
+  },
   tokenNamePlaceholderMcp: { zh: "例如：Cursor", en: "e.g. Cursor" },
   tokenNamePlaceholderDevice: { zh: "例如：我的 iPhone", en: "e.g. My iPhone" },
   permissions: { zh: "权限", en: "Permissions" },
   scopeApiHint: { zh: "调用 /api/* 开放接口", en: "Call the /api/* Open API" },
   scopeMcpHint: { zh: "连接 /mcp", en: "Connect to /mcp" },
-  scopeWebdavHint: { zh: "作为 WebDAV 密码登录", en: "Sign in to WebDAV as the password" },
+  scopeWebdavHint: {
+    zh: "作为 WebDAV 密码登录",
+    en: "Sign in to WebDAV as the password",
+  },
   readOnlyHint: {
     zh: "只能浏览和下载，不能上传、改名或删除。",
     en: "Browse and download only; no uploads, renames or deletes.",
@@ -209,11 +239,17 @@ export const settingsMessages = defineMessages({
   expiry90d: { zh: "90 天", en: "90 days" },
   expiry1y: { zh: "1 年", en: "1 year" },
   nameRequired: { zh: "请填写名称。", en: "Give it a name." },
-  scopesRequired: { zh: "至少选择一项权限。", en: "Pick at least one permission." },
+  scopesRequired: {
+    zh: "至少选择一项权限。",
+    en: "Pick at least one permission.",
+  },
   next: { zh: "继续", en: "Continue" },
   createToken: { zh: "创建令牌", en: "Create token" },
   creating: { zh: "正在创建…", en: "Creating…" },
-  createFailed: { zh: "没能创建令牌：{message}", en: "Couldn't create the token: {message}" },
+  createFailed: {
+    zh: "没能创建令牌：{message}",
+    en: "Couldn't create the token: {message}",
+  },
   revealTitle: { zh: "令牌已创建", en: "Token created" },
   revealWarning: {
     zh: "这个令牌只显示这一次，关闭前请复制保存。",
@@ -230,7 +266,10 @@ export const settingsMessages = defineMessages({
   serverUrl: { zh: "服务器地址", en: "Server" },
   username: { zh: "用户名", en: "Username" },
   password: { zh: "密码", en: "Password" },
-  passwordIsToken: { zh: "密码就是上面的令牌。", en: "The password is the token above." },
+  passwordIsToken: {
+    zh: "密码就是上面的令牌。",
+    en: "The password is the token above.",
+  },
   done: { zh: "完成", en: "Done" },
 
   pickerTitle: { zh: "选择文件夹", en: "Choose a folder" },
@@ -250,8 +289,14 @@ export const settingsMessages = defineMessages({
     zh: "推荐为每台设备创建专用密码（可只读、可限定文件夹、可单独吊销）；也可以直接用主密码。",
     en: "Prefer a password per device (read-only or folder-limited, revocable on its own). The owner password works too.",
   },
-  createDevicePassword: { zh: "创建设备专用密码", en: "Create a device password" },
-  ownerPasswordNote: { zh: "主密码（部署时设置）", en: "Owner password (set at deploy)" },
+  createDevicePassword: {
+    zh: "创建设备专用密码",
+    en: "Create a device password",
+  },
+  ownerPasswordNote: {
+    zh: "主密码（部署时设置）",
+    en: "Owner password (set at deploy)",
+  },
   webdavOff: {
     zh: "WebDAV 开关已关闭，外部客户端暂时无法连接。",
     en: "WebDAV is switched off, so external clients cannot connect.",
@@ -265,7 +310,10 @@ export const settingsMessages = defineMessages({
     en: "Single files must stay under 100 MB (Cloudflare's request limit). Upload bigger files from the web app or davflare-cli.",
   },
   clientsTitle: { zh: "客户端设置", en: "Client setup" },
-  clientsHint: { zh: "选择你的客户端，照着填就行。", en: "Pick your client and follow along." },
+  clientsHint: {
+    zh: "选择你的客户端，照着填就行。",
+    en: "Pick your client and follow along.",
+  },
 
   /* Sign-in & security ------------------------------------------------------------------------ */
   securityIntro: {
@@ -278,9 +326,15 @@ export const settingsMessages = defineMessages({
     en: "Sign in with Face ID, a fingerprint or your device PIN. Faster than a password and phishing-proof.",
   },
   addPasskey: { zh: "添加通行密钥", en: "Add a passkey" },
-  addingPasskey: { zh: "请在弹出的窗口中确认…", en: "Confirm in the system prompt…" },
+  addingPasskey: {
+    zh: "请在弹出的窗口中确认…",
+    en: "Confirm in the system prompt…",
+  },
   passkeyAdded: { zh: "已添加通行密钥", en: "Passkey added" },
-  passkeyFailed: { zh: "没能添加通行密钥：{message}", en: "Couldn't add the passkey: {message}" },
+  passkeyFailed: {
+    zh: "没能添加通行密钥：{message}",
+    en: "Couldn't add the passkey: {message}",
+  },
   passkeyExists: {
     zh: "这台设备上已经有这个网盘的通行密钥了。",
     en: "This device already has a passkey for this drive.",
@@ -299,7 +353,10 @@ export const settingsMessages = defineMessages({
   passkeyRename: { zh: "重命名", en: "Rename" },
   passkeyRenameTitle: { zh: "重命名通行密钥", en: "Rename passkey" },
   passkeyRenamed: { zh: "已重命名", en: "Renamed" },
-  passkeyDeleteTitle: { zh: "删除通行密钥「{name}」？", en: "Delete the passkey “{name}”?" },
+  passkeyDeleteTitle: {
+    zh: "删除通行密钥「{name}」？",
+    en: "Delete the passkey “{name}”?",
+  },
   passkeyDeleteDescription: {
     zh: "之后无法再用它登录。设备上保存的凭据需要在系统的密码管理中另行删除。",
     en: "You won't be able to sign in with it. Remove the saved credential from your device's password manager as well.",
@@ -326,13 +383,22 @@ export const settingsMessages = defineMessages({
   },
   signedOut: { zh: "已让该设备退出登录", en: "Signed that device out" },
   signOutOthers: { zh: "退出其他所有设备", en: "Sign out everywhere else" },
-  signOutOthersTitle: { zh: "退出其他所有设备？", en: "Sign out everywhere else?" },
+  signOutOthersTitle: {
+    zh: "退出其他所有设备？",
+    en: "Sign out everywhere else?",
+  },
   signOutOthersDescription: {
     zh: "除了现在这台，所有浏览器都需要重新登录。",
     en: "Every browser except this one will need to sign in again.",
   },
-  signedOutOthers: { zh: "已退出 {count} 台设备", en: "Signed out {count} devices" },
-  noOtherSessions: { zh: "没有其他已登录的设备。", en: "You're not signed in anywhere else." },
+  signedOutOthers: {
+    zh: "已退出 {count} 台设备",
+    en: "Signed out {count} devices",
+  },
+  noOtherSessions: {
+    zh: "没有其他已登录的设备。",
+    en: "You're not signed in anywhere else.",
+  },
   passwordTitle: { zh: "主密码", en: "Owner password" },
   passwordHint: {
     zh: "主密码就是部署时设置的 WEBDAV_PASSWORD。更换：运行 wrangler secret put WEBDAV_PASSWORD，然后在这里退出其他所有设备。",
@@ -363,6 +429,52 @@ export const settingsMessages = defineMessages({
   mcpEnvHint: {
     zh: "启动客户端前设置环境变量：export DAVFLARE_API_KEY=<你的令牌>",
     en: "Set the environment variable before launching the client: export DAVFLARE_API_KEY=<your token>",
+  },
+  clientLabel: { zh: "客户端", en: "Client" },
+  mcpHintDesktop: {
+    zh: "合并进 claude_desktop_config.json。Claude Desktop 只支持本地进程，所以用 mcp-remote 桥接 /mcp。",
+    en: "Merge into claude_desktop_config.json. Claude Desktop only runs local processes, so mcp-remote bridges /mcp.",
+  },
+  mcpHintCode: {
+    zh: "在终端运行一次，Claude Code 会记住这个服务器。",
+    en: "Run once in a terminal; Claude Code remembers the server.",
+  },
+  mcpHintCursor: {
+    zh: "保存为 ~/.cursor/mcp.json，或项目里的 .cursor/mcp.json，然后重启 Cursor。",
+    en: "Save as ~/.cursor/mcp.json or .cursor/mcp.json in a project, then restart Cursor.",
+  },
+  upicHint: {
+    zh: "uPic：偏好设置 → 图床 → ＋ → 自定义，按下面的值填写。",
+    en: "uPic: Preferences → Hosts → + → Custom, then fill in the values below.",
+  },
+  sharexHint: {
+    zh: "ShareX：目标 → 自定义上传器设置 → 导入这个 .sxcu 文件。",
+    en: "ShareX: Destinations → Custom uploader settings → import this .sxcu file.",
+  },
+  typoraHint: {
+    zh: "Typora：偏好设置 → 图像 → 上传服务选「自定义命令」，粘贴下面的命令。",
+    en: "Typora: Preferences → Image → set the upload service to Custom Command and paste this.",
+  },
+  mobileIosHint: {
+    zh: "快捷指令：新建快捷指令，接收分享菜单里的文件，添加「获取 URL 内容」，按下面的值填写。",
+    en: "Shortcuts: create a shortcut that accepts files from the share sheet, add “Get Contents of URL” and fill in these values.",
+  },
+  mobileAndroidHint: {
+    zh: "HTTP Shortcuts：新建快捷方式，用「从 cURL 导入」粘贴下面的命令，或照配置手动创建。",
+    en: "HTTP Shortcuts: create a shortcut with “Import from cURL” using the command below, or follow the recipe.",
+  },
+  aboutIntro: {
+    zh: "存储用量、版本，以及部署是否健康。",
+    en: "Storage use, version, and whether the deployment is healthy.",
+  },
+  domain: { zh: "域名", en: "Domain" },
+  setupWarningsHint: {
+    zh: "能正常使用，但有几处值得看一眼。",
+    en: "Everything works, but a few things deserve a look.",
+  },
+  setupMcpHint: {
+    zh: "Cursor 的 mcp.json 片段。把 <apiKey> 换成访问令牌。",
+    en: "A Cursor mcp.json snippet. Replace <apiKey> with an access token.",
   },
   openPlayground: { zh: "在调试台里试试", en: "Try it in the playground" },
   skillTitle: { zh: "Agent 技能", en: "Agent skill" },
@@ -423,7 +535,10 @@ export const settingsMessages = defineMessages({
   aboutTitle: { zh: "关于", en: "About" },
   version: { zh: "版本", en: "Version" },
   runtime: { zh: "运行环境", en: "Runtime" },
-  runtimeValue: { zh: "Cloudflare Workers · R2", en: "Cloudflare Workers · R2" },
+  runtimeValue: {
+    zh: "Cloudflare Workers · R2",
+    en: "Cloudflare Workers · R2",
+  },
   setupCheck: { zh: "部署检查", en: "Setup check" },
   setupCheckHint: {
     zh: "逐项确认 R2、WebDAV、HTTPS、站点域名和 MCP 是否就绪。",
@@ -441,9 +556,15 @@ export const settingsMessages = defineMessages({
   setupReady: { zh: "一切就绪", en: "All set" },
   setupReadyHint: { zh: "所有检查都通过了。", en: "Every check passed." },
   setupIssues: { zh: "{count} 项需要处理", en: "{count} to fix" },
-  setupIssuesHint: { zh: "按提示修复后重新检查。", en: "Fix them using the hints, then check again." },
+  setupIssuesHint: {
+    zh: "按提示修复后重新检查。",
+    en: "Fix them using the hints, then check again.",
+  },
   setupWarnings: { zh: "{count} 项建议关注", en: "{count} worth a look" },
-  setupFailed: { zh: "检查没能完成：{message}", en: "The check couldn't run: {message}" },
+  setupFailed: {
+    zh: "检查没能完成：{message}",
+    en: "The check couldn't run: {message}",
+  },
   recheck: { zh: "重新检查", en: "Check again" },
   checkedAgo: { zh: "检查于{time}", en: "Checked {time}" },
   statusGreen: { zh: "正常", en: "OK" },

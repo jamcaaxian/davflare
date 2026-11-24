@@ -30,9 +30,12 @@ const SYSTEMS: ReadonlyArray<[RegExp, string, DeviceKind]> = [
   [/Linux/, "Linux", "desktop"],
 ]
 
-export function parseUserAgent(userAgent: string | null | undefined): DeviceInfo {
+export function parseUserAgent(
+  userAgent: string | null | undefined
+): DeviceInfo {
   if (!userAgent) return { browser: null, os: null, kind: "unknown" }
-  const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1] ?? null
+  const browser =
+    BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1] ?? null
   const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))
   return { browser, os: system?.[1] ?? null, kind: system?.[2] ?? "unknown" }
 }

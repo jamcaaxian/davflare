@@ -19,7 +19,10 @@ export const SETTINGS_SECTIONS = [
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 export function isSettingsSection(value: unknown): value is SettingsSection {
-  return typeof value === "string" && (SETTINGS_SECTIONS as readonly string[]).includes(value)
+  return (
+    typeof value === "string" &&
+    (SETTINGS_SECTIONS as readonly string[]).includes(value)
+  )
 }
 
 export type TokenPurpose = "api" | "mcp" | "device"

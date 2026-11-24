@@ -13,20 +13,30 @@ export function normalizeOrigin(origin: string): string {
   if (!raw) return ""
   try {
     const url = new URL(raw.includes("://") ? raw : `https://${raw}`)
-    return url.protocol === "http:" || url.protocol === "https:" ? `${url.protocol}//${url.host}` : ""
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? `${url.protocol}//${url.host}`
+      : ""
   } catch {
     return ""
   }
 }
 
-export const mcpEndpoint = (origin: string) => `${normalizeOrigin(origin) || origin.replace(/\/+$/, "")}/mcp`
-export const webdavEndpoint = (origin: string) => `${normalizeOrigin(origin)}/webdav/`
-export const imagesEndpoint = (origin: string) => `${normalizeOrigin(origin)}/api/images`
+export const mcpEndpoint = (origin: string) =>
+  `${normalizeOrigin(origin) || origin.replace(/\/+$/, "")}/mcp`
+export const webdavEndpoint = (origin: string) =>
+  `${normalizeOrigin(origin)}/webdav/`
+export const imagesEndpoint = (origin: string) =>
+  `${normalizeOrigin(origin)}/api/images`
 
 /** Normalise a folder for `?path=`: no leading slash, trailing slash, never the internal tree. */
 export function uploadFolder(path: string): string {
   let folder = path.trim().replace(/^\/+/, "")
-  if (!folder || folder === "_$flaredrive$" || folder.startsWith("_$flaredrive$/")) return ""
+  if (
+    !folder ||
+    folder === "_$flaredrive$" ||
+    folder.startsWith("_$flaredrive$/")
+  )
+    return ""
   if (!folder.endsWith("/")) folder += "/"
   return folder
 }
@@ -64,10 +74,26 @@ export function claudeDesktopMcpJson(origin: string): string {
     mcpServers: {
       davflare: {
         command: "npx",
-        args: ["-y", "mcp-remote", mcpEndpoint(origin), "--header", `Authorization:Bearer \${${MCP_API_KEY_ENV}}`],
+        args: [
+          "-y",
+          "mcp-remote",
+          mcpEndpoint(origin),
+          "--header",
+          `Authorization:Bearer \${${MCP_API_KEY_ENV}}`,
+        ],
       },
     },
   })
+}
+
+/** Claude Code: `add-json` keeps `${VAR}` literal (single quotes), it is expanded when Claude starts. */
+export function claudeCodeMcpCommand(origin: string): string {
+  const config = {
+    type: "http",
+    url: mcpEndpoint(origin),
+    headers: { Authorization: `Bearer \${${MCP_API_KEY_ENV}}` },
+  }
+  return `claude mcp add-json davflare '${JSON.stringify(config)}'\n`
 }
 
 /* -------------------------------------------------------------------------------------------- */
@@ -88,6 +114,25 @@ export function sharexSxcu(origin: string): string {
     URL: "{json:url}",
     ErrorMessage: "{response}",
   })
+}
+
+/** What to type into uPic's "Custom" host form (Preferences → Image hosts → + → Custom). */
+export function upicValues(origin: string): string {
+  return [
+    `API URL: ${imagesEndpoint(origin)}`,
+    "Request method: POST",
+    "File field name: file",
+    `Header  Authorization: Bearer ${API_KEY_PLACEHOLDER}`,
+    "Result URL path: url",
+  ].join("\n")
+}
+
+/** What PicGo / PicList asks for once picgo-plugin-davflare is installed. */
+export function picgoValues(origin: string): string {
+  return [
+    `Site URL: ${normalizeOrigin(origin)}`,
+    `API Key: ${API_KEY_PLACEHOLDER}`,
+  ].join("\n")
 }
 
 /** Typora "Custom Command": `$1` is the local file; stdout must be the public URL. */
@@ -130,11 +175,21 @@ export function backupCrontab(origin: string): string {
 
 export type MobileMode = "upload" | "images"
 
-export function mobileEndpoint(origin: string, folder: string, mode: MobileMode): string {
-  return mode === "images" ? imagesEndpoint(origin) : uploadEndpoint(origin, folder)
+export function mobileEndpoint(
+  origin: string,
+  folder: string,
+  mode: MobileMode
+): string {
+  return mode === "images"
+    ? imagesEndpoint(origin)
+    : uploadEndpoint(origin, folder)
 }
 
-export function mobileCurl(origin: string, folder: string, mode: MobileMode): string {
+export function mobileCurl(
+  origin: string,
+  folder: string,
+  mode: MobileMode
+): string {
   return [
     `curl -sS -X POST '${mobileEndpoint(origin, folder, mode)}'`,
     `-H 'Authorization: Bearer ${API_KEY_PLACEHOLDER}'`,
@@ -144,7 +199,11 @@ export function mobileCurl(origin: string, folder: string, mode: MobileMode): st
 }
 
 /** Values to type into iOS Shortcuts' "Get Contents of URL" action. */
-export function mobileValues(origin: string, folder: string, mode: MobileMode): string {
+export function mobileValues(
+  origin: string,
+  folder: string,
+  mode: MobileMode
+): string {
   return [
     `URL: ${mobileEndpoint(origin, folder, mode)}`,
     "Method: POST",
@@ -155,13 +214,20 @@ export function mobileValues(origin: string, folder: string, mode: MobileMode): 
 }
 
 /** A recipe for Android HTTP Shortcuts (recreate it, or use "Import from cURL"). */
-export function androidRecipe(origin: string, folder: string, mode: MobileMode): string {
+export function androidRecipe(
+  origin: string,
+  folder: string,
+  mode: MobileMode
+): string {
   return json({
     name: mode === "images" ? "Davflare image host" : "Davflare upload",
     client: "HTTP Shortcuts",
     method: "POST",
     url: mobileEndpoint(origin, folder, mode),
-    headers: { Authorization: `Bearer ${API_KEY_PLACEHOLDER}`, "X-File-Name": "{{file.name}}" },
+    headers: {
+      Authorization: `Bearer ${API_KEY_PLACEHOLDER}`,
+      "X-File-Name": "{{file.name}}",
+    },
     body: "file (from the share sheet)",
     notes: [
       `Replace ${API_KEY_PLACEHOLDER} with an access token from Settings → Access tokens.`,
@@ -175,8 +241,11 @@ export function androidRecipe(origin: string, folder: string, mode: MobileMode):
 /* -------------------------------------------------------------------------------------------- */
 /* Agent skill                                                                                  */
 
-export function davflareSkillMarkdown(driveOrigin: string = DRIVE_ORIGIN_PLACEHOLDER): string {
-  const origin = driveOrigin.trim().replace(/\/+$/, "") || DRIVE_ORIGIN_PLACEHOLDER
+export function davflareSkillMarkdown(
+  driveOrigin: string = DRIVE_ORIGIN_PLACEHOLDER
+): string {
+  const origin =
+    driveOrigin.trim().replace(/\/+$/, "") || DRIVE_ORIGIN_PLACEHOLDER
   const mcpUrl = `${origin}/mcp`
   const envRef = `\${env:${MCP_API_KEY_ENV}}`
   return `---
