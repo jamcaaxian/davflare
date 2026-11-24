@@ -11,7 +11,10 @@ export function readLegacyCredentials(): LoginRequest | null {
   if (!raw) return null
   try {
     const parsed = JSON.parse(raw) as Partial<LoginRequest>
-    if (typeof parsed.username === "string" && typeof parsed.password === "string") {
+    if (
+      typeof parsed.username === "string" &&
+      typeof parsed.password === "string"
+    ) {
       return { username: parsed.username, password: parsed.password }
     }
   } catch {
@@ -34,7 +37,8 @@ export async function upgradeLegacyCredentials(): Promise<boolean> {
     safeStorage.removeItem(LEGACY_CREDENTIALS_KEY)
     return true
   } catch (error) {
-    const transient = isApiError(error) && (error.isNetwork || error.status >= 500)
+    const transient =
+      isApiError(error) && (error.isNetwork || error.status >= 500)
     if (!transient) safeStorage.removeItem(LEGACY_CREDENTIALS_KEY)
     return false
   }

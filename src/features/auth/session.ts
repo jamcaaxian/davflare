@@ -1,4 +1,9 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import type { LoginRequest, MeResponse } from "@shared/api"
 
@@ -34,7 +39,11 @@ export function useSignIn() {
   return useMutation({
     mutationFn: (body: LoginRequest) => authApi.login(body),
     onSuccess: (response) => {
-      const me: MeResponse = { username: response.username, via: "session", session: response.session }
+      const me: MeResponse = {
+        username: response.username,
+        via: "session",
+        session: response.session,
+      }
       queryClient.setQueryData(meQueryOptions().queryKey, me)
     },
   })
@@ -55,7 +64,8 @@ export function useSignOut() {
 
 /** Only same-app relative paths are valid post-login destinations. */
 export function safeRedirect(target: string | undefined): string {
-  if (!target || !target.startsWith("/") || target.startsWith("//")) return "/files"
+  if (!target || !target.startsWith("/") || target.startsWith("//"))
+    return "/files"
   if (target.startsWith("/login")) return "/files"
   return target
 }

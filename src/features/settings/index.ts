@@ -1,23 +1,34 @@
+import { createDialogStore } from "@/lib/dialog-store"
+
 /**
  * Settings — public surface.
  *
  * Sections are addressed by `/settings/<section>`; `SETTINGS_SECTIONS` is the source of truth for
- * the section nav. TODO(wave2:settings): implement every section except "appearance" (done here):
- * features (PATCH /api/config), access (tokens + device WebDAV credentials, /api/keys), sessions
- * (+ passkeys), webdav (URL, client recipes), integrations (MCP export, image-host clients, backup
- * cron, mobile upload, Obsidian, agents skill). The setup check lives at /setup.
+ * the section nav (desktop sidebar, mobile list). The setup check lives at /setup.
  */
 export const SETTINGS_SECTIONS = [
   "appearance",
   "features",
   "access",
-  "sessions",
   "webdav",
+  "sessions",
   "integrations",
+  "about",
 ] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 export function isSettingsSection(value: unknown): value is SettingsSection {
-  return typeof value === "string" && (SETTINGS_SECTIONS as readonly string[]).includes(value)
+  return (
+    typeof value === "string" &&
+    (SETTINGS_SECTIONS as readonly string[]).includes(value)
+  )
 }
+
+export type TokenPurpose = "api" | "mcp" | "device"
+
+/**
+ * "New access token" wizard. Mounted by the Access section; open it from anywhere (WebDAV page,
+ * integrations, the command palette) and navigate to `/settings/access`.
+ */
+export const tokenWizard = createDialogStore<{ purpose?: TokenPurpose }>()
