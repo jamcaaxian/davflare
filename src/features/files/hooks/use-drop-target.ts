@@ -6,7 +6,7 @@ import { goToFolder } from "../model/navigation"
 import { copyItems, moveItems } from "../model/operations"
 
 /** Hovering a folder this long during a drag opens it (Finder's spring-loaded folders). */
-export const SPRING_LOAD_MS = 650
+export const SPRING_LOAD_MS = 600
 
 type DragKind = "items" | "files" | null
 
@@ -40,11 +40,13 @@ export function useDropTarget(folder: string, { springLoad = false }: { springLo
       event.stopPropagation()
       depth.current += 1
       setActive(true)
+      useDragState.getState().setTarget(folder)
       if (springLoad && timer.current === undefined) {
         timer.current = window.setTimeout(() => {
           timer.current = undefined
           depth.current = 0
           setActive(false)
+          useDragState.getState().setTarget(null)
           goToFolder({ folder })
         }, SPRING_LOAD_MS)
       }
@@ -63,6 +65,7 @@ export function useDropTarget(folder: string, { springLoad = false }: { springLo
       if (depth.current === 0) {
         setActive(false)
         stopTimer()
+        if (useDragState.getState().target === folder) useDragState.getState().setTarget(null)
       }
     },
     onDrop(event: React.DragEvent) {
@@ -70,6 +73,7 @@ export function useDropTarget(folder: string, { springLoad = false }: { springLo
       depth.current = 0
       setActive(false)
       stopTimer()
+      useDragState.getState().setTarget(null)
       if (!kind) return
       event.preventDefault()
       event.stopPropagation()

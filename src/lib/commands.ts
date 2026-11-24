@@ -41,6 +41,8 @@ export interface Command {
 export interface CommandResult {
   id: string
   label: string
+  /** Rich rendering of `label` (e.g. highlighted matches). Must render user text as text nodes. */
+  labelContent?: React.ReactNode
   description?: string
   icon?: React.ComponentType<{ className?: string }>
   run: (ctx: CommandContext) => void | Promise<void>

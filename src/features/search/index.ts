@@ -1,6 +1,7 @@
 /**
- * Global search — public surface.
- * TODO(wave2:files): registerCommandProvider({ id: "search.files", group: "files", search }) backed
- * by /api/search, plus a full search results view (`/files?q=`).
+ * Search — public surface: the results page the files route renders for `?q=`, the highlighter,
+ * and the link builder. The ⌘K provider registers itself from ./register.
  */
-export {}
+export { SearchResults } from "./SearchResults"
+export { Highlight } from "./HighlightedText"
+export { searchHref } from "./provider"

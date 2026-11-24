@@ -13,14 +13,35 @@ import { isSameOrInside } from "./paste-plan"
 export const DRAG_MIME = "application/x-davflare-items"
 
 interface DragState {
+  /** Our own items being dragged (null for files from the OS). */
   items: readonly ListItem[] | null
+  /** Folder a drop would land in right now, when a drop target is under the pointer. */
+  target: string | null
   set: (items: readonly ListItem[] | null) => void
+  setTarget: (target: string | null) => void
 }
 
 export const useDragState = create<DragState>((set) => ({
   items: null,
+  target: null,
   set: (items) => set({ items }),
+  setTarget: (target) => set({ target }),
 }))
+
+if (typeof window !== "undefined") {
+  // A spring-loaded folder unmounts the drag source, so its dragend never reaches React: forget
+  // the drag on the next drop anywhere, or on the first pointer/key event once it is over.
+  const forget = () => {
+    const state = useDragState.getState()
+    if (state.items || state.target) useDragState.setState({ items: null, target: null })
+  }
+  window.addEventListener("drop", () => setTimeout(forget, 0), true)
+  window.addEventListener("dragend", forget, true)
+  window.addEventListener("pointerdown", forget, true)
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") forget()
+  }, true)
+}
 
 /** True when `items` may be dropped into `folder` (not into themselves, not where they already are). */
 export function canDropInto(items: readonly ListItem[], folder: string): boolean {
@@ -57,7 +78,7 @@ export function startItemDrag(event: React.DragEvent, items: readonly ListItem[]
 }
 
 export function endItemDrag() {
-  useDragState.getState().set(null)
+  useDragState.setState({ items: null, target: null })
 }
 
 /** Hands dropped files to the transfer queue and creates folders that came in empty. */

@@ -7,6 +7,8 @@ export interface NavRow {
   keys: readonly string[]
   /** Column capacity of the row's section (a short last row still maps columns proportionally). */
   columns: number
+  /** Horizontal centre of each key in px, when known (justified rows of different widths). */
+  centers?: readonly number[]
 }
 
 export type NavKey = "left" | "right" | "up" | "down" | "home" | "end" | "pageUp" | "pageDown"
@@ -32,6 +34,14 @@ function locate(layout: readonly NavRow[], key: string): { row: number; col: num
 
 /** Column in `target` under the horizontal centre of `col` in `source`. */
 function mapColumn(source: NavRow, col: number, target: NavRow): number {
+  const from = source.centers?.[col]
+  if (from !== undefined && target.centers?.length === target.keys.length) {
+    let best = 0
+    for (let i = 1; i < target.centers.length; i++) {
+      if (Math.abs(target.centers[i] - from) < Math.abs(target.centers[best] - from)) best = i
+    }
+    return best
+  }
   const fraction = (col + 0.5) / Math.max(1, source.columns)
   const mapped = Math.floor(fraction * Math.max(1, target.columns))
   return Math.max(0, Math.min(target.keys.length - 1, mapped))
@@ -93,6 +103,30 @@ export function chunkLayout(keys: readonly string[], columns: number): NavRow[] 
   const rows: NavRow[] = []
   for (let i = 0; i < keys.length; i += size) rows.push({ keys: keys.slice(i, i + size), columns: size })
   return rows
+}
+
+/**
+ * Layout for a virtualised view whose rows are only known where they are mounted (the justified
+ * photo wall): the mounted rows as they are, the keys before and after them in estimated rows.
+ * Mounted rows that do not line up with `keys` (stale DOM) fall back to the estimate entirely.
+ */
+export function mergeMountedRows(
+  keys: readonly string[],
+  mounted: readonly NavRow[],
+  estimatedColumns: number
+): NavRow[] {
+  const rows = mounted.filter((row) => row.keys.length > 0)
+  if (rows.length === 0) return chunkLayout(keys, estimatedColumns)
+  const start = keys.indexOf(rows[0].keys[0])
+  const flat = rows.flatMap((row) => row.keys)
+  const contiguous = start >= 0 && flat.every((key, index) => keys[start + index] === key)
+  if (!contiguous) return chunkLayout(keys, estimatedColumns)
+  const end = start + flat.length
+  return [
+    ...chunkLayout(keys.slice(0, start), estimatedColumns),
+    ...rows,
+    ...chunkLayout(keys.slice(end), estimatedColumns),
+  ]
 }
 
 /**
