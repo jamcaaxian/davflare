@@ -32,3 +32,6 @@ export type TokenPurpose = "api" | "mcp" | "device"
  * integrations, the command palette) and navigate to `/settings/access`.
  */
 export const tokenWizard = createDialogStore<{ purpose?: TokenPurpose }>()
+
+/** Compact folder chooser (breadcrumb + subfolders); shared with the sites publish dialog. */
+export { FolderPicker } from "./components/FolderPicker"
