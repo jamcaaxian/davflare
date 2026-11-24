@@ -32,14 +32,17 @@ export const FileThumbnail = React.memo(function FileThumbnail({ item, size, fal
   const [broken, setBroken] = React.useState(false)
   const ready = eligible && !broken && (thumb.status === "ready" || (item.media !== undefined && thumb.status !== "pending"))
 
+  // Depend on "is a thumbnail wanted", not on the raw status: requesting flips unknown → pending, and
+  // re-running the effect on that change would release a queued job (pending → unknown) and request it
+  // again, forever (a render loop that froze grids with more tiles than the queue's concurrency).
+  const wanted = eligible && etag !== null && inView && !ready && thumb.status !== "unsupported"
   React.useEffect(() => {
-    if (!eligible || !etag || !inView || ready) return
-    if (thumb.status === "unsupported") return
+    if (!wanted || !etag) return
     return requestThumbnail(
       { key: item.key, etag, contentType: item.contentType, size: item.size },
       { probe: !broken }
     )
-  }, [eligible, etag, inView, ready, thumb.status, broken, item.key, item.contentType, item.size])
+  }, [wanted, etag, broken, item.key, item.contentType, item.size])
 
   const remote = ready && etag ? (thumb.localUrl ?? thumbUrl(etag, size)) : null
   const src = useMediaSrc(remote)

@@ -22,6 +22,8 @@ export default defineConfig({
   // (`host.docker.internal` is how scripts/litmus.sh reaches the host from its container.)
   server: { cors: false, allowedHosts: [".test", ".localhost", "host.docker.internal"] },
   preview: { cors: false, allowedHosts: [".test", ".localhost", "host.docker.internal"] },
+  // Only the SPA is an entry; extension/*.html would otherwise break the dependency scan.
+  optimizeDeps: { entries: ["index.html"] },
   environments: {
     worker: {
       build: { sourcemap: true },
