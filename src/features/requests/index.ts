@@ -1,21 +1,17 @@
 import * as React from "react"
 
-import { ComingSoonDialog } from "@/components/coming-soon-dialog"
 import { createDialogStore } from "@/lib/dialog-store"
-import { translate } from "@/lib/i18n"
+
+import { CollectDialog } from "./components/CollectDialog"
 
 /**
- * File requests (collect links) — public surface.
- * TODO(wave2:shares): CollectDialog + RequestsPage. Contract: shared/api/collect.ts (backend slice),
+ * File requests (collect links) — public surface. Contract: shared/api/collect.ts,
  * docs/API.md "File request links".
  */
-
-export interface CollectDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Destination folder key ("" = root). */
-  folder: string
-}
+export {
+  CollectDialog,
+  type CollectDialogProps,
+} from "./components/CollectDialog"
 
 export const collectDialog = createDialogStore<{ folder: string }>()
 
@@ -23,16 +19,14 @@ export function openCollectDialog(folder: string): void {
   collectDialog.open({ folder })
 }
 
-export function CollectDialog({ open, onOpenChange }: CollectDialogProps) {
-  return React.createElement(ComingSoonDialog, { open, onOpenChange, title: translate("requests.create") })
-}
-
+/** Mounted once by the shell. */
 export function RequestsHost() {
   const { payload, isOpen } = collectDialog.use()
   if (!payload) return null
   return React.createElement(CollectDialog, {
     open: isOpen,
-    onOpenChange: (open: boolean) => (open ? collectDialog.open(payload) : collectDialog.close()),
+    onOpenChange: (open: boolean) =>
+      open ? collectDialog.open(payload) : collectDialog.close(),
     folder: payload.folder,
   })
 }

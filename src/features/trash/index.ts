@@ -1,6 +1,6 @@
 /**
- * Trash — public surface.
- * TODO(wave2): TrashPage (list /api/trash, restore, delete forever, empty, retention notice),
- * plus "undo" toasts after deletes. Contract: shared/api/trash.ts (backend slice).
+ * Trash — public surface. The page lives at `/trash` (lazy route). Deleting from the file browser
+ * invalidates `trashQueryKey` and offers Undo itself (files/model/operations.ts).
+ * Contract: shared/api/trash.ts.
  */
-export {}
+export { trashQueryKey, trashQueryOptions } from "./api"

@@ -1,20 +1,14 @@
 import * as React from "react"
 
-import { ComingSoonDialog } from "@/components/coming-soon-dialog"
 import { createDialogStore } from "@/lib/dialog-store"
-import { translate } from "@/lib/i18n"
+
+import { PasteDialog } from "./components/PasteDialog"
 
 /**
- * Quick paste — public surface (a .txt in `folder` + a share link; no new endpoint).
- * TODO(wave2:shares): the real dialog.
+ * Quick paste — public surface: text → a new .txt in `folder` (PUT with If-None-Match: *) → a share
+ * link. No endpoint of its own.
  */
-
-export interface PasteDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Folder the .txt is written to ("" = root). */
-  folder: string
-}
+export { PasteDialog, type PasteDialogProps } from "./components/PasteDialog"
 
 export const pasteDialog = createDialogStore<{ folder: string }>()
 
@@ -22,21 +16,14 @@ export function openPasteDialog(folder: string): void {
   pasteDialog.open({ folder })
 }
 
-export function PasteDialog({ open, onOpenChange }: PasteDialogProps) {
-  return React.createElement(ComingSoonDialog, {
-    open,
-    onOpenChange,
-    title: translate("paste.title"),
-    description: translate("paste.description"),
-  })
-}
-
+/** Mounted once by the shell. */
 export function PasteHost() {
   const { payload, isOpen } = pasteDialog.use()
   if (!payload) return null
   return React.createElement(PasteDialog, {
     open: isOpen,
-    onOpenChange: (open: boolean) => (open ? pasteDialog.open(payload) : pasteDialog.close()),
+    onOpenChange: (open: boolean) =>
+      open ? pasteDialog.open(payload) : pasteDialog.close(),
     folder: payload.folder,
   })
 }
