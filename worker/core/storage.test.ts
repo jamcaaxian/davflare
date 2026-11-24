@@ -228,9 +228,12 @@ describe("Storage", () => {
   })
 
   describe("deleteKeys", () => {
-    it("deletes in batches of at most 1000", async () => {
+    // 1,205 objects: seeded 100 at a time, with headroom for a loaded machine.
+    it("deletes in batches of at most 1000", { timeout: 30_000 }, async () => {
       const many = Array.from({ length: 1205 }, (_, i) => `many/${String(i).padStart(4, "0")}`)
-      for (const key of many) await bucket().put(key, "")
+      for (let i = 0; i < many.length; i += 100) {
+        await Promise.all(many.slice(i, i + 100).map((key) => bucket().put(key, "")))
+      }
       await storage().deleteKeys(many)
       expect(await keys("many/")).toEqual([])
     })
