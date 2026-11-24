@@ -79,7 +79,6 @@ The original per-slice briefs are in this file's previous version: `git show 787
 - Formatting: `src/features/files/**` (49 files) is not Prettier-formatted; run `prettier --write` in the polish pass.
 - Embed mode: media/image preview through Basic auth + blobs.
 - Photos: EXIF backfill for photo-index entries written before the 2b media fix (taken date missing).
-- UI: usage refreshes hourly (show "updated …").
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
 
 ## Environment notes
