@@ -1,6 +1,5 @@
 import { defineMessages } from "@/lib/i18n/core"
 
-// TODO(wave2:shares): file request (collect) copy.
 export const requestsMessages = defineMessages({
   title: { zh: "文件收集", en: "File requests" },
   description: {
@@ -8,4 +7,92 @@ export const requestsMessages = defineMessages({
     en: "Create upload-only links so others can drop files straight into a folder of yours.",
   },
   create: { zh: "收集文件", en: "Request files" },
+  collectHere: { zh: "收集文件到此", en: "Collect files here" },
+  dialogTitle: {
+    zh: "收集文件到「{name}」",
+    en: "Collect files into “{name}”",
+  },
+  dialogDescription: {
+    zh: "对方打开链接就能上传，不需要登录，也看不到文件夹里已有的内容。",
+    en: "Anyone with the link can upload without signing in — and can't see what's already in the folder.",
+  },
+  expiry: { zh: "有效期", en: "Expires" },
+  expiry1h: { zh: "1 小时", en: "1 hour" },
+  expiry1d: { zh: "1 天", en: "1 day" },
+  expiry3d: { zh: "3 天", en: "3 days" },
+  expiry7d: { zh: "7 天", en: "7 days" },
+  expiryCustom: { zh: "自定义", en: "Custom" },
+  customHours: { zh: "小时数", en: "Hours" },
+  unitHours: { zh: "小时（最多 168）", en: "hours (up to 168)" },
+  invalidHours: {
+    zh: "请输入 1 到 168 之间的小时数",
+    en: "Enter between 1 and 168 hours",
+  },
+  noteLabel: { zh: "备注", en: "Note" },
+  notePlaceholder: {
+    zh: "写给上传者的话，例如「请把活动照片传到这里」",
+    en: "A message for uploaders, e.g. “Drop the event photos here”",
+  },
+  noteHint: {
+    zh: "显示在上传页面上，最多 {max} 个字。",
+    en: "Shown on the upload page, up to {max} characters.",
+  },
+  limits: {
+    zh: "每个文件最大 {file}，最多 {files} 个文件、共 {total}。",
+    en: "Up to {file} per file, {files} files and {total} in total.",
+  },
+  createLink: { zh: "创建收集链接", en: "Create request link" },
+  createdTitle: { zh: "收集链接已就绪", en: "Your request link is ready" },
+  createdHint: {
+    zh: "发给需要提交文件的人，上传的文件会直接进入这个文件夹。",
+    en: "Send it to whoever should submit files. Uploads land straight in this folder.",
+  },
+  another: { zh: "再建一个", en: "Create another" },
+  manage: { zh: "管理所有收集链接", en: "Manage all request links" },
+  searchPlaceholder: { zh: "搜索收集链接…", en: "Search requests…" },
+  filterLabel: { zh: "按状态筛选", en: "Filter by status" },
+  filterAll: { zh: "全部", en: "All" },
+  filterActive: { zh: "有效", en: "Active" },
+  filterClosed: { zh: "已结束", en: "Closed" },
+  statusActive: { zh: "有效", en: "Active" },
+  statusExpired: { zh: "已过期", en: "Expired" },
+  statusDisabled: { zh: "已停用", en: "Disabled" },
+  filesUsed: { zh: "文件数", en: "Files" },
+  bytesUsed: { zh: "容量", en: "Storage" },
+  ofLimit: { zh: "{used} / {limit}", en: "{used} of {limit}" },
+  uploading: {
+    zh: ({ count }) => `${count} 个正在上传`,
+    en: ({ count }) => `${count} uploading`,
+  },
+  noteNone: { zh: "没有备注", en: "No note" },
+  createdOn: { zh: "{date}创建", en: "Created {date}" },
+  copyLink: { zh: "复制链接", en: "Copy link" },
+  linkCopied: { zh: "收集链接已复制", en: "Request link copied" },
+  openLink: { zh: "打开上传页", en: "Open upload page" },
+  qr: { zh: "二维码", en: "QR code" },
+  disable: { zh: "停用", en: "Disable" },
+  disableTitle: { zh: "停用这个收集链接？", en: "Disable this request link?" },
+  disableBody: {
+    zh: "停用后别人无法再通过它上传，正在进行的上传也会中止，且无法重新启用。已收到的文件会保留。",
+    en: "Nobody can upload through it anymore and uploads in progress are stopped. This can't be undone, but files already received stay in the folder.",
+  },
+  disabled: { zh: "收集链接已停用", en: "Request link disabled" },
+  delete: { zh: "删除", en: "Delete" },
+  deleteTitle: { zh: "删除这个收集链接？", en: "Delete this request link?" },
+  deleteBody: {
+    zh: "链接会立即失效并从列表中移除。已收到的文件不会被删除。",
+    en: "The link stops working and disappears from the list. Files already received are kept.",
+  },
+  deleted: { zh: "收集链接已删除", en: "Request link deleted" },
+  emptyTitle: { zh: "还没有收集链接", en: "No request links yet" },
+  emptyBody: {
+    zh: "在文件夹上右键选择「收集文件到此」，把链接发给对方，他们传的文件会直接进入这个文件夹。",
+    en: "Right-click a folder and choose “Collect files here”. Whatever people upload lands right in it.",
+  },
+  noMatches: { zh: "没有匹配的收集链接", en: "No matching request links" },
+  loadFailed: {
+    zh: "收集链接加载失败",
+    en: "Couldn't load your request links",
+  },
+  rootFolder: { zh: "全部文件", en: "All files" },
 })

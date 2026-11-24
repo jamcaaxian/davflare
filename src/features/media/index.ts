@@ -1,16 +1,20 @@
-import type * as React from "react"
-import type { ListItem, ThumbSize } from "@shared/api"
+import * as React from "react"
+import type { ListItem } from "@shared/api"
+import { unquoteEtag } from "@shared/api/thumbs"
 
 import { createDialogStore } from "@/lib/dialog-store"
-import { fileUrl } from "@/lib/paths"
+
+import { PhotoGrid as PhotoGridView, type PhotoGridProps } from "./components/PhotoGrid"
+import { isThumbnailable } from "./lib/kinds"
+import { enqueueLocalThumbnail } from "./lib/queue"
 
 /**
- * Media feature — public surface.
- *
- * TODO(wave2:media): owns thumbnails (v2 pipeline, docs/architecture.md §4.6), the lightbox /
- * preview (image, video, audio, PDF, text editing) and the Photos timeline. Replace the bodies
- * below; keep the signatures (the files browser and other features already call them).
+ * Media feature — public surface: thumbnails (v2 pipeline, docs/architecture.md §4.6), the
+ * justified photo grid, the lightbox / preview and the Photos timeline.
  */
+
+export { FileThumbnail, type FileThumbnailProps } from "./components/FileThumbnail"
+export type { PhotoGridProps } from "./components/PhotoGrid"
 
 export interface PreviewRequest {
   /** The file to show first. */
@@ -23,57 +27,33 @@ export interface PreviewRequest {
   origin?: HTMLElement | null
 }
 
-export const previewDialog = createDialogStore<PreviewRequest>()
+interface OpenRequest extends PreviewRequest {
+  /** Each open gets a fresh viewer (and its own history entry). */
+  id: number
+}
 
-/** Opens the lightbox. Stub: opens the raw file in a new tab. */
+const previewDialog = createDialogStore<OpenRequest>()
+let openCount = 0
+
+/** Opens the lightbox (images, video, audio, PDF, text/code/Markdown, everything else as info). */
 export function openPreview(request: PreviewRequest): void {
-  // TODO(wave2:media): previewDialog.open(request) and render the lightbox in <MediaHost/>.
-  window.open(fileUrl(request.item.key), "_blank", "noopener,noreferrer")
+  previewDialog.open({ ...request, id: ++openCount })
 }
 
 export function closePreview(): void {
   previewDialog.close()
 }
 
-export interface FileThumbnailProps {
-  item: ListItem
-  size: ThumbSize
-  /** Rendered while no thumbnail exists (or for non-visual files). */
-  fallback: React.ReactNode
-  className?: string
-}
-
-/**
- * Thumbnail for a grid cell / list row. Must fill its box (`object-cover`) and fall back to
- * `fallback`. Stub: always the fallback.
- */
-export function FileThumbnail({ fallback }: FileThumbnailProps): React.ReactNode {
-  // TODO(wave2:media): v2 thumbnail → v1 placeholder → generate-on-demand pipeline.
-  return fallback
-}
-
-export interface PhotoGridProps {
-  /** Items in display order; non-visual files are rendered as compact tiles. */
-  items: readonly ListItem[]
-  /** Folder the items live in ("" = root). */
-  folder: string
-  /** Scroll container the grid virtualises against. */
-  scrollElement: HTMLElement | null
-  isSelected?: (key: string) => boolean
-  /** Click on a tile (the browser applies its selection rules; plain clicks usually open). */
-  onItemClick?: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
-  onItemContextMenu?: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
-  /** Extra per-tile UI drawn by the browser (selection check, drag handle…). */
-  renderOverlay?: (item: ListItem) => React.ReactNode
-}
-
 /**
  * Justified, virtualised photo layout (rows keep each photo's aspect ratio). Used by the file
- * browser's "photos" view and by the Photos timeline. Stub: renders nothing.
+ * browser's "photos" view and by the Photos timeline. Plain clicks open the lightbox unless the
+ * caller handles `onItemClick`.
  */
-export function PhotoGrid(_props: PhotoGridProps): React.ReactNode {
-  // TODO(wave2:media): justified rows from known aspect ratios (`/api/list?media=1`), virtualised.
-  return null
+export function PhotoGrid(props: PhotoGridProps): React.ReactNode {
+  return React.createElement(PhotoGridView, {
+    onOpen: (item, origin, items) => openPreview({ item, items, folder: props.folder, origin }),
+    ...props,
+  })
 }
 
 export interface UploadedFile {
@@ -88,15 +68,54 @@ export interface UploadedFile {
  * Called by the transfers engine after each successful upload, with the local `File` still in
  * memory. Generates the v2 thumbnails (and EXIF metadata) from the local bytes and stores them
  * (`PUT /api/thumbs/:etag/:size`, `POST /api/photos/meta`), so no device ever downloads the original
- * just to build a thumbnail. Must never throw and must self-throttle (decoding is expensive).
- * Stub: no-op.
+ * just to build a thumbnail. Never throws; the queue throttles the expensive decoding.
  */
-export async function handleUploadedFile(_file: File, _uploaded: UploadedFile): Promise<void> {
-  // TODO(wave2:media): queue local thumbnail generation for visual files.
+export async function handleUploadedFile(file: File, uploaded: UploadedFile): Promise<void> {
+  try {
+    const item = { name: uploaded.key, contentType: file.type }
+    if (!isThumbnailable(item) || !uploaded.etag) return
+    enqueueLocalThumbnail({
+      key: uploaded.key,
+      etag: unquoteEtag(uploaded.etag),
+      contentType: file.type || undefined,
+      size: uploaded.size,
+      file,
+    })
+  } catch {
+    // Thumbnails are best effort; an upload never fails because of them.
+  }
 }
 
-/** Mounted once by the app shell; renders the lightbox. */
+const loadLightbox = () => import("./lightbox/Lightbox")
+const Lightbox = React.lazy(loadLightbox)
+
+/** Mounted once by the app shell; renders the lightbox while it is open (and while it animates out). */
 export function MediaHost(): React.ReactNode {
-  // TODO(wave2:media): <Lightbox/> bound to previewDialog.
-  return null
+  const { payload, isOpen } = previewDialog.use()
+  const [shown, setShown] = React.useState<number | null>(null)
+  if (isOpen && payload && shown !== payload.id) setShown(payload.id)
+
+  // Fetch the viewer's code once the app is idle, so the first open is instant.
+  React.useEffect(() => {
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback
+    const handle = idle ? idle(() => void loadLightbox(), { timeout: 2500 }) : window.setTimeout(() => void loadLightbox(), 2000)
+    return () => {
+      const cancel = (globalThis as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback
+      if (idle && cancel) cancel(handle)
+      else window.clearTimeout(handle)
+    }
+  }, [])
+
+  if (!payload || shown !== payload.id) return null
+  return React.createElement(
+    React.Suspense,
+    { fallback: null },
+    React.createElement(Lightbox, {
+      key: payload.id,
+      request: payload,
+      open: isOpen,
+      onClose: closePreview,
+      onExited: () => setShown(null),
+    })
+  )
 }

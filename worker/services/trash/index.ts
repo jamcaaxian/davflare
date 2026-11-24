@@ -1,44 +1,49 @@
 /**
- * Trash service. `softDelete` is implemented here (WebDAV DELETE and /api/delete?soft=1 need it);
- * the files slice adds list/restore/empty/retention on top of the same record format.
+ * Trash service.
  * Consumers: /api/delete?soft=1 and /api/trash (files slice), WebDAV DELETE (webdav slice),
  * MCP delete / trash_* (wave 3).
  *
- * Storage (docs/architecture.md §3.5, legacy/functions/api/trash.ts):
- *   record  `_$flaredrive$/trash/{id}.json`  { originalKey, name, deletedAt, size, virtualDir, items[{source,target}], state? }
- *   copies  `_$flaredrive$/trash/{id}/…`     id = `${Date.now()}-${uuid}`
+ *   softDelete            move keys into the trash (this file)
+ *   listTrash / restoreTrash / deleteTrashEntries / emptyTrash / purgeExpiredTrash / repairTrash
+ *                         manage.ts (retention + repair also run from the daily cron)
+ *
+ * Record format: ./records.ts (legacy-compatible, docs/architecture.md §3.5).
  *
  * Crash safety: the record is written FIRST with `state: "moving"`, then objects are copied, then
  * the sources are deleted, then the record is rewritten without `state` (= complete, the legacy
- * shape). An interrupted move therefore never loses data and stays visible and restorable.
+ * shape). An interrupted move therefore never loses data and stays visible and restorable; the cron
+ * finishes moves that stayed interrupted.
  *
  * Thumbnail refs: copies hold refs for their trash paths (Storage.copyObject) and sources release
  * theirs (Storage.deleteObjects), so a v1 thumbnail survives while any copy exists, comes back on
  * restore, and is collected when the trash entry is purged.
  */
-import { R2_KEYS } from "@shared/constants"
 import { basename, isInternalKey } from "@shared/paths"
 import { mapLimit } from "../../core/concurrency"
 import { notFound } from "../../core/http"
 import { Storage } from "../../core/storage"
 import type { Env } from "../../env"
+import { deleteMovedObjects } from "./manage"
+import { createTrashId, trashObjectPrefix, writeRecord, type TrashItem, type TrashRecord } from "./records"
 
-export interface TrashItem {
-  source: string
-  target: string
-}
-
-export interface TrashRecord {
-  originalKey: string
-  name: string
-  deletedAt: string
-  size: number
-  /** The deleted folder had no marker object (prefix-only); restore recreates one. */
-  virtualDir: boolean
-  items: TrashItem[]
-  /** Present only while a move is in progress (or was interrupted). */
-  state?: "moving"
-}
+export {
+  createTrashId,
+  trashIdTime,
+  trashObjectPrefix,
+  trashRecordKey,
+  type TrashItem,
+  type TrashRecord,
+} from "./records"
+export {
+  deleteTrashEntries,
+  emptyTrash,
+  listTrash,
+  purgeExpiredTrash,
+  purgeTrashEntries,
+  repairTrash,
+  restoreTrash,
+  retentionDays,
+} from "./manage"
 
 export interface SoftDeleteResult {
   /** The deleted key (file key, or directory key without trailing slash). */
@@ -49,29 +54,12 @@ export interface SoftDeleteResult {
   objects: number
 }
 
-export function trashRecordKey(id: string): string {
-  return `${R2_KEYS.trash}${id}.json`
-}
-
-export function trashObjectPrefix(id: string): string {
-  return `${R2_KEYS.trash}${id}/`
-}
-
-export function createTrashId(now = Date.now()): string {
-  return `${now}-${crypto.randomUUID().replaceAll("-", "")}`
-}
-
-async function writeRecord(env: Env, id: string, record: TrashRecord): Promise<void> {
-  await env.BUCKET.put(trashRecordKey(id), JSON.stringify(record), {
-    httpMetadata: { contentType: "application/json" },
-  })
-}
-
 interface Plan {
   key: string
   head: R2Object | null
   descendants: R2Object[]
   virtualDir: boolean
+  isDir: boolean
 }
 
 /**
@@ -92,13 +80,14 @@ export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteRe
     const stat = await storage.stat(key)
     if (!stat) throw notFound()
     if (stat.kind === "file") {
-      plans.push({ key, head: stat.object, descendants: [], virtualDir: false })
+      plans.push({ key, head: stat.object, descendants: [], virtualDir: false, isDir: false })
     } else {
       plans.push({
         key,
         head: stat.marker ?? null,
         descendants: await storage.collectTree(key),
         virtualDir: !stat.marker,
+        isDir: true,
       })
     }
   }
@@ -121,12 +110,14 @@ export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteRe
       deletedAt: new Date().toISOString(),
       size: sources.reduce((total, object) => total + object.size, 0),
       virtualDir: plan.virtualDir,
+      isDir: plan.isDir,
       items,
       state: "moving",
     }
     await writeRecord(env, id, record)
     await mapLimit(items, 6, (item) => storage.copyObject(item.source, item.target))
-    await storage.deleteObjects(sources)
+    // The copies hold their own thumbnail refs, so the sources' refs go without a GC pass.
+    await deleteMovedObjects(storage, sources)
     delete record.state
     await writeRecord(env, id, record)
     results.push({ key: plan.key, trashKey: id, objects: items.length })

@@ -36,3 +36,6 @@ cli/dist
 # extension drive view build output (vite.extension.config.ts -> extension/drive/)
 dist-extension/
 /extension/drive/
+
+# agent worktrees
+/.claude/worktrees/

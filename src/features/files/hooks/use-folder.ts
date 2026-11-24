@@ -13,7 +13,7 @@ export function folderQueryOptions(folder: string) {
   return infiniteQueryOptions({
     queryKey: folderQueryKey(folder),
     queryFn: ({ pageParam, signal }) =>
-      filesApi.list({ path: folder, limit: PAGE_SIZE, cursor: pageParam, signal }),
+      filesApi.list({ path: folder, limit: PAGE_SIZE, cursor: pageParam, media: true, signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 30_000,

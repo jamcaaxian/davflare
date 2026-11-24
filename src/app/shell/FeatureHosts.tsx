@@ -1,3 +1,4 @@
+import { FilesHost } from "@/features/files"
 import { MediaHost } from "@/features/media"
 import { PasteHost } from "@/features/paste"
 import { RequestsHost } from "@/features/requests"
@@ -9,6 +10,7 @@ import { TransfersHost } from "@/features/transfers"
 export function FeatureHosts() {
   return (
     <>
+      <FilesHost />
       <MediaHost />
       <TransfersHost />
       <SharesHost />

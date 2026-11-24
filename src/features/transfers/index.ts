@@ -1,14 +1,18 @@
-import type * as React from "react"
 import { toast } from "sonner"
 
+import { isApiError } from "@/lib/api"
 import { translate } from "@/lib/i18n"
+
+import type { TransferSummary } from "./engine/types"
+import { transferEngine, useTransfersState } from "./transfers"
 
 /**
  * Transfers feature — public surface.
  *
- * TODO(wave2:transfers): framework-free upload/download engine (lanes, multipart via
- * shared/api/uploads.ts, resume, retry with backoff, byte-aware concurrency, separate download
- * lane) + UI (top-bar indicator, panel, drop overlay). Keep these signatures.
+ * Uploads run through a framework-free engine (./engine): a request pool limited by requests and
+ * bytes in flight, single uploads below the multipart threshold, resumable multipart above it,
+ * jittered retries, pause/resume/cancel, and one conflict question per name. Downloads are handed
+ * to the browser's own downloader (cookie session) and listed in the same panel.
  */
 
 export interface UploadRequest {
@@ -22,13 +26,22 @@ export interface UploadRequest {
   relativePaths?: readonly string[]
 }
 
-/** Queues files for upload. Stub: informs the user. */
+/** Queues files for upload (asks about name conflicts first). Never throws. */
 export function enqueueUpload(request: UploadRequest): void {
-  // TODO(wave2:transfers): push into the transfer engine.
-  if (request.files.length > 0) toast(translate("transfers.notReady"))
+  if (request.files.length === 0) return
+  void transferEngine
+    .enqueueUploads(request)
+    .then((batch) => {
+      if (batch && batch.total === 0 && batch.skipped > 0) {
+        toast(translate("transfers.toastSkipped", { count: batch.skipped }))
+      }
+    })
+    .catch((error: unknown) => {
+      toast.error(isApiError(error) ? error.message : translate("transfers.errorUnknown"))
+    })
 }
 
-/** Opens the native picker and enqueues the chosen files. */
+/** Opens the native picker (files, or a whole folder) and enqueues the choice. */
 export function openUploadPicker(options: { folder: string; directory?: boolean }): void {
   const input = document.createElement("input")
   input.type = "file"
@@ -45,27 +58,24 @@ export function openUploadPicker(options: { folder: string; directory?: boolean 
   input.click()
 }
 
-export interface TransferSummary {
-  /** Running + queued tasks. */
-  pending: number
-  failed: number
-  /** 0..1 across pending tasks, or null when nothing is running. */
-  progress: number | null
-}
-
-const IDLE: TransferSummary = { pending: 0, failed: 0, progress: null }
+export type { TransferSummary }
 
 export function useTransferSummary(): TransferSummary {
-  // TODO(wave2:transfers): subscribe to the engine store.
-  return IDLE
+  return useTransfersState((state) => state.summary)
 }
 
-/** Top-bar indicator (progress ring + popover). Stub: hidden when idle. */
-export function TransfersIndicator(): React.ReactNode {
-  return null
-}
+export const pauseAllTransfers = () => transferEngine.pauseAll()
+export const resumeAllTransfers = () => transferEngine.resumeAll()
 
-/** Mounted once by the shell: transfers panel, global drop overlay, beforeunload guard. */
-export function TransfersHost(): React.ReactNode {
-  return null
-}
+export { openTransfersPanel } from "./transfers"
+export {
+  downloadArchive,
+  downloadFile,
+  downloadFolder,
+  downloadItems,
+  type ArchiveDownload,
+  type DownloadTarget,
+} from "./downloads"
+export { TransfersIndicator } from "./components/TransfersIndicator"
+export { TransfersHost } from "./components/TransfersHost"
+export { TransfersProgressRing } from "./components/ProgressRing"

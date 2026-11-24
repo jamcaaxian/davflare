@@ -29,6 +29,7 @@ export const CONFIG: ConfigResponse = {
   username: "ada",
   publicRead: false,
   sitesHost: null,
+  trashRetentionDays: 30,
   webdav: true,
   mcp: true,
   apiKey: true,

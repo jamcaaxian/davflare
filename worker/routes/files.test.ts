@@ -231,12 +231,3 @@ describe("GET /api/stat", () => {
   })
 })
 
-describe("not-yet-ported endpoints", () => {
-  useFreshState()
-
-  it("answer 501 not_implemented", async () => {
-    const res = await call("/api/mkdir", { method: "POST", json: { path: "x" }, headers: { Authorization: ownerBasic(), Accept: "application/json" } })
-    expect(res.status).toBe(501)
-    expect(await res.json()).toMatchObject({ error: { code: "not_implemented" } })
-  })
-})

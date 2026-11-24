@@ -514,17 +514,26 @@ def req(method, path, body=None, headers=None, chunked=False):
     if isinstance(body, (dict, list)):
         body = json.dumps(body).encode()
         h.setdefault("Content-Type", "application/json")
-    if chunked:
-        conn.putrequest(method, path)
-        for k, v in h.items():
-            conn.putheader(k, v)
-        conn.putheader("Transfer-Encoding", "chunked")
-        conn.endheaders()
-        conn.send(b"%x\r\n%s\r\n0\r\n\r\n" % (len(body), body))
-    else:
-        conn.request(method, path, body=body, headers=h)
-    res = conn.getresponse()
-    data = res.read()
+    try:
+        if chunked:
+            conn.putrequest(method, path)
+            for k, v in h.items():
+                conn.putheader(k, v)
+            conn.putheader("Transfer-Encoding", "chunked")
+            conn.endheaders()
+            conn.send(b"%x\r\n%s\r\n0\r\n\r\n" % (len(body), body))
+        else:
+            conn.request(method, path, body=body, headers=h)
+    except (BrokenPipeError, ConnectionResetError):
+        # The server may answer early (e.g. 413 on an oversized part) and close before the body is
+        # fully sent; whether that races the send depends on timing. Read whatever it answered.
+        pass
+    try:
+        res = conn.getresponse()
+        data = res.read()
+    except (ConnectionResetError, http.client.RemoteDisconnected) as e:
+        conn.close()
+        return (0, {}, ("connection closed before a response: %s" % e).encode())
     out = (res.status, dict((k.lower(), v) for k, v in res.getheaders()), data)
     conn.close()
     return out

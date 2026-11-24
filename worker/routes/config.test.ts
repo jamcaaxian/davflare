@@ -17,6 +17,7 @@ describe("/api/config", () => {
       username: "admin",
       publicRead: false,
       sitesHost: "sites.test",
+      trashRetentionDays: 30,
       webdav: true,
       mcp: true,
       apiKey: true,
