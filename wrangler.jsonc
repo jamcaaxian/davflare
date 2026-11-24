@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "davflare-photo",
+  "name": "davflare",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -15,9 +15,12 @@
     // to the SPA, and API/WebDAV/MCP/share/collect routes are handled in code.
     "run_worker_first": true
   },
+  // Custom domain, kept attached on every deploy.
+  "routes": [{ "pattern": "davflare.jamcaa.com", "custom_domain": true }],
   "r2_buckets": [
     {
       "binding": "BUCKET",
+      // R2 buckets cannot be renamed; this is the existing production bucket (zero migration).
       "bucket_name": "davflare-photo"
     }
   ],
