@@ -1,10 +1,12 @@
-import { FolderUpIcon, UploadIcon } from "lucide-react"
+import { ArrowDownUpIcon, DownloadIcon, FolderUpIcon, UploadIcon } from "lucide-react"
 
+import { registerCommand } from "@/lib/commands"
 import { registerFileAction } from "@/lib/file-actions"
 
+import { downloadItems } from "./downloads"
 import { openUploadPicker } from "./index"
+import { openTransfersPanel } from "./transfers"
 
-// TODO(wave2:transfers): keep these, add download actions ("Download", "Download as zip").
 registerFileAction({
   id: "transfers.upload-files",
   group: "create",
@@ -24,4 +26,29 @@ registerFileAction({
   order: 20,
   surfaces: ["create"],
   run: ({ folder }) => openUploadPicker({ folder, directory: true }),
+})
+
+registerFileAction({
+  id: "transfers.download",
+  group: "transfer",
+  label: ({ items }, t) =>
+    items.length === 1 && !items[0].isDir ? t("transfers.download") : t("transfers.downloadZip"),
+  icon: DownloadIcon,
+  order: 10,
+  surfaces: ["context", "selection"],
+  primary: true,
+  when: ({ items }) => items.length > 0,
+  run: ({ items, folder }) => downloadItems(items, folder),
+})
+
+registerCommand({
+  id: "transfers.show",
+  group: "actions",
+  label: "transfers.cmdShowTransfers",
+  icon: ArrowDownUpIcon,
+  keywords: ["transfers", "uploads", "downloads", "传输", "上传", "下载"],
+  run: ({ close }) => {
+    close()
+    openTransfersPanel()
+  },
 })
