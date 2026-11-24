@@ -14,11 +14,11 @@ export * from "./photos"
 export * from "./usage"
 export * from "./trash"
 export * from "./sites"
+export * from "./shares"
+export * from "./collect"
+export * from "./images"
 
 // Domains added by their slices (one file each, re-exported here):
-//   shares.ts    — /api/shares + /share/{token} landing                 (slice: shares/collect/images)
-//   collect.ts   — /api/collects + /collect/{token}/*                   (slice: shares/collect/images)
-//   images.ts    — /api/images + SITES_HOST/i/{id}                      (slice: shares/collect/images)
 //   setup.ts     — GET /api/setup                                       (slice: mcp/setup)
 //   mcp.ts       — POST /mcp tool names/arguments                       (slice: mcp/setup)
 //   passkeys.ts  — /api/auth/passkeys/*                                 (slice: auth/passkeys)
