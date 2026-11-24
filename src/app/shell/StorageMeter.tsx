@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { usageQueryOptions } from "@/lib/config"
-import { formatBytes, formatNumber } from "@/lib/format"
+import { formatBytes, formatNumber, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT } from "@/lib/i18n"
 
 /** R2's free allowance; there is no hard quota, so the bar shows progress through it. */
@@ -46,6 +46,11 @@ export function StorageMeter() {
       </TooltipTrigger>
       <TooltipContent side="right" className="max-w-56 text-pretty">
         {t("shell.storageFreeTier")}
+        {usage.data?.updatedAt ? (
+          <span className="mt-1 block opacity-70">
+            {t("shell.storageUpdated", { time: formatRelativeTime(usage.data.updatedAt, locale) })}
+          </span>
+        ) : null}
       </TooltipContent>
     </Tooltip>
   )

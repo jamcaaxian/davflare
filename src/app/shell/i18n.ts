@@ -65,6 +65,10 @@ export const shellMessages = defineMessages({
     zh: "R2 免费额度为每月 10 GB，超出部分按量计费。",
     en: "R2 includes 10 GB per month for free; usage above that is billed.",
   },
+  storageUpdated: {
+    zh: ({ time }) => `${time}统计，每小时更新`,
+    en: ({ time }) => `Last counted: ${time} · refreshed hourly`,
+  },
 
   notFoundTitle: { zh: "页面不存在", en: "Page not found" },
   notFoundDescription: {
