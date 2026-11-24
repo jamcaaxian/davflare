@@ -51,10 +51,13 @@ export function useSignIn() {
   })
 }
 
+export const signOutMutationKey = ["sign-out"] as const
+
 export function useSignOut() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   return useMutation({
+    mutationKey: signOutMutationKey,
     // Embedded the Basic credentials are the only "session": signing out is clearing them (the host
     // watches `["me"]` going null), there is no cookie to revoke and no /login route to show.
     mutationFn: () => (getApiConfig().mode === "embed" ? Promise.resolve() : authApi.logout()),

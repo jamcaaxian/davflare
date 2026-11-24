@@ -6,9 +6,8 @@ import { AppProviders } from "@/app/providers"
 import { createQueryClient } from "@/app/query-client"
 import { createAppRouter } from "@/app/router"
 import { SplashScreen } from "@/app/shell/system-pages"
-import { meQueryOptions } from "@/features/auth"
+import { meQueryOptions, signOutMutationKey } from "@/features/auth"
 import { Button } from "@/components/ui/button"
-import { sessionEvents } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 
 import { getChrome } from "./chrome"
@@ -103,28 +102,20 @@ function Drive({
     void queryClient.invalidateQueries()
   }, [epoch, queryClient])
 
-  // Signing out in the app (or a 401 mid-session) empties `["me"]`: a sign-out forgets the saved
-  // credentials, an expiry keeps them so the form can prefill the username.
-  const expired = React.useRef(false)
-  const wasSignedIn = React.useRef(false)
+  // Signing out in the app forgets the saved credentials. (A refused or expired login only shows the
+  // form again: the stored credentials stay, the extension's other features still use them.)
   React.useEffect(
     () =>
-      sessionEvents.onExpired(() => {
-        expired.current = true
+      queryClient.getMutationCache().subscribe((event) => {
+        if (
+          event.type === "updated" &&
+          event.mutation.options.mutationKey?.[0] === signOutMutationKey[0] &&
+          event.mutation.state.status === "success"
+        )
+          void controller.signOut()
       }),
-    []
+    [queryClient, controller]
   )
-  const signedIn = Boolean(me.data)
-  React.useEffect(() => {
-    if (signedIn) {
-      wasSignedIn.current = true
-      expired.current = false
-    } else if (wasSignedIn.current && me.data === null) {
-      wasSignedIn.current = false
-      if (!expired.current) void controller.signOut()
-      expired.current = false
-    }
-  }, [signedIn, me.data, controller])
 
   if (!credentials)
     return <EmbedLogin controller={controller} initialUsername={lastUsername} />

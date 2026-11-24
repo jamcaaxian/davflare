@@ -104,7 +104,6 @@ export function EmbedLogin({
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
-                  autoFocus
                   required
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}

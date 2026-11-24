@@ -6,6 +6,7 @@ export {
   meQueryKey,
   meQueryOptions,
   safeRedirect,
+  signOutMutationKey,
   useSession,
   useSignIn,
   useSignOut,

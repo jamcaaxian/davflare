@@ -49,7 +49,8 @@ function frameHtml(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const common = { publicDir: false as const, resolve: { alias } }
+  // base "./": fonts and the worker resolve next to drive-app.css / drive-app.js, not at the extension root.
+  const common = { base: "./", publicDir: false as const, resolve: { alias } }
   if (mode === "loader") {
     return {
       ...common,
