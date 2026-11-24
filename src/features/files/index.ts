@@ -22,6 +22,6 @@ export {
   openRenameDialog,
   openTextFileDialog,
 } from "./components/dialogs/store"
-export { goToFolder, openItem, recordRecent, type FolderTarget } from "./model/navigation"
+export { currentFolder, goToFolder, openItem, recordRecent, type FolderTarget } from "./model/navigation"
 export { copyItems, moveItems, trashItems } from "./model/operations"
 export { useDropTarget } from "./hooks/use-drop-target"

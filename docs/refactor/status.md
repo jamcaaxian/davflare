@@ -76,7 +76,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
 
 ## Known follow-ups
 
-- Files: export the current folder so the quick-paste command can default to it.
+- Formatting: `src/features/files/**` (49 files) is not Prettier-formatted; run `prettier --write` in the polish pass.
 - Embed mode: media/image preview through Basic auth + blobs.
 - Photos: EXIF backfill for photo-index entries written before the 2b media fix (taken date missing).
 - UI: toast overlaps the selection bar on narrow desktop widths; usage refreshes hourly (show "updated …").
