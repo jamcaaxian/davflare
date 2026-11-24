@@ -20,6 +20,7 @@ export const ME: MeResponse = {
     lastSeenAt: "2026-11-07T00:00:00Z",
     expiresAt: "2026-12-01T00:00:00Z",
     userAgent: null,
+    ip: null,
     current: true,
   },
 }

@@ -1,12 +1,15 @@
 /**
  * Photos: media across the drive + the per-folder photo metadata index. New in v2.
  *
- * GET  /api/photos?prefix=&cursor=&limit=   owner/token(api) → 200 PhotosResponse
- *      Walks user keys under `prefix` (default: whole drive) in key order, skipping the internal
- *      tree, `sites/` and directory markers; keeps image/video objects (by content type or
- *      extension). `limit` 1–1000 (default 500). Items carry `media` when the photo index knows them.
- * POST /api/photos/meta                      owner, PhotoMetaRequest → 200 { updated: number }
- *      Merges entries into `_$flaredrive$/photo-index/{sha256(dir)}.json` (ETag-conditional retry).
+ * GET  /api/photos?prefix=&cursor=&limit=   owner or token(api) → 200 PhotosResponse
+ *      Walks user keys under `prefix` (default: whole drive, or the token's root) in key order and
+ *      keeps image/video objects (by content type or extension). Skips directory markers, the
+ *      internal tree and — when walking from the root — `sites/`. `limit` 1–1000 (default 500) is
+ *      the number of objects scanned per page, so a page may hold fewer items; keep following
+ *      `nextCursor` (opaque) until it is absent. Items carry `media` when the photo index knows them.
+ * POST /api/photos/meta                      owner or a writable token(api), PhotoMetaRequest
+ *      → 200 { updated }. Merges entries into `_$flaredrive$/photo-index/{sha256(dir)}.json`
+ *      (ETag-conditional read-modify-write with retries). At most 1000 entries per request.
  */
 
 /** What the UI needs to lay out and label a photo before its pixels arrive. */
@@ -14,7 +17,8 @@ export interface MediaInfo {
   /** Display width/height after EXIF orientation is applied. */
   w: number
   h: number
-  /** Capture time (ISO 8601), when known (EXIF DateTimeOriginal or video creation time). */
+  /** Capture time (ISO 8601), when known (EXIF DateTimeOriginal or video creation time).
+   *  Without a known UTC offset it is a floating local time (no `Z`/offset suffix). */
   taken?: string
   /** Video/audio duration. */
   durationMs?: number
@@ -69,4 +73,39 @@ export interface PhotoItem {
 export interface PhotosResponse {
   items: PhotoItem[]
   nextCursor?: string
+}
+
+export const PHOTOS_PAGE_DEFAULT = 500
+export const PHOTOS_PAGE_MAX = 1000
+export const PHOTO_META_MAX_ENTRIES = 1000
+
+/* —— What counts as a photo or a video (shared by the Worker filter and the web pipeline) ———— */
+
+export type MediaKind = "image" | "video"
+
+const IMAGE_EXTENSIONS = new Set([
+  "jpg", "jpeg", "jfif", "png", "gif", "webp", "avif", "heic", "heif", "bmp", "tif", "tiff", "jxl",
+  "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf",
+])
+const VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "avi", "3gp", "mts", "m2ts", "ogv"])
+
+function extensionOf(name: string): string {
+  const base = name.slice(name.lastIndexOf("/") + 1)
+  const dot = base.lastIndexOf(".")
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : ""
+}
+
+/**
+ * Photo or video by extension first (WebDAV clients often store generic content types), then by
+ * content type. SVG is not a photo.
+ */
+export function mediaKindOf(name: string, contentType?: string | null): MediaKind | null {
+  const ext = extensionOf(name)
+  if (IMAGE_EXTENSIONS.has(ext)) return "image"
+  if (VIDEO_EXTENSIONS.has(ext)) return "video"
+  const type = (contentType ?? "").split(";")[0]!.trim().toLowerCase()
+  if (type === "image/svg+xml") return null
+  if (type.startsWith("image/")) return "image"
+  if (type.startsWith("video/")) return "video"
+  return null
 }

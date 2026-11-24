@@ -24,6 +24,11 @@ export interface PutFileInput {
   mtime?: number
   /** v1 thumbnail digest to attach. */
   thumbnail?: string
+  /**
+   * Extra customMetadata to store with the object (WebDAV keeps dead properties and active locks
+   * across an overwrite). `mtime` and `thumbnail` above take precedence over the same keys here.
+   */
+  customMetadata?: Record<string, string>
   onlyIf?: R2Conditional | Headers
   /** Default true. */
   ensureParents?: boolean
@@ -32,8 +37,12 @@ export interface PutFileInput {
 /** Part size used when a stream of unknown length has to be split (R2 needs equal-sized parts). */
 const STREAM_PART_BYTES = Math.max(MULTIPART_MIN_PART_BYTES, 8 * 1024 * 1024)
 
-function objectMetadata(input: { mtime?: number; thumbnail?: string }): Record<string, string> {
-  const customMetadata: Record<string, string> = {}
+function objectMetadata(input: {
+  customMetadata?: Record<string, string>
+  mtime?: number
+  thumbnail?: string
+}): Record<string, string> {
+  const customMetadata: Record<string, string> = { ...input.customMetadata }
   if (input.mtime !== undefined) customMetadata[META.mtime] = String(Math.trunc(input.mtime))
   if (isValidThumbnailDigest(input.thumbnail)) customMetadata[META.thumbnail] = input.thumbnail
   return customMetadata
@@ -73,7 +82,7 @@ export async function putFile(env: Env, input: PutFileInput): Promise<R2Object> 
 
   const result = await storage.putFile(input.key, withKnownLength(input.body, input.size), {
     contentType: input.contentType,
-    customMetadata: objectMetadata({ thumbnail: input.thumbnail }),
+    customMetadata: objectMetadata({ customMetadata: input.customMetadata, thumbnail: input.thumbnail }),
     mtime: input.mtime,
     onlyIf: input.onlyIf,
   })
@@ -163,6 +172,8 @@ export interface CreateMultipartInput {
   contentType?: string
   mtime?: number
   thumbnail?: string
+  /** Extra customMetadata (see PutFileInput.customMetadata). */
+  customMetadata?: Record<string, string>
   /** Default true. */
   ensureParents?: boolean
 }

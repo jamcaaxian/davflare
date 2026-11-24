@@ -15,7 +15,10 @@
  *   DELETE /api/upload?path=<file key>&uploadId=                    → 204 (idempotent)
  *
  * v2 additions: header `X-File-Mtime` (ms since epoch) is stored as customMetadata.mtime on single
- * uploads and on multipart create. Parent folders are created as needed.
+ * uploads and on multipart create. Parent folders are created as needed. Bodies stream into R2; a
+ * raw body without Content-Length is accepted. Creating a multipart upload onto an existing folder
+ * is a 409. Multipart failures keep the legacy 400 status; the JSON error `code` tells them apart
+ * (`upload_not_found` = start over).
  */
 
 export interface UploadResponse {

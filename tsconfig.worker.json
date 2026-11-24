@@ -21,7 +21,9 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@shared/*": ["./shared/*"]
+      "@shared/*": ["./shared/*"],
+      // xmldom typings reference lib.dom; see worker/types/xmldom.d.ts
+      "@xmldom/xmldom": ["./worker/types/xmldom.d.ts"]
     }
   },
   "include": ["worker", "shared", "worker-configuration.d.ts"]
