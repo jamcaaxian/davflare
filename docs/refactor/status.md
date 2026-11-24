@@ -82,7 +82,6 @@ The original per-slice briefs are in this file's previous version: `git show 787
 - Photos: EXIF backfill for photo-index entries written before the 2b media fix (taken date missing).
 - UI: toast overlaps the selection bar on narrow desktop widths; usage refreshes hourly (show "updated …").
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
-- `scripts/run-e2e.sh` occasionally stops early (185 of 232 assertions) — find which section aborts.
 
 ## Environment notes
 
