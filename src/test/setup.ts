@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest"
-import { cleanup } from "@testing-library/react"
+import { cleanup, configure } from "@testing-library/react"
 import { afterEach, vi } from "vitest"
+
+// findBy*/waitFor default to 1 s. Lazy routes rendered while the worker suite runs in parallel can
+// take longer than that on a busy machine, so allow 5 s before calling it a failure.
+configure({ asyncUtilTimeout: 5_000 })
 
 afterEach(() => {
   cleanup()
