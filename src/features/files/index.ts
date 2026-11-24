@@ -6,6 +6,7 @@ export { folderQueryKey, folderQueryOptions, useFolder, mergeListPages } from ".
 export { sortItems, modifiedAt } from "./sort"
 export { FileIcon, FolderGlyph, KIND_LABELS } from "./components/FileIcon"
 export { ItemRow, ItemRowGroup } from "./components/ItemRow"
+export { SelectionBar } from "./components/SelectionBar"
 
 /** Shell mounts. */
 export { FilesHost } from "./FilesHost"
