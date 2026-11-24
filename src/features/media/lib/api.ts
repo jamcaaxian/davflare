@@ -4,6 +4,7 @@ import {
   THUMB_SOURCE_HEADER,
   THUMB_WIDTH_HEADER,
   unquoteEtag,
+  type ThumbGenerateResponse,
   type ThumbSize,
 } from "@shared/api/thumbs"
 import { encodeKeyForUrl } from "@shared/paths"
@@ -47,6 +48,15 @@ export const mediaApi = {
         [THUMB_HEIGHT_HEADER]: String(meta.height),
         [THUMB_SOURCE_HEADER]: encodeURIComponent(meta.source),
       },
+    })
+  },
+
+  /** Both sizes built on the server (Cloudflare Images); errors mean "build them here instead". */
+  generateThumbs(key: string, etag: string, signal?: AbortSignal) {
+    return apiJson<ThumbGenerateResponse>("/api/thumbs/generate", {
+      method: "POST",
+      json: { key, etag: unquoteEtag(etag) },
+      signal,
     })
   },
 

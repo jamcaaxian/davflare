@@ -1,5 +1,6 @@
 import type { MediaInfo } from "@shared/api/photos"
 import { PHOTO_META_VERSION } from "@shared/api/photos"
+import type { PixelDimensions } from "@shared/api/thumbs"
 import { basename, parentKey } from "@shared/paths"
 
 import { getApiConfig } from "@/lib/api"
@@ -33,6 +34,21 @@ export function refreshStaleExif(source: ExifRefreshSource): void {
   seen.add(source.etag)
   waiting.push(source)
   void pump()
+}
+
+/**
+ * Thumbnails the server just built: record the photo's size at once, then its EXIF (capture date,
+ * camera) through the same one-at-a-time Range reader. Embed mode cannot authenticate that reader,
+ * so its entry is written without `v` — the web app reads the EXIF later.
+ */
+export function recordServerThumbnail(source: { key: string; etag: string; display: PixelDimensions }): void {
+  const media = { w: source.display.width, h: source.display.height }
+  learnMedia(source.etag, media)
+  if (getApiConfig().mode !== "web") {
+    queuePhotoMeta(parentKey(source.key), basename(source.key), { etag: source.etag, ...media })
+    return
+  }
+  refreshStaleExif({ key: source.key, etag: source.etag, media: { ...media, exifStale: true } })
 }
 
 async function pump(): Promise<void> {
