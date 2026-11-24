@@ -102,3 +102,25 @@ describe("PhotoTile", () => {
     expect(formatDuration(3_725_000)).toBe("1:02:05")
   })
 })
+
+describe("FileThumbnail request loop (regression)", () => {
+  afterEach(() => {
+    vi.mocked(queue.requestThumbnail).mockImplementation(() => () => undefined)
+    resetThumbStore()
+  })
+
+  it("requests a queued thumbnail once although requesting changes its status", async () => {
+    const request = vi.mocked(queue.requestThumbnail)
+    request.mockClear()
+    // Mirror the real queue: requesting marks the job pending; releasing a job that has not
+    // started yet puts it back to unknown. The guard keeps a regression from hanging the suite.
+    request.mockImplementation((source) => {
+      if (request.mock.calls.length > 20) return () => undefined
+      setThumb(source.etag, { status: "pending" })
+      return () => setThumb(source.etag, { status: "unknown" })
+    })
+    render(<FileThumbnail item={item()} size="grid" fallback={<span>icon</span>} />)
+    await act(async () => {})
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+})

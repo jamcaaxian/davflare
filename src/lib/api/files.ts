@@ -60,9 +60,17 @@ export const filesApi = {
     return apiJson<BackupResponse>("/api/backup", { method: "POST", query: { path } })
   },
 
-  search(params: { q: string; limit?: number; cursor?: string; prefix?: string; signal?: AbortSignal }) {
-    const { signal, ...query } = params
-    return apiJson<SearchResponse>("/api/search", { query: { ...query, match: "name" }, signal })
+  /** `match` defaults to `filename` (substring of the file name, what the search box wants). */
+  search(params: {
+    q: string
+    limit?: number
+    cursor?: string
+    prefix?: string
+    match?: "name" | "filename"
+    signal?: AbortSignal
+  }) {
+    const { signal, match = "filename", ...query } = params
+    return apiJson<SearchResponse>("/api/search", { query: { ...query, match }, signal })
   },
 
   counts(paths: string[]) {

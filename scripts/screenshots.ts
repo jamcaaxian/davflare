@@ -44,7 +44,7 @@ function devVars(): Record<string, string> {
 const vars = devVars()
 const USERNAME = vars.WEBDAV_USERNAME ?? "admin"
 const PASSWORD = vars.WEBDAV_PASSWORD ?? "password"
-/** R2 bucket name from wrangler.jsonc (local state is keyed by it). */
+/** R2 bucket name from wrangler.jsonc (local state is keyed by it; R2 buckets cannot be renamed). */
 const BUCKET = "davflare-photo"
 
 /** The dev server reloads the Worker when its code changes; retry transient socket errors. */
