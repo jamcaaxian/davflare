@@ -19,6 +19,4 @@ export * from "./collect"
 export * from "./images"
 export * from "./passkeys"
 export * from "./setup"
-
-// Domains added by their slices (one file each, re-exported here):
-//   mcp.ts       — POST /mcp tool names/arguments                       (slice: mcp/setup)
+export * from "./mcp"
