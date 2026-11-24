@@ -133,7 +133,8 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
     controls.reset(false)
   }, [stage.width, stage.height, controls])
 
-  const best = needOriginal && original === "loaded" ? originalSrc : view === "loaded" ? viewSrc : grid === "loaded" ? gridSrc : null
+  // The closing flight lands in a small tile: the 1920 px rendition is plenty and already decoded.
+  const flightSrc = view === "loaded" ? viewSrc : needOriginal && original === "loaded" ? originalSrc : grid === "loaded" ? gridSrc : null
   React.useEffect(() => {
     if (!current) return
     handleRef({
@@ -142,11 +143,11 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
       resetZoom: () => controls.reset(),
       flight: () => {
         const node = targetRef.current
-        return node && best ? { rect: node.getBoundingClientRect(), src: best, aspect } : null
+        return node && flightSrc ? { rect: node.getBoundingClientRect(), src: flightSrc, aspect } : null
       },
     })
     return () => handleRef(null)
-  }, [current, controls, best, aspect, handleRef])
+  }, [current, controls, flightSrc, aspect, handleRef])
 
   const learn = (image: HTMLImageElement) => {
     const { naturalWidth: w, naturalHeight: h } = image

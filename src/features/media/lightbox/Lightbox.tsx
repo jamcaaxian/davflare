@@ -445,7 +445,8 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
           src: picture.src,
           from: { image: imageRect, clip: intersect(imageRect, stageRect) ?? imageRect, radius: 0 },
           to: { image: coverImageRect(tile, picture.aspect), clip: tile, radius: origin.radius },
-          base: { width: imageRect.width, height: imageRect.height },
+          // A zoomed photo can be many screens large: size the element at fit, scale it up instead.
+          base: fitImageRect(stageRect, picture.aspect),
         },
         (p) => {
           backdrop.style.opacity = String(startOpacity * (1 - p))
