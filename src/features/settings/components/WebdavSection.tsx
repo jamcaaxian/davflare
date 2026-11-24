@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { configQueryOptions } from "@/lib/config"
+import { appOrigin } from "@/lib/paths"
 import { useT } from "@/lib/i18n"
 
 import { tokenWizard } from "../index"
@@ -28,7 +29,7 @@ export function WebdavSection() {
   const t = useT()
   const localize = useLocalized()
   const config = useQuery(configQueryOptions())
-  const url = webdavEndpoint(window.location.origin)
+  const url = webdavEndpoint(appOrigin())
   const username = config.data?.username ?? ""
   const vars = { url, username: username || "admin" }
 

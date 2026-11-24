@@ -27,6 +27,7 @@ import { fileUrl } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
 import { languageOf, tokenize, type Token, type TokenKind } from "./highlight"
+import { hydrateEmbeddedImages } from "./embedded-images"
 import { SlideMessage } from "./SlideMessage"
 import { lineCount, loadText, saveText, SaveConflictError, TEXT_PREVIEW_MAX_BYTES } from "./text-file"
 import type { SlideProps } from "./types"
@@ -126,7 +127,10 @@ function useMarkdown(enabled: boolean): MarkdownModule | null {
 function MarkdownView({ module, text, folder }: { module: MarkdownModule; text: string; folder: string }) {
   const html = React.useMemo(() => module.renderMarkdown(text, { resolve: (path) => resolveRelative(folder, path) }), [module, text, folder])
   // Sanitised: markdown-it with html:false, then an allowlist pass (./markdown.ts).
-  return <div className={PROSE} dangerouslySetInnerHTML={{ __html: html }} />
+  const ref = React.useRef<HTMLDivElement>(null)
+  // Embedded in the extension, <img> cannot send Authorization: swap drive images for blobs.
+  React.useEffect(() => (ref.current ? hydrateEmbeddedImages(ref.current) : undefined), [html])
+  return <div ref={ref} className={PROSE} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 const PROSE = cn(

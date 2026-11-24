@@ -2,6 +2,7 @@ import type { PhotoMetaEntry } from "@shared/api/photos"
 import { mediaKindOf, PHOTO_META_VERSION } from "@shared/api/photos"
 import { basename, parentKey } from "@shared/paths"
 
+import { getApiConfig } from "@/lib/api"
 import { fileUrl } from "@/lib/paths"
 
 import { mediaApi } from "./api"
@@ -39,6 +40,8 @@ export class UnsupportedMediaError extends Error {
 
 /** Larger originals are not downloaded just to make a thumbnail. */
 export const MAX_REMOTE_IMAGE_BYTES = 80 * 1024 * 1024
+/** Embedded videos are downloaded whole to get a poster frame: skip the huge ones. */
+const MAX_REMOTE_VIDEO_BYTES = 150 * 1024 * 1024
 
 /* —— Worker client ————————————————————————————————————————————————————————————— */
 
@@ -121,7 +124,13 @@ async function generateImage(source: ThumbSource, signal?: AbortSignal): Promise
 }
 
 async function generateVideo(source: ThumbSource, signal?: AbortSignal): Promise<GeneratedThumbs> {
-  const local = source.file ? URL.createObjectURL(source.file) : null
+  // Embedded in the extension a bare <video src> cannot send Authorization: fetch the bytes instead.
+  let file = source.file
+  if (!file && getApiConfig().mode === "embed") {
+    if (source.size > MAX_REMOTE_VIDEO_BYTES) throw new UnsupportedMediaError("too large to download")
+    file = await (await mediaApi.original(source.key, signal)).blob()
+  }
+  const local = file ? URL.createObjectURL(file) : null
   try {
     const frame = await captureVideoFrame(local ?? fileUrl(source.key), signal)
     const rendered = await render(frame.blob, { width: frame.width, height: frame.height })

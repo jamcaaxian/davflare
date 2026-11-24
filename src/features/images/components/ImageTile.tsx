@@ -9,8 +9,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useMediaSrc } from "@/features/media"
 import { copyText } from "@/features/shares"
 import { formatBytes } from "@/lib/format"
+import { getApiConfig } from "@/lib/api"
 import { useLocale, useT, type MessageKey } from "@/lib/i18n"
 
 import { imageRawUrl } from "../api"
@@ -59,6 +61,8 @@ export const ImageTile = React.memo(function ImageTile({
   const locale = useLocale()
   const [broken, setBroken] = React.useState(false)
   const hasUrl = image.url !== null
+  const embedded = getApiConfig().mode === "embed"
+  const rawSrc = useMediaSrc(imageRawUrl(image.id))
 
   function copy(kind: SnippetKind) {
     const text = imageSnippet(image, kind)
@@ -69,8 +73,8 @@ export const ImageTile = React.memo(function ImageTile({
     <li data-testid="image-tile" className="group/tile mb-4 break-inside-avoid">
       <div className="relative overflow-hidden rounded-3xl bg-tile shadow-card ring-1 ring-foreground/[0.04] transition-shadow duration-200 ease-out-strong dark:ring-foreground/[0.08] hover-device:hover:shadow-card-hover">
         <a
-          href={imageRawUrl(image.id)}
-          target="_blank"
+          href={embedded ? undefined : imageRawUrl(image.id)}
+          target={embedded ? undefined : "_blank"}
           rel="noopener noreferrer"
           aria-label={`${t("images.open")}: ${image.name}`}
           className="block outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
@@ -81,7 +85,7 @@ export const ImageTile = React.memo(function ImageTile({
             </span>
           ) : (
             <img
-              src={imageRawUrl(image.id)}
+              src={rawSrc ?? undefined}
               alt={image.name}
               loading="lazy"
               decoding="async"

@@ -1,3 +1,4 @@
+import { embedMessages } from "@/embed/i18n"
 import { authMessages } from "@/features/auth/i18n"
 import { filesMessages } from "@/features/files/i18n"
 import { imagesMessages } from "@/features/images/i18n"
@@ -36,6 +37,7 @@ export const catalog = {
   settings: settingsMessages,
   playground: playgroundMessages,
   search: searchMessages,
+  embed: embedMessages,
 } as const
 
 declare module "../lib/i18n/core" {

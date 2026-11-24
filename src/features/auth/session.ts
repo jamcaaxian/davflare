@@ -7,7 +7,7 @@ import {
 import { useNavigate } from "@tanstack/react-router"
 import type { LoginRequest, MeResponse } from "@shared/api"
 
-import { authApi } from "@/lib/api"
+import { authApi, getApiConfig } from "@/lib/api"
 
 import { upgradeLegacyCredentials } from "./legacy"
 
@@ -16,6 +16,8 @@ export const meQueryKey = ["me"] as const
 async function fetchSession(): Promise<MeResponse | null> {
   const me = await authApi.me()
   if (me) return me
+  // Embedded there is no cookie session to upgrade to: the extension's credentials are the truth.
+  if (getApiConfig().mode === "embed") return null
   return (await upgradeLegacyCredentials()) ? authApi.me() : null
 }
 
@@ -53,11 +55,13 @@ export function useSignOut() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   return useMutation({
-    mutationFn: () => authApi.logout(),
+    // Embedded the Basic credentials are the only "session": signing out is clearing them (the host
+    // watches `["me"]` going null), there is no cookie to revoke and no /login route to show.
+    mutationFn: () => (getApiConfig().mode === "embed" ? Promise.resolve() : authApi.logout()),
     onSettled: async () => {
       queryClient.clear()
       queryClient.setQueryData(meQueryOptions().queryKey, null)
-      await navigate({ to: "/login", search: { redirect: undefined } })
+      if (getApiConfig().mode !== "embed") await navigate({ to: "/login", search: { redirect: undefined } })
     },
   })
 }

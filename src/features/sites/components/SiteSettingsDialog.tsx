@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { isApiError } from "@/lib/api"
+import { appOrigin } from "@/lib/paths"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -143,7 +144,7 @@ function SettingsBody({
   const problem = hostnameProblem(hostname, sitesHost)
   const patch = configPatch(site, { spa, password, clearPassword, hostname })
   const canSave = patch !== null && !problem && !update.isPending
-  const appHost = typeof window === "undefined" ? "" : window.location.hostname
+  const appHost = typeof window === "undefined" ? "" : new URL(appOrigin()).hostname
 
   async function save() {
     if (!patch || problem) return

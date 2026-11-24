@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { isApiError, tokensApi } from "@/lib/api"
+import { appOrigin } from "@/lib/paths"
 import { configQueryOptions } from "@/lib/config"
 import { useT, type MessageKey } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -178,7 +179,7 @@ export function TokenWizard() {
     create.mutate()
   }
 
-  const origin = window.location.origin
+  const origin = appOrigin()
   const username = config.data?.username ?? ""
   const isDevice = created?.scopes.includes("webdav") ?? false
   const qrValue = created

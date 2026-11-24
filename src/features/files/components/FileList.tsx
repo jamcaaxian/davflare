@@ -4,6 +4,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 
 import { useScrollContainer } from "@/components/scroll-container"
 import { FileThumbnail } from "@/features/media"
+import { getApiConfig } from "@/lib/api"
 import { fileKind, isVisualMedia } from "@/lib/file-kind"
 import { formatBytes, formatDateTime, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT, type MessageKey } from "@/lib/i18n"
@@ -163,7 +164,7 @@ const FileRow = React.memo(function FileRow({
       onDragStart={(event) => interaction?.onDragStart(item, event)}
       onDragEnd={() => interaction?.onDragEnd()}
       onAuxClick={(event) => {
-        if (event.button === 1 && item.isDir) window.open(`/files/${encodeKeyForUrl(item.key)}`, "_blank", "noopener")
+        if (event.button === 1 && item.isDir && getApiConfig().mode !== "embed") window.open(`/files/${encodeKeyForUrl(item.key)}`, "_blank", "noopener")
       }}
       {...dropHandlers}
       className={cn(
