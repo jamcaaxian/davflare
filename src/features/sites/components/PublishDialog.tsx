@@ -394,7 +394,9 @@ function PublishBody({
       <DialogHeader className="flex-row items-center gap-3.5">
         <KindTile kind={siteKindOf(kind)} className="size-10" />
         <div className="min-w-0 space-y-0.5 pr-6">
-          <DialogTitle className="truncate">{t(meta.action)}</DialogTitle>
+          <DialogTitle className="leading-snug text-balance break-words">
+            {t(meta.action)}
+          </DialogTitle>
           <DialogDescription>{t(meta.blurb)}</DialogDescription>
         </div>
       </DialogHeader>
@@ -429,192 +431,202 @@ function PublishBody({
           <SourceSummary
             folder={inputs.folder}
             line={sourceLine}
-            ignored={plan.ignored}
+            ignored={inputs.folder ? 0 : plan.ignored}
             loading={inputs.loading || (docsEnabled && prepared.isPending)}
             onClear={pageLevel && !running ? () => setPicked(null) : undefined}
           />
         ) : null}
 
-        {rootFolder && (kind === "site" || kind === "dir") ? (
-          <p className="text-[0.8125rem] text-destructive" role="alert">
-            {t("sites.rootNotAllowed")}
-          </p>
-        ) : null}
-        {inputs.failed ? (
-          <Alert variant="destructive">
-            <AlertTriangleIcon />
-            <AlertTitle>{t("sites.listingFailed")}</AlertTitle>
-            <AlertDescription>
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto p-0"
-                onClick={inputs.retry}
+        {showFolderPicker ? null : (
+          <>
+            {rootFolder && (kind === "site" || kind === "dir") ? (
+              <p className="text-[0.8125rem] text-destructive" role="alert">
+                {t("sites.rootNotAllowed")}
+              </p>
+            ) : null}
+            {inputs.failed ? (
+              <Alert variant="destructive">
+                <AlertTriangleIcon />
+                <AlertTitle>{t("sites.listingFailed")}</AlertTitle>
+                <AlertDescription>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0"
+                    onClick={inputs.retry}
+                  >
+                    {t("common.retry")}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {prepared.isError ? (
+              <Alert variant="destructive">
+                <AlertTriangleIcon />
+                <AlertTitle>{t("sites.docsReadFailed")}</AlertTitle>
+                <AlertDescription>
+                  {prepared.error instanceof Error
+                    ? prepared.error.message
+                    : t("common.unknownError")}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {issue && hasSource && !inputs.loading && kind !== "nav" ? (
+              <Alert variant="destructive" data-testid="publish-issue">
+                <AlertTriangleIcon />
+                <AlertDescription>
+                  {limitText(t, kind, issue, locale)}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {kind === "docs" && preparedDocs && !docsProblem ? (
+              <DocsNotes prepared={preparedDocs} />
+            ) : null}
+
+            {kind === "nav" ? (
+              <Field
+                data-invalid={
+                  nav.badLines.length > 0 || nav.tooMany ? true : undefined
+                }
               >
-                {t("common.retry")}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {prepared.isError ? (
-          <Alert variant="destructive">
-            <AlertTriangleIcon />
-            <AlertTitle>{t("sites.docsReadFailed")}</AlertTitle>
-            <AlertDescription>
-              {prepared.error instanceof Error
-                ? prepared.error.message
-                : t("common.unknownError")}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {issue && hasSource && !inputs.loading && kind !== "nav" ? (
-          <Alert variant="destructive" data-testid="publish-issue">
-            <AlertTriangleIcon />
-            <AlertDescription>
-              {limitText(t, kind, issue, locale)}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {kind === "docs" && preparedDocs && !docsProblem ? (
-          <DocsNotes prepared={preparedDocs} />
-        ) : null}
-
-        {kind === "nav" ? (
-          <Field
-            data-invalid={
-              nav.badLines.length > 0 || nav.tooMany ? true : undefined
-            }
-          >
-            <FieldLabel htmlFor="nav-text">{t("sites.navLinks")}</FieldLabel>
-            <Textarea
-              id="nav-text"
-              value={navText}
-              onChange={(event) => setNavText(event.target.value)}
-              rows={7}
-              placeholder={t("sites.navPlaceholder")}
-              disabled={running}
-              spellCheck={false}
-              className="min-h-36 numeric text-[0.8125rem]"
-            />
-            <FieldDescription>
-              {nav.badLines.length > 0
-                ? t("sites.navBadLines", {
-                    lines: nav.badLines.slice(0, 6).join(", "),
-                  })
-                : nav.tooMany
-                  ? t("sites.navTooMany")
-                  : nav.count > 0
-                    ? t("sites.navCount", {
-                        count: nav.count,
-                        groups: nav.groups.length,
+                <FieldLabel htmlFor="nav-text">
+                  {t("sites.navLinks")}
+                </FieldLabel>
+                <Textarea
+                  id="nav-text"
+                  value={navText}
+                  onChange={(event) => setNavText(event.target.value)}
+                  rows={7}
+                  placeholder={t("sites.navPlaceholder")}
+                  disabled={running}
+                  spellCheck={false}
+                  className="min-h-36 numeric text-[0.8125rem]"
+                />
+                <FieldDescription>
+                  {nav.badLines.length > 0
+                    ? t("sites.navBadLines", {
+                        lines: nav.badLines.slice(0, 6).join(", "),
                       })
-                    : t("sites.navFormat")}
-            </FieldDescription>
-          </Field>
-        ) : null}
+                    : nav.tooMany
+                      ? t("sites.navTooMany")
+                      : nav.count > 0
+                        ? t("sites.navCount", {
+                            count: nav.count,
+                            groups: nav.groups.length,
+                          })
+                        : t("sites.navFormat")}
+                </FieldDescription>
+              </Field>
+            ) : null}
 
-        <SlugField
-          id="publish-slug"
-          value={slug}
-          onChange={(value) => setSlugEdit(value)}
-          status={status}
-          sitesHost={sitesHost}
-          disabled={running}
-        />
-
-        {kind !== "site" ? (
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-            <Field>
-              <FieldLabel htmlFor="publish-title">
-                {t("sites.titleLabel")}
-              </FieldLabel>
-              <Input
-                id="publish-title"
-                value={title}
-                onChange={(event) => setTitleEdit(event.target.value)}
-                maxLength={200}
-                disabled={running}
-              />
-            </Field>
-            <Field>
-              <FieldLabel id="publish-lang-label">
-                {t("sites.langLabel")}
-              </FieldLabel>
-              <ChoiceChips
-                value={lang}
-                onValueChange={setLang}
-                label={t("sites.langLabel")}
-                options={[
-                  { value: "zh", label: t("sites.langZh") },
-                  { value: "en", label: t("sites.langEn") },
-                ]}
-              />
-            </Field>
-          </div>
-        ) : null}
-
-        {kind === "podcast" ? (
-          <Field>
-            <FieldLabel htmlFor="publish-description">
-              {t("sites.descriptionLabel")}
-            </FieldLabel>
-            <Textarea
-              id="publish-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={2}
-              maxLength={1000}
-              disabled={running}
-              placeholder={t("sites.descriptionPlaceholder")}
-            />
-          </Field>
-        ) : null}
-
-        {kind === "album" ? (
-          <Field orientation="horizontal">
-            <Checkbox
-              id="publish-originals"
-              checked={includeOriginals}
-              onCheckedChange={(value) => setIncludeOriginals(value === true)}
+            <SlugField
+              id="publish-slug"
+              value={slug}
+              onChange={(value) => setSlugEdit(value)}
+              status={status}
+              sitesHost={sitesHost}
               disabled={running}
             />
-            <FieldContent>
-              <FieldLabel htmlFor="publish-originals">
-                {t("sites.originalsLabel")}
-              </FieldLabel>
-              <FieldDescription>{t("sites.originalsHint")}</FieldDescription>
-            </FieldContent>
-          </Field>
-        ) : null}
 
-        {kind === "downloads" && plan.readme ? (
-          <Field orientation="horizontal">
-            <Checkbox
-              id="publish-readme"
-              checked={useReadme}
-              onCheckedChange={(value) => setUseReadme(value === true)}
-              disabled={running}
-            />
-            <FieldContent>
-              <FieldLabel htmlFor="publish-readme">
-                {t("sites.readmeLabel", { name: plan.readme.name })}
-              </FieldLabel>
-              <FieldDescription>{t("sites.readmeHint")}</FieldDescription>
-            </FieldContent>
-          </Field>
-        ) : null}
+            {kind !== "site" ? (
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                <Field>
+                  <FieldLabel htmlFor="publish-title">
+                    {t("sites.titleLabel")}
+                  </FieldLabel>
+                  <Input
+                    id="publish-title"
+                    value={title}
+                    onChange={(event) => setTitleEdit(event.target.value)}
+                    maxLength={200}
+                    disabled={running}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel id="publish-lang-label">
+                    {t("sites.langLabel")}
+                  </FieldLabel>
+                  <ChoiceChips
+                    value={lang}
+                    onValueChange={setLang}
+                    label={t("sites.langLabel")}
+                    options={[
+                      { value: "zh", label: t("sites.langZh") },
+                      { value: "en", label: t("sites.langEn") },
+                    ]}
+                  />
+                </Field>
+              </div>
+            ) : null}
 
-        {stagedKind ? (
-          <StagedProgress state={staged} label={progressLabel} />
-        ) : null}
+            {kind === "podcast" ? (
+              <Field>
+                <FieldLabel htmlFor="publish-description">
+                  {t("sites.descriptionLabel")}
+                </FieldLabel>
+                <Textarea
+                  id="publish-description"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  rows={2}
+                  maxLength={1000}
+                  disabled={running}
+                  placeholder={t("sites.descriptionPlaceholder")}
+                />
+              </Field>
+            ) : null}
 
-        {error ? (
-          <Alert variant="destructive" data-testid="publish-error">
-            <AlertTriangleIcon />
-            <AlertTitle>{t("sites.publishFailed")}</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
+            {kind === "album" ? (
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="publish-originals"
+                  checked={includeOriginals}
+                  onCheckedChange={(value) =>
+                    setIncludeOriginals(value === true)
+                  }
+                  disabled={running}
+                />
+                <FieldContent>
+                  <FieldLabel htmlFor="publish-originals">
+                    {t("sites.originalsLabel")}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t("sites.originalsHint")}
+                  </FieldDescription>
+                </FieldContent>
+              </Field>
+            ) : null}
+
+            {kind === "downloads" && plan.readme ? (
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="publish-readme"
+                  checked={useReadme}
+                  onCheckedChange={(value) => setUseReadme(value === true)}
+                  disabled={running}
+                />
+                <FieldContent>
+                  <FieldLabel htmlFor="publish-readme">
+                    {t("sites.readmeLabel", { name: plan.readme.name })}
+                  </FieldLabel>
+                  <FieldDescription>{t("sites.readmeHint")}</FieldDescription>
+                </FieldContent>
+              </Field>
+            ) : null}
+
+            {stagedKind ? (
+              <StagedProgress state={staged} label={progressLabel} />
+            ) : null}
+
+            {error ? (
+              <Alert variant="destructive" data-testid="publish-error">
+                <AlertTriangleIcon />
+                <AlertTitle>{t("sites.publishFailed")}</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+          </>
+        )}
 
         <DialogFooter>
           {isActive(staged) ? (

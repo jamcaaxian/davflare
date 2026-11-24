@@ -163,7 +163,7 @@ function SettingsBody({
           <SlidersHorizontalIcon className="size-5" />
         </span>
         <div className="min-w-0 space-y-0.5 pr-6">
-          <DialogTitle className="truncate">
+          <DialogTitle className="leading-snug text-balance break-words">
             {t("sites.settingsTitle", { slug: site.slug })}
           </DialogTitle>
           <DialogDescription>

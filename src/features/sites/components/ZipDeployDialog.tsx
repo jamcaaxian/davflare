@@ -172,7 +172,7 @@ function ZipDeployBody({
           <ArchiveRestoreIcon className="size-5" />
         </span>
         <div className="min-w-0 space-y-0.5 pr-6">
-          <DialogTitle className="truncate">
+          <DialogTitle className="leading-snug text-balance break-words">
             {fixedSlug
               ? t("sites.zipTitleFor", { slug: fixedSlug })
               : t("sites.zipTitle")}
