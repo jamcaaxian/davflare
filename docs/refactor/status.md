@@ -39,7 +39,8 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 4a | MCP backend (`/mcp`, 25 tools, agents pull/push, protocol 2024-11-05…2025-11-25) + `/playground` | deployed 2026-11-24 (version 66d46c5c); e2e 232/232 |
 | 4b | Sites UI (sites page, settings/delete, publish dialogs for all 8 kinds incl. staged dir/docs, zip deploy, file actions + ⌘K) | deployed 2026-11-24 (version c385c28c) |
 | perf | Server-side thumbnails (Images binding, `POST /api/thumbs/generate`), edge-cached thumbnail reads | deployed 2026-11-24 (version 4c75a891) |
-| 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
+| 5a | Extension embed (`extension/drive/drive.js`) | in progress (`slice/embed`) |
+| 5b | Polish, bundle splitting, docs, remove `legacy/`, CI | |
 
 ## Branches
 
@@ -47,8 +48,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
 | `refactor/v2` | phases 1–4b + perf merged (HEAD cc728e0 + docs). `tsc -b` clean, 780 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
+| `slice/embed` | phase 5a in progress (worktree `.claude/worktrees/slice-embed`) |
 
-No open slice branches. Next: phase 5.
+Phase 5b (polish, docs, legacy removal) runs on `refactor/v2` directly.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
