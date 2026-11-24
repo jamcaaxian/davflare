@@ -51,9 +51,18 @@ export function QrCode({
       )}
     >
       {src ? (
-        <img src={src} width={size} height={size} alt={label} className="block rounded-xl" />
+        <img
+          src={src}
+          width={size}
+          height={size}
+          alt={label}
+          className="block rounded-xl"
+        />
       ) : (
-        <Skeleton className="rounded-xl bg-black/5" style={{ width: size, height: size }} />
+        <Skeleton
+          className="rounded-xl bg-black/5"
+          style={{ width: size, height: size }}
+        />
       )}
     </div>
   )

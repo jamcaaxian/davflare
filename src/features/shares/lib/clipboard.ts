@@ -3,7 +3,10 @@ import { toast } from "sonner"
 import { translate } from "@/lib/i18n"
 
 /** Copy text and confirm with a toast; falls back to a hidden textarea where the API is missing. */
-export async function copyText(text: string, message: string = translate("common.copied")): Promise<boolean> {
+export async function copyText(
+  text: string,
+  message: string = translate("common.copied")
+): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
