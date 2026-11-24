@@ -33,8 +33,8 @@ The user asked for a deploy after every phase so they can use the new version ea
 | --- | --- | --- |
 | 1 | All backends (files, uploads, archive, trash, WebDAV, shares, collect, image host, sites, passkeys, setup), file browser v0, uploads/downloads | deployed 2026-11-24 (version cf483325) |
 | 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
-| 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4) |
-| 3a | Sharing UI (shares, requests, images, paste, trash) | in progress |
+| 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4); hotfixes ec92a014, f6a8dc13 (cross-request promise in `TtlCache` / share cookie key) |
+| 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4) |
 | 3b | Settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
 | 4 | Sites UI + MCP backend + playground | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
@@ -44,8 +44,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
-| `refactor/v2` | phase 1 merged (HEAD 5b4f775 + this doc). `tsc -b` clean, 471 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
-| `worktree-agent-a2ce65455d847b757` | sharing WIP (34cb685) — backend merged up to 9f3fc7d, frontend missing |
+| `refactor/v2` | phases 1–3a merged (HEAD 0c57fb4 + this doc). `tsc -b` clean, 601 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
 | `worktree-agent-ac2ae71c8e6258527` | settings WIP (9981a88) — backend merged up to bd2ec16, frontend in progress |
 
 Sites frontend has no branch yet (start from `refactor/v2`). MCP backend not started.
@@ -74,6 +73,16 @@ The original per-slice briefs are in this file's previous version: `git show 787
    (Pages → Workers: `wrangler secret put WEBDAV_USERNAME/WEBDAV_PASSWORD`, vars, move custom domains,
    `/setup` check); delete `legacy/`; CI green.
 6. Ask the user before pushing, deploying, or moving domains.
+
+## Known follow-ups
+
+- Backend: `trashRetentionDays` in `/api/config`; `isDir` on trash items (trash page infers folders today).
+- Files: export the current folder so the quick-paste command can default to it.
+- Embed mode: media/image preview through Basic auth + blobs.
+- Photos: EXIF backfill for photo-index entries written before the 2b media fix (taken date missing).
+- UI: toast overlaps the selection bar on narrow desktop widths; usage refreshes hourly (show "updated …").
+- Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
+- `scripts/run-e2e.sh` occasionally stops early (185 of 232 assertions) — find which section aborts.
 
 ## Environment notes
 
