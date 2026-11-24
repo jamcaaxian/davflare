@@ -36,6 +36,8 @@ export function mediaFor(index: PhotoIndexFile | null, name: string, etag: strin
   const media: MediaInfo = { w: entry.w, h: entry.h }
   if (entry.taken) media.taken = entry.taken
   if (entry.durationMs !== undefined) media.durationMs = entry.durationMs
+  // Early v2 builds never recorded EXIF; let the client read it once (videos have no EXIF to miss).
+  if (entry.v === undefined && !entry.taken && !entry.camera && entry.durationMs === undefined) media.exifStale = true
   return media
 }
 

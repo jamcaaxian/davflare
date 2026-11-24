@@ -65,7 +65,7 @@ export function usePhotos(prefix = "") {
         const item = photoToListItem(photo)
         // The server matches by content type too; `.ts` sources typed video/mp2t are not videos.
         if (!mediaKind(item)) continue
-        if (!item.media) {
+        if (!item.media || item.media.exifStale) {
           const media = knownMedia(unquoteEtag(photo.etag))
           if (media) item.media = media
         }

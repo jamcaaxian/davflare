@@ -71,6 +71,8 @@ export function sanitizeEntry(raw: unknown): PhotoMetaEntry | null {
   const h = finite(raw.h, 1, 100_000)
   if (!isThumbEtag(etag) || w === undefined || h === undefined) return null
   const entry: PhotoMetaEntry = { etag, w: Math.round(w), h: Math.round(h) }
+  const v = finite(raw.v, 1, 1000)
+  if (v !== undefined) entry.v = Math.round(v)
   const taken = isoDate(raw.taken)
   if (taken) entry.taken = taken
   const durationMs = finite(raw.durationMs, 0, 1e9)

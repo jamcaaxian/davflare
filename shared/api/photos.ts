@@ -22,11 +22,21 @@ export interface MediaInfo {
   taken?: string
   /** Video/audio duration. */
   durationMs?: number
+  /**
+   * The index entry predates reliable EXIF reading (no `v`) and carries no EXIF facts: viewers
+   * re-read the EXIF once (Range requests) and rewrite the entry with `v`.
+   */
+  exifStale?: true
 }
+
+/** Revision of the client pipeline that writes photo-index entries (2: EXIF read correctly). */
+export const PHOTO_META_VERSION = 2
 
 export interface PhotoMetaEntry extends MediaInfo {
   /** ETag (unquoted) of the object this entry describes; stale entries are ignored. */
   etag: string
+  /** `PHOTO_META_VERSION` of the writer; absent on entries written before EXIF was read correctly. */
+  v?: number
   camera?: string
   lens?: string
   iso?: number

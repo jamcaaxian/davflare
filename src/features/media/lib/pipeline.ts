@@ -1,5 +1,5 @@
 import type { PhotoMetaEntry } from "@shared/api/photos"
-import { mediaKindOf } from "@shared/api/photos"
+import { mediaKindOf, PHOTO_META_VERSION } from "@shared/api/photos"
 import { basename, parentKey } from "@shared/paths"
 
 import { fileUrl } from "@/lib/paths"
@@ -116,7 +116,7 @@ async function generateImage(source: ThumbSource, signal?: AbortSignal): Promise
   const display = size ?? { width: rendered.view.width, height: rendered.view.height }
   return {
     ...rendered,
-    entry: { etag: source.etag, w: display.width, h: display.height, ...exifToMeta(exif) },
+    entry: { etag: source.etag, w: display.width, h: display.height, ...exifToMeta(exif), v: PHOTO_META_VERSION },
   }
 }
 

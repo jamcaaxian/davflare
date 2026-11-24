@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 
 import { useInView, useMediaSrc } from "../lib/hooks"
 import { isThumbnailable } from "../lib/kinds"
+import { refreshStaleExif } from "../lib/exif-refresh"
 import { requestThumbnail } from "../lib/queue"
 import { learnAspect, setThumb, useThumb } from "../lib/thumb-store"
 
@@ -43,6 +44,12 @@ export const FileThumbnail = React.memo(function FileThumbnail({ item, size, fal
       { probe: !broken }
     )
   }, [wanted, etag, broken, item.key, item.contentType, item.size])
+
+  // Entries indexed before EXIF was read correctly get their capture date once they come into view.
+  const staleMedia = inView && etag !== null && item.media?.exifStale ? item.media : null
+  React.useEffect(() => {
+    if (staleMedia && etag) refreshStaleExif({ key: item.key, etag, media: staleMedia })
+  }, [staleMedia, etag, item.key])
 
   const remote = ready && etag ? (thumb.localUrl ?? thumbUrl(etag, size)) : null
   const src = useMediaSrc(remote)

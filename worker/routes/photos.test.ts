@@ -122,6 +122,22 @@ describe("POST /api/photos/meta", () => {
     expect(after.items.find((item) => item.key === "Trips/a.jpg")!.media).toBeUndefined()
   })
 
+  it("flags entries written before EXIF was read so the client re-reads them once", async () => {
+    const names = ["old.jpg", "fixed.jpg", "dated.jpg", "clip.mp4"]
+    const etags = await Promise.all(names.map((name) => seedPhoto(`Cam/${name}`)))
+    await meta("Cam", {
+      "old.jpg": { etag: etags[0], w: 4000, h: 3000 },
+      "fixed.jpg": { etag: etags[1], w: 4000, h: 3000, v: 2 },
+      "dated.jpg": { etag: etags[2], w: 4000, h: 3000, taken: "2024-05-01T18:30:00" },
+      "clip.mp4": { etag: etags[3], w: 1920, h: 1080, durationMs: 1000 },
+    })
+    const index = (await (await bucket().get(await photoIndexKey("Cam")))!.json()) as { entries: Record<string, { v?: number }> }
+    expect(index.entries["fixed.jpg"]!.v).toBe(2)
+    const { items } = await allPhotos()
+    const stale = Object.fromEntries(items.map((item) => [item.key, item.media?.exifStale === true]))
+    expect(stale).toEqual({ "Cam/old.jpg": true, "Cam/fixed.jpg": false, "Cam/dated.jpg": false, "Cam/clip.mp4": false })
+  })
+
   it("drops invalid entries and names", async () => {
     const etag = await seedPhoto("x/a.jpg")
     const res = await meta("x", {
