@@ -1,4 +1,5 @@
 import * as React from "react"
+import type { MediaInfo } from "@shared/api/photos"
 
 /**
  * Client-side knowledge about v2 thumbnails, keyed by the source's unquoted ETag:
@@ -99,6 +100,24 @@ export function knownAspect(etag: string): number | undefined {
   return aspects.get(etag)
 }
 
+/* —— Media facts learned this session (thumbnails generated here, index not refetched yet) ——— */
+
+const learnedMedia = new Map<string, MediaInfo>()
+
+/** Records what the pipeline found out (size, capture date) so open views can use it at once. */
+export function learnMedia(etag: string, info: MediaInfo): void {
+  learnedMedia.set(etag, info)
+  learnAspect(etag, info.w, info.h)
+  if (notifyScheduled) return
+  notifyScheduled = true
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(notifyAspects)
+  else setTimeout(notifyAspects, 16)
+}
+
+export function knownMedia(etag: string): MediaInfo | undefined {
+  return learnedMedia.get(etag)
+}
+
 export function useAspectVersion(): number {
   return React.useSyncExternalStore(
     React.useCallback((listener: () => void) => {
@@ -114,5 +133,6 @@ export function useAspectVersion(): number {
 export function resetThumbStore(): void {
   entries.clear()
   aspects.clear()
+  learnedMedia.clear()
   localOrder.length = 0
 }

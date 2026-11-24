@@ -95,3 +95,23 @@ export function useMediaSrc(url: string | null): string | null {
   }, [embed, url])
   return embed ? objectUrl : url
 }
+
+/* —— Media queries ————————————————————————————————————————————————————————————————— */
+
+/** Live `matchMedia` result (false without matchMedia). */
+export function useMediaQuery(query: string): boolean {
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      if (typeof window === "undefined" || !window.matchMedia) return () => undefined
+      const list = window.matchMedia(query)
+      list.addEventListener("change", onChange)
+      return () => list.removeEventListener("change", onChange)
+    },
+    [query]
+  )
+  return React.useSyncExternalStore(
+    subscribe,
+    () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false),
+    () => false
+  )
+}

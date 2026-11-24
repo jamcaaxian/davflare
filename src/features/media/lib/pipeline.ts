@@ -11,6 +11,7 @@ import { blobImageSize, orientedSize, type PixelSize } from "./image-size"
 import { browserDecodesHeic, isHeic, isRaw } from "./kinds"
 import { queuePhotoMeta } from "./meta-batcher"
 import { renderThumbs, type RenderedThumbs } from "./render"
+import { learnMedia } from "./thumb-store"
 import type { RenderRequest, RenderResponse } from "./thumb.worker"
 import { captureVideoFrame } from "./video-poster"
 
@@ -147,4 +148,6 @@ export async function storeThumbnails(source: ThumbSource, generated: GeneratedT
   await mediaApi.putThumb(source.etag, "grid", generated.grid.blob, { ...generated.grid, source: source.key }, signal)
   await mediaApi.putThumb(source.etag, "view", generated.view.blob, { ...generated.view, source: source.key }, signal)
   queuePhotoMeta(parentKey(source.key), basename(source.key), generated.entry)
+  const { w, h, taken, durationMs } = generated.entry
+  learnMedia(source.etag, { w, h, ...(taken ? { taken } : {}), ...(durationMs !== undefined ? { durationMs } : {}) })
 }
