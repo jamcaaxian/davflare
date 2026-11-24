@@ -12,21 +12,54 @@ vi.mock("@/components/page-chrome", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/page-chrome")>()),
   PageBreadcrumb: () => null,
 }))
-vi.mock("@/features/media", () => ({ FileThumbnail: ({ fallback }: { fallback: React.ReactNode }) => fallback }))
+vi.mock("@/features/media", () => ({
+  FileThumbnail: ({ fallback }: { fallback: React.ReactNode }) => fallback,
+}))
 
 const DAY = 86_400_000
-function share(name: string, expiresAt: string | null, over: Partial<ShareSummary> = {}): ShareSummary {
-  return { token: name, key: `Docs/${name}`, name, expiresAt, createdAt: "2026-11-01T00:00:00Z", url: `https://davflare.test/share/${name}`, extractCode: null, hasExtractCode: false, isDir: false, ...over }
+function share(
+  name: string,
+  expiresAt: string | null,
+  over: Partial<ShareSummary> = {}
+): ShareSummary {
+  return {
+    token: name,
+    key: `Docs/${name}`,
+    name,
+    expiresAt,
+    createdAt: "2026-11-01T00:00:00Z",
+    url: `https://davflare.test/share/${name}`,
+    extractCode: null,
+    hasExtractCode: false,
+    isDir: false,
+    ...over,
+  }
 }
 const soon = new Date(Date.now() + 3 * DAY + 3600_000).toISOString()
 const past = new Date(Date.now() - DAY).toISOString()
-const data = [share("report.pdf", soon, { extractCode: "k9m2" }), share("old.zip", past), share("Photos", null, { isDir: true })]
+const data = [
+  share("report.pdf", soon, { extractCode: "k9m2" }),
+  share("old.zip", past),
+  share("Photos", null, { isDir: true }),
+]
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe("SharesPage", () => {
   it("shows each link with its countdown, code and folder marker", async () => {
-    routeFetch({ "GET /api/shares": { json: data }, "GET /api/stat": { json: { key: "x", kind: "file", size: 1, etag: null, uploaded: null, contentType: "application/pdf" } } })
+    routeFetch({
+      "GET /api/shares": { json: data },
+      "GET /api/stat": {
+        json: {
+          key: "x",
+          kind: "file",
+          size: 1,
+          etag: null,
+          uploaded: null,
+          contentType: "application/pdf",
+        },
+      },
+    })
     renderWithProviders(<SharesPage />)
     const cards = await screen.findAllByTestId("share-card")
     expect(cards).toHaveLength(3)
@@ -39,7 +72,10 @@ describe("SharesPage", () => {
 
   it("filters by status and search", async () => {
     const user = userEvent.setup()
-    routeFetch({ "GET /api/shares": { json: data }, "GET /api/stat": { status: 404 } })
+    routeFetch({
+      "GET /api/shares": { json: data },
+      "GET /api/stat": { status: 404 },
+    })
     renderWithProviders(<SharesPage />)
     await screen.findAllByTestId("share-card")
 
@@ -62,7 +98,9 @@ describe("SharesPage", () => {
       "GET /api/shares": () => ({ json: remaining }),
       "GET /api/stat": { status: 404 },
       "DELETE /api/shares": (call) => {
-        remaining = remaining.filter((each) => each.token !== call.search.get("token"))
+        remaining = remaining.filter(
+          (each) => each.token !== call.search.get("token")
+        )
         return { status: 204 }
       },
     })
@@ -71,10 +109,20 @@ describe("SharesPage", () => {
     await user.click(within(cards[1]!).getByRole("button", { name: "Revoke" }))
     expect(api.find("DELETE", "/api/shares")).toHaveLength(0)
 
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Revoke" }))
-    await waitFor(() => expect(api.find("DELETE", "/api/shares")).toHaveLength(1))
-    expect(api.find("DELETE", "/api/shares")[0]!.search.get("token")).toBe("old.zip")
-    await waitFor(() => expect(screen.getAllByTestId("share-card")).toHaveLength(2))
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Revoke",
+      })
+    )
+    await waitFor(() =>
+      expect(api.find("DELETE", "/api/shares")).toHaveLength(1)
+    )
+    expect(api.find("DELETE", "/api/shares")[0]!.search.get("token")).toBe(
+      "old.zip"
+    )
+    await waitFor(() =>
+      expect(screen.getAllByTestId("share-card")).toHaveLength(2)
+    )
   })
 
   it("shows the empty state with guidance", async () => {
