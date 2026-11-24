@@ -10,6 +10,8 @@ import type { FileActionContext } from "@/lib/file-actions"
 export interface ItemInteraction {
   onClick: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
   onDoubleClick: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
+  /** Opens the item (folders navigate, files preview from `origin`). */
+  open: (item: ListItem, origin?: HTMLElement | null) => void
   /** The round check on a tile/row: toggles without modifiers. */
   onToggle: (item: ListItem) => void
   onFocus: (item: ListItem) => void
@@ -19,6 +21,8 @@ export interface ItemInteraction {
   menuContext: (item: ListItem) => FileActionContext
   /** Selects `item` alone unless it is already part of the selection (before a menu opens). */
   prepareMenu: (item: ListItem) => void
+  /** Touch menus (long-press, ⋯ on a phone) open the action sheet instead of a popup menu. */
+  openSheet: (item: ListItem) => void
   /** Drag only with a fine pointer; touch drags scroll. */
   canDrag: boolean
 }
@@ -39,11 +43,4 @@ export interface ItemFlags {
   cut?: boolean
   /** Touch selection mode: checks are always visible and taps toggle. */
   selecting?: boolean
-}
-
-/** Folder → direct child count (lazy, may be missing). */
-export const FolderCountsContext = React.createContext<Readonly<Record<string, number>>>({})
-
-export function useFolderCount(key: string): number | undefined {
-  return React.useContext(FolderCountsContext)[key]
 }

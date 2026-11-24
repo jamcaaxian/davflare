@@ -4,13 +4,16 @@ import type { ListItem } from "@shared/api"
 
 import { openPreview } from "@/features/media"
 import { enqueueUpload } from "@/features/transfers"
+import type { FileActionContext } from "@/lib/file-actions"
+import { intlLocale, translate, useLocale } from "@/lib/i18n"
+import { parentKey } from "@/lib/paths"
+
 import type { ItemInteraction } from "../components/browser-context"
-import type { NavHandle } from "../components/FileGrid"
 import { confirmDeletePermanently, openInspector, openNewFolderDialog, openRenameDialog } from "../components/dialogs/store"
+import { CLIPBOARD_MIME, clipboardPayload, clipboardText, namePastedFiles, resolvePaste } from "../model/clipboard"
 import { endItemDrag, startItemDrag, uploadCollected, useDragState } from "../model/drag"
 import { isExternalFileDrag, snapshotDrop } from "../model/drop"
-import { NAV_KEYS, navigateGrid, typeAheadMatch } from "../model/grid-nav"
-import { pastedFileName } from "../model/names"
+import { NAV_KEYS, navigateGrid, typeAheadMatch, type NavRow } from "../model/grid-nav"
 import { goToFolder, openItem } from "../model/navigation"
 import { pasteInto, trashItems } from "../model/operations"
 import type { ClipboardOp } from "../model/paste-plan"
@@ -19,14 +22,23 @@ import {
   clickSelect,
   marqueeSelection,
   moveTo,
+  orderedSelection,
   selectAll,
   selectOnly,
   toggleKey,
   type SelectionState,
 } from "../model/selection"
 import { useFileClipboard, useInspector } from "../model/stores"
-import { intlLocale, translate, useLocale } from "@/lib/i18n"
-import { parentKey } from "@/lib/paths"
+
+/** What keyboard navigation needs from the view on screen. */
+export interface NavHandle {
+  /** Rows of keys as laid out right now (may be computed on read). */
+  readonly layout: NavRow[]
+  /** Brings `key` into view (virtualised views mount it first). */
+  scrollToKey: (key: string) => void
+  /** Rows per screen, for PageUp/PageDown. */
+  readonly pageRows: number
+}
 
 /** Everything the browser's behaviours read; refreshed every render through a ref. */
 export interface BrowserModel {
@@ -51,8 +63,6 @@ export function useLatest<T>(value: T): React.RefObject<T> {
 
 /* ---------------------------------------------------------------------------------------------- */
 
-const CLIPBOARD_MIME = "application/x-davflare-clipboard"
-
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   return target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']")
@@ -61,7 +71,7 @@ function isEditable(target: EventTarget | null): boolean {
 /** An overlay (dialog, menu, drawer) owns the keyboard while it is open. */
 function overlayOpen(): boolean {
   return !!document.querySelector(
-    "[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='drawer-content'],[data-slot='command-dialog'],[role='menu']"
+    "[data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='drawer-content'],[role='menu']"
   )
 }
 
@@ -73,8 +83,8 @@ function inScope(container: HTMLElement | null): boolean {
   return !!container?.contains(active)
 }
 
-function focusItem(container: HTMLElement | null, key: string) {
-  // Two frames: the virtualiser mounts the row after scrolling to it.
+/** Moves DOM focus to an item (two frames: the virtualiser mounts the row after scrolling). */
+export function focusItem(container: HTMLElement | null, key: string) {
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       container?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true })
@@ -95,19 +105,24 @@ export function useItemInteractions(
     pointerType,
     selecting,
     setSelecting,
+    openSheet,
   }: {
     pointerType: React.RefObject<string>
     selecting: React.RefObject<boolean>
     setSelecting: (value: boolean) => void
+    openSheet: (item: ListItem) => void
   }
 ): ItemInteraction {
-  return React.useMemo<ItemInteraction>(
-    () => ({
+  return React.useMemo<ItemInteraction>(() => {
+    const open = (item: ListItem, origin?: HTMLElement | null) =>
+      openItem(item, { siblings: model.current.items, origin })
+    return {
       onClick(item, event) {
         const m = model.current
         if (pointerType.current === "touch") {
-          if (selecting.current) m.setSelection((state) => toggleKey(state, item.key))
-          else openItem(item, { siblings: m.items, origin: event.currentTarget })
+          // Selection mode ends by itself once nothing is selected any more.
+          if (selecting.current && m.selection.selected.size > 0) m.setSelection((state) => toggleKey(state, item.key))
+          else open(item, event.currentTarget)
           return
         }
         m.setSelection((state) =>
@@ -116,8 +131,9 @@ export function useItemInteractions(
       },
       onDoubleClick(item, event) {
         if (pointerType.current === "touch" || event.metaKey || event.ctrlKey || event.shiftKey) return
-        openItem(item, { siblings: model.current.items, origin: event.currentTarget })
+        open(item, event.currentTarget)
       },
+      open,
       onToggle(item) {
         model.current.setSelection((state) => toggleKey(state, item.key))
         if (pointerType.current === "touch") setSelecting(true)
@@ -141,14 +157,147 @@ export function useItemInteractions(
         const m = model.current
         if (!m.selection.selected.has(item.key)) m.setSelection((state) => selectOnly(state, item.key))
       },
+      openSheet,
       canDrag: finePointer(),
-    }),
-    [model, pointerType, selecting, setSelecting]
+    }
+  }, [model, pointerType, selecting, setSelecting, openSheet])
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Touch selection mode and the action sheet                                                      */
+
+export interface SheetState {
+  ctx: FileActionContext
+  open: boolean
+}
+
+/**
+ * Phones: a long-press selects the item (entering selection mode, where taps toggle) and opens the
+ * action sheet for the selection; ⋯ opens the sheet for one item without selecting it.
+ */
+export function useTouchSelection(model: React.RefObject<BrowserModel>) {
+  const [selecting, setSelecting] = React.useState(false)
+  const selectingRef = useLatest(selecting)
+  const [sheet, setSheet] = React.useState<SheetState | null>(null)
+
+  const openSheet = React.useCallback(
+    (item: ListItem) => {
+      const m = model.current
+      const items = m.selection.selected.has(item.key) ? m.selectedItems : [item]
+      setSheet({ ctx: { folder: m.folder, items, surface: "context" }, open: true })
+    },
+    [model]
   )
+
+  const onLongPress = React.useCallback(
+    (key: string) => {
+      const m = model.current
+      if (!m.byKey.has(key)) return
+      const next = m.selection.selected.has(key)
+        ? m.selection
+        : selectingRef.current && m.selection.selected.size > 0
+          ? toggleKey(m.selection, key)
+          : selectOnly(m.selection, key)
+      m.setSelection(next)
+      setSelecting(true)
+      const items = orderedSelection(next, m.order).map((each) => m.byKey.get(each)!)
+      setSheet({ ctx: { folder: m.folder, items, surface: "context" }, open: true })
+    },
+    [model, selectingRef]
+  )
+
+  const setSheetOpen = React.useCallback(
+    (open: boolean) => setSheet((current) => (current ? { ...current, open } : current)),
+    []
+  )
+
+  return { selecting, setSelecting, selectingRef, sheet, setSheetOpen, openSheet, onLongPress }
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Long-press on touch: haptic tick, then the item's menu (iOS never fires contextmenu).           */
+
+const LONG_PRESS_MS = 450
+const LONG_PRESS_SLOP = 10
+
+export function useLongPress(
+  containerRef: React.RefObject<HTMLElement | null>,
+  onLongPress: (key: string, element: HTMLElement) => void
+) {
+  const callback = useLatest(onLongPress)
+  React.useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    let timer: number | undefined
+    let start: { x: number; y: number } | null = null
+    let fired: HTMLElement | null = null
+
+    const cancel = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+      start = null
+    }
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return
+      const element = (event.target as HTMLElement).closest<HTMLElement>("[data-key]")
+      if (!element || (event.target as HTMLElement).closest("[data-no-long-press]")) return
+      fired = null
+      start = { x: event.clientX, y: event.clientY }
+      timer = window.setTimeout(() => {
+        timer = undefined
+        fired = element
+        navigator.vibrate?.(8)
+        callback.current(element.dataset.key!, element)
+      }, LONG_PRESS_MS)
+    }
+    const onMove = (event: PointerEvent) => {
+      if (!start) return
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_SLOP) cancel()
+    }
+    // The click that ends a long-press must not also open/toggle the item.
+    const onClick = (event: MouseEvent) => {
+      if (!fired) return
+      if (fired.contains(event.target as Node)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      fired = null
+    }
+    // Android fires its own contextmenu after a long-press; the sheet is already open.
+    const onContextMenu = (event: MouseEvent) => {
+      if (fired || timer !== undefined) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    container.addEventListener("pointerdown", onDown)
+    container.addEventListener("pointermove", onMove)
+    container.addEventListener("pointerup", cancel)
+    container.addEventListener("pointercancel", cancel)
+    container.addEventListener("click", onClick, true)
+    container.addEventListener("contextmenu", onContextMenu, true)
+    return () => {
+      cancel()
+      container.removeEventListener("pointerdown", onDown)
+      container.removeEventListener("pointermove", onMove)
+      container.removeEventListener("pointerup", cancel)
+      container.removeEventListener("pointercancel", cancel)
+      container.removeEventListener("click", onClick, true)
+      container.removeEventListener("contextmenu", onContextMenu, true)
+    }
+  }, [containerRef, callback])
 }
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Keyboard                                                                                        */
+
+function setInAppClipboard(op: ClipboardOp, items: readonly ListItem[]) {
+  const payload = clipboardPayload(op, items, window.location.origin)
+  useFileClipboard.getState().set(op, payload.keys, payload.directories)
+  toast(translate(op === "cut" ? "files.clipboardCut" : "files.clipboardCopied", { count: items.length }), {
+    id: "files-clipboard",
+  })
+}
 
 export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
   const locale = useLocale()
@@ -166,7 +315,13 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
     }
     const single = (m: BrowserModel): ListItem | undefined => {
       if (m.selectedItems.length === 1) return m.selectedItems[0]
+      if (m.selectedItems.length > 1) return undefined
       return m.selection.focus ? m.byKey.get(m.selection.focus) : undefined
+    }
+    const reveal = (m: BrowserModel, target: string, select: (state: SelectionState) => SelectionState) => {
+      m.setSelection(select)
+      m.navRef.current?.scrollToKey(target)
+      focusItem(m.containerRef.current, target)
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -176,6 +331,7 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
       }
       const meta = event.metaKey || event.ctrlKey
       const key = event.key
+      const lower = key.toLowerCase()
 
       // Enclosing folder: ⌘↑ / Alt+↑
       if (key === "ArrowUp" && (meta || event.altKey)) {
@@ -199,9 +355,9 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
         const target = navigateGrid(handle?.layout ?? [], m.selection.focus, nav, handle?.pageRows ?? 5)
         if (!target) return
         event.preventDefault()
-        m.setSelection((state) => moveTo(state, target, { range: event.shiftKey, focusOnly: meta && !event.shiftKey }, m.order))
-        handle?.scrollToKey(target)
-        focusItem(m.containerRef.current, target)
+        reveal(m, target, (state) =>
+          moveTo(state, target, { range: event.shiftKey, focusOnly: meta && !event.shiftKey }, m.order)
+        )
         return
       }
 
@@ -245,7 +401,7 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
         return
       }
 
-      if (meta && key.toLowerCase() === "a") {
+      if (meta && lower === "a") {
         event.preventDefault()
         m.setSelection((state) => selectAll(state, m.order))
         return
@@ -258,7 +414,7 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
         return
       }
 
-      if ((meta && key.toLowerCase() === "i") || (key === "i" && !meta && !event.altKey && !event.shiftKey && buffer === "")) {
+      if (meta && lower === "i") {
         event.preventDefault()
         const inspector = useInspector.getState()
         if (inspector.docked) inspector.setOpen(!inspector.open)
@@ -266,30 +422,22 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
         return
       }
 
-      if (meta && event.shiftKey && key.toLowerCase() === "n") {
+      if (meta && event.shiftKey && lower === "n") {
         event.preventDefault()
         openNewFolderDialog(m.folder)
         return
       }
 
       // ⌘C / ⌘X: the copy/cut events fill the system clipboard; this keeps an in-app copy and confirms.
-      if (meta && (key.toLowerCase() === "c" || key.toLowerCase() === "x") && !window.getSelection()?.toString()) {
+      if (meta && !event.shiftKey && (lower === "c" || lower === "x") && !window.getSelection()?.toString()) {
         const items = targets(m)
         if (!items.length) return
-        const op: ClipboardOp = key.toLowerCase() === "x" ? "cut" : "copy"
-        useFileClipboard.getState().set(
-          op,
-          items.map((item) => item.key),
-          items.filter((item) => item.isDir).map((item) => item.key)
-        )
-        toast(translate(op === "cut" ? "files.clipboardCut" : "files.clipboardCopied", { count: items.length }), {
-          id: "files-clipboard",
-        })
+        setInAppClipboard(lower === "x" ? "cut" : "copy", items)
         return
       }
 
       // ⌘V without a paste event (some browsers skip it outside editable fields): paste the in-app copy.
-      if (meta && key.toLowerCase() === "v") {
+      if (meta && lower === "v") {
         window.clearTimeout(pasteFallback)
         pasteFallback = window.setTimeout(() => {
           const clip = useFileClipboard.getState()
@@ -306,11 +454,7 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
         window.clearTimeout(bufferTimer)
         bufferTimer = window.setTimeout(() => (buffer = ""), 900)
         const match = typeAheadMatch(m.items, buffer, m.selection.focus, intlLocale(localeRef.current))
-        if (match) {
-          m.setSelection((state) => moveTo(state, match, {}, m.order))
-          m.navRef.current?.scrollToKey(match)
-          focusItem(m.containerRef.current, match)
-        }
+        if (match) reveal(m, match, (state) => moveTo(state, match, {}, m.order))
       }
     }
 
@@ -330,33 +474,18 @@ export function useBrowserKeyboard(model: React.RefObject<BrowserModel>) {
 /* ---------------------------------------------------------------------------------------------- */
 /* System clipboard: copy/cut put our keys on it; paste brings back keys, files or screenshots.    */
 
-interface ClipboardPayload {
-  op: ClipboardOp
-  keys: string[]
-  directories: string[]
-  origin: string
-}
-
 export function useClipboardEvents(model: React.RefObject<BrowserModel>) {
   React.useEffect(() => {
     const onCopyOrCut = (event: ClipboardEvent) => {
       const m = model.current
       if (isEditable(event.target) || !inScope(m.containerRef.current) || window.getSelection()?.toString()) return
-      const items = m.selectedItems.length
-        ? m.selectedItems
-        : m.selection.focus && m.byKey.get(m.selection.focus)
-          ? [m.byKey.get(m.selection.focus)!]
-          : []
+      const focused = m.selection.focus ? m.byKey.get(m.selection.focus) : undefined
+      const items = m.selectedItems.length ? m.selectedItems : focused ? [focused] : []
       if (!items.length || !event.clipboardData) return
       event.preventDefault()
-      const payload: ClipboardPayload = {
-        op: event.type === "cut" ? "cut" : "copy",
-        keys: items.map((item) => item.key),
-        directories: items.filter((item) => item.isDir).map((item) => item.key),
-        origin: window.location.origin,
-      }
+      const payload = clipboardPayload(event.type === "cut" ? "cut" : "copy", items, window.location.origin)
       event.clipboardData.setData(CLIPBOARD_MIME, JSON.stringify(payload))
-      event.clipboardData.setData("text/plain", payload.keys.map((key) => `/${key}`).join("\n"))
+      event.clipboardData.setData("text/plain", clipboardText(payload.keys))
     }
 
     const onPaste = (event: ClipboardEvent) => {
@@ -368,30 +497,12 @@ export function useClipboardEvents(model: React.RefObject<BrowserModel>) {
       const files = Array.from(data.files ?? [])
       if (files.length) {
         event.preventDefault()
-        const named = files.map((file) =>
-          /^image\.\w+$/i.test(file.name) || !file.name
-            ? new File([file], pastedFileName(translate("files.pastedImageName"), file.type), { type: file.type })
-            : file
-        )
-        enqueueUpload({ folder: m.folder, files: named })
+        enqueueUpload({ folder: m.folder, files: namePastedFiles(files, translate("files.pastedImageName")) })
         return
       }
 
       const clip = useFileClipboard.getState()
-      let payload: ClipboardPayload | null = null
-      try {
-        const raw = data.getData(CLIPBOARD_MIME)
-        if (raw) payload = JSON.parse(raw) as ClipboardPayload
-      } catch {
-        payload = null
-      }
-      if (payload && payload.origin !== window.location.origin) payload = null
-      if (!payload && clip.op) {
-        // Browsers that drop custom types still carry our text; only then trust the in-app copy.
-        const text = data.getData("text/plain")
-        const ours = clip.keys.map((key) => `/${key}`).join("\n")
-        if (!text || text === ours) payload = { op: clip.op, keys: [...clip.keys], directories: [...clip.directories], origin: "" }
-      }
+      const payload = resolvePaste(data, clip, window.location.origin)
       if (!payload) return
       event.preventDefault()
       void pasteInto(m.folder, payload.op, payload.keys, payload.directories)
@@ -446,7 +557,10 @@ export function useMarquee(
     const container = model.current.containerRef.current
     if (!s || !container) return
     const bounds = container.getBoundingClientRect()
-    const current = { x: s.pointer.x - bounds.left, y: s.pointer.y - bounds.top }
+    const current = {
+      x: Math.max(0, Math.min(bounds.width, s.pointer.x - bounds.left)),
+      y: Math.max(0, Math.min(bounds.height, s.pointer.y - bounds.top)),
+    }
     const next: MarqueeRect = {
       x: Math.min(s.start.x, current.x),
       y: Math.min(s.start.y, current.y),
@@ -456,6 +570,7 @@ export function useMarquee(
     if (!s.active && next.width < 4 && next.height < 4) return
     s.active = true
     setRect(next)
+    // Remember every tile seen during the drag: virtualised rows unmount as they scroll away.
     for (const element of container.querySelectorAll<HTMLElement>("[data-key]")) {
       const box = element.getBoundingClientRect()
       s.cache.set(element.dataset.key!, {
@@ -467,8 +582,14 @@ export function useMarquee(
     }
     const hits: string[] = []
     for (const [key, box] of s.cache) if (intersects(next, box)) hits.push(key)
+    const order = model.current.order
+    hits.sort((a, b) => order.indexOf(a) - order.indexOf(b))
     const selected = marqueeSelection(s.base, hits, s.additive)
-    model.current.setSelection((state) => ({ ...state, selected, anchor: hits[0] ?? state.anchor }))
+    model.current.setSelection((state) => ({
+      selected,
+      anchor: hits[0] ?? state.anchor,
+      focus: hits[hits.length - 1] ?? state.focus,
+    }))
   }, [model])
 
   React.useEffect(() => {
@@ -503,6 +624,7 @@ export function useMarquee(
       if (target.closest("[data-key],button,a,input,textarea,[role='menu'],[role='dialog'],[data-no-marquee]")) return
       const container = model.current.containerRef.current
       if (!container) return
+      event.preventDefault()
       const bounds = container.getBoundingClientRect()
       const additive = event.shiftKey || event.metaKey || event.ctrlKey
       session.current = {
@@ -527,13 +649,17 @@ export function useMarquee(
                 ? Math.ceil((s.pointer.y - (box.bottom - EDGE)) / 3)
                 : 0
           if (delta) {
+            const before = scroller.scrollTop
             scroller.scrollTop += delta
-            update()
+            // The start point is relative to the content, so the rectangle grows with the scroll.
+            if (scroller.scrollTop !== before) update()
           }
         }
         s.frame = requestAnimationFrame(tick)
       }
       session.current.frame = requestAnimationFrame(tick)
+      // Keep focus on the browser so the keyboard keeps working after a marquee.
+      if (!container.contains(document.activeElement)) (document.getElementById("app-main") ?? container).focus({ preventScroll: true })
     },
     [enabled, model, scroller, update]
   )
@@ -549,6 +675,10 @@ export function useExternalDrop(model: React.RefObject<BrowserModel>): boolean {
   React.useEffect(() => {
     let depth = 0
     const external = (event: DragEvent) => !useDragState.getState().items && isExternalFileDrag(event.dataTransfer)
+    const reset = () => {
+      depth = 0
+      setActive(false)
+    }
     const onEnter = (event: DragEvent) => {
       if (!external(event)) return
       depth += 1
@@ -564,30 +694,28 @@ export function useExternalDrop(model: React.RefObject<BrowserModel>): boolean {
       event.preventDefault()
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
     }
+    // Bubble phase: drop targets (folder cards, crumbs) stop propagation when they take the files.
     const onDrop = (event: DragEvent) => {
-      depth = 0
-      setActive(false)
       if (!external(event) || !event.dataTransfer) return
       event.preventDefault()
       const collect = snapshotDrop(event.dataTransfer)
       const folder = model.current.folder
       void collect().then((collected) => uploadCollected(folder, collected))
     }
-    const onEnd = () => {
-      depth = 0
-      setActive(false)
-    }
-    window.addEventListener("dragenter", onEnter)
-    window.addEventListener("dragleave", onLeave)
+    // dragenter/dragleave are captured: targets stop their propagation, which would unbalance depth.
+    window.addEventListener("dragenter", onEnter, true)
+    window.addEventListener("dragleave", onLeave, true)
     window.addEventListener("dragover", onOver)
+    window.addEventListener("drop", reset, true)
     window.addEventListener("drop", onDrop)
-    window.addEventListener("dragend", onEnd)
+    window.addEventListener("dragend", reset)
     return () => {
-      window.removeEventListener("dragenter", onEnter)
-      window.removeEventListener("dragleave", onLeave)
+      window.removeEventListener("dragenter", onEnter, true)
+      window.removeEventListener("dragleave", onLeave, true)
       window.removeEventListener("dragover", onOver)
+      window.removeEventListener("drop", reset, true)
       window.removeEventListener("drop", onDrop)
-      window.removeEventListener("dragend", onEnd)
+      window.removeEventListener("dragend", reset)
     }
   }, [model])
   return active

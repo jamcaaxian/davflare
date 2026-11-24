@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils"
 
 import { useDropTarget } from "../hooks/use-drop-target"
 import { listLayout } from "../model/grid-nav"
-import { useFolderCount, useItemInteraction } from "./browser-context"
+import { useFolderCount } from "../hooks/use-folder-counts"
+import { useItemInteraction } from "./browser-context"
 import type { FileItemViewProps } from "./FileCard"
 import { useScrollMargin, type FileViewProps } from "./FileGrid"
 import { FileIcon, KIND_LABELS } from "./FileIcon"
@@ -133,7 +134,7 @@ const FileRow = React.memo(function FileRow({ item, selected = false, focused = 
   const t = useT()
   const locale = useLocale()
   const interaction = useItemInteraction()
-  const count = useFolderCount(item.key)
+  const count = useFolderCount(item.key, item.isDir)
   const drop = useDropTarget(item.isDir ? item.key : "\u0000", { springLoad: true })
   const dropHandlers = item.isDir ? drop.handlers : undefined
   const modified = item.mtime ?? item.uploaded

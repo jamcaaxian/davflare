@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { CheckIcon, CopyIcon, EllipsisIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { ListItem } from "@shared/api"
@@ -10,7 +10,6 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { FileThumbnail } from "@/features/media"
-import { filesApi } from "@/lib/api"
 import { fileActionLabel, useFileActions, type FileActionContext } from "@/lib/file-actions"
 import { fileKind } from "@/lib/file-kind"
 import { formatBytes, formatDateTime } from "@/lib/format"
@@ -18,6 +17,8 @@ import { useLocale, useT } from "@/lib/i18n"
 import { parentKey } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
+import { useFolderCount } from "../hooks/use-folder-counts"
+import { useMediaQuery } from "../hooks/use-media-query"
 import { modifiedAt } from "../sort"
 import { useInspector } from "../model/stores"
 import { FileIcon, FolderGlyph, KIND_LABELS } from "./FileIcon"
@@ -71,12 +72,7 @@ function SingleItem({ item }: { item: ListItem }) {
   const t = useT()
   const locale = useLocale()
   const kind = fileKind(item)
-  const count = useQuery({
-    queryKey: ["counts", "single", item.key],
-    queryFn: () => filesApi.counts([item.key]),
-    enabled: item.isDir,
-    staleTime: 60_000,
-  })
+  const count = useFolderCount(item.key, item.isDir)
   const modified = modifiedAt(item)
   const where = parentKey(item.key)
 
@@ -107,7 +103,7 @@ function SingleItem({ item }: { item: ListItem }) {
       <dl className="divide-y divide-border/60 rounded-3xl bg-surface px-4 text-[0.8125rem] ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]">
         {item.isDir ? (
           <Row label={t("files.contains")}>
-            {count.data ? t("files.itemCount", { count: count.data.counts[item.key] ?? 0 }) : "—"}
+            {count === undefined ? "—" : t("files.itemCount", { count })}
           </Row>
         ) : (
           <Row label={t("files.size")}>{formatBytes(item.size, locale)}</Row>
@@ -253,5 +249,45 @@ export function InspectorDrawerHost() {
         <InspectorContent items={[item]} onClose={() => setOpen(false)} className="max-h-[80svh]" />
       </DrawerContent>
     </Drawer>
+  )
+}
+
+/** Wide screens dock details beside the browser; narrower ones use the drawer host. */
+export const DOCK_QUERY = "(min-width: 1024px)"
+
+/** The browser's docked details column: follows the selection, toggled with ⌘I or the toolbar. */
+export function InspectorDock({ items }: { items: readonly ListItem[] }) {
+  const t = useT()
+  const reduceMotion = useReducedMotion()
+  const wide = useMediaQuery(DOCK_QUERY)
+  const open = useInspector((state) => state.open)
+  const setOpen = useInspector((state) => state.setOpen)
+  const setDocked = useInspector((state) => state.setDocked)
+
+  React.useEffect(() => {
+    if (!wide) return
+    setDocked(true)
+    return () => setDocked(false)
+  }, [wide, setDocked])
+
+  if (!wide || !open) return null
+  return (
+    <aside
+      aria-label={t("files.details")}
+      data-no-marquee
+      className="sticky top-0 h-[calc(100svh-4.75rem)] w-[21rem] shrink-0 py-3 pr-3"
+    >
+      <AnimatePresence initial>
+        <motion.div
+          key="inspector"
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ type: "spring", stiffness: 460, damping: 38 }}
+          className="h-full overflow-hidden rounded-[1.75rem] bg-surface shadow-card ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]"
+        >
+          <InspectorContent items={items} onClose={() => setOpen(false)} />
+        </motion.div>
+      </AnimatePresence>
+    </aside>
   )
 }

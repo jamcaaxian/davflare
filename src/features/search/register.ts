@@ -1,2 +1,2 @@
-// TODO(wave2:files): register the file-search command provider + its "files" command group.
-export {}
+// ⌘K file search (command group + provider). Imported once by src/features/registry.ts.
+import "./provider"

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { openUploadPicker } from "@/features/transfers"
+import { useElementSize } from "@/hooks/use-element-size"
 import { isApiError } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 import type { Density, ViewMode } from "@/lib/prefs"
@@ -80,10 +81,11 @@ export function FolderError({ error, onRetry }: { error: unknown; onRetry: () =>
   )
 }
 
-export function FolderSkeleton({ view, density, width }: { view: ViewMode; density: Density; width: number }) {
+export function FolderSkeleton({ view, density }: { view: ViewMode; density: Density }) {
+  const [ref, { width }] = useElementSize<HTMLDivElement>()
   if (view === "list") {
     return (
-      <div className="mt-3 space-y-1" aria-hidden>
+      <div ref={ref} className="mt-3 space-y-1" aria-hidden>
         {Array.from({ length: 10 }, (_, index) => (
           <div key={index} className="flex h-12 items-center gap-3 px-2">
             <Skeleton className="size-5 rounded-md" />
@@ -97,6 +99,7 @@ export function FolderSkeleton({ view, density, width }: { view: ViewMode; densi
   const { columns, columnGap, rowGap } = gridMetrics(width || 960, density)
   return (
     <div
+      ref={ref}
       aria-hidden
       className="grid"
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap, rowGap }}

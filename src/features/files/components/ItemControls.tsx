@@ -51,7 +51,11 @@ export function SelectCheck({
   )
 }
 
-/** "⋯" on an item: the same menu as right-click, for discoverability. */
+function coarsePointer(): boolean {
+  return window.matchMedia?.("(pointer: coarse)").matches === true
+}
+
+/** "⋯" on an item: the same menu as right-click, for discoverability (a sheet on phones). */
 export function ItemMenuButton({ item, className }: { item: ListItem; className?: string }) {
   const t = useT()
   const interaction = useItemInteraction()
@@ -60,12 +64,17 @@ export function ItemMenuButton({ item, className }: { item: ListItem; className?
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
+        if (next && interaction && coarsePointer()) {
+          interaction.openSheet(item)
+          return
+        }
         if (next) interaction?.prepareMenu(item)
         setOpen(next)
       }}
     >
       <DropdownMenuTrigger
         aria-label={t("files.itemActions")}
+        data-no-long-press
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         className={cn(

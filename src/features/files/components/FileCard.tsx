@@ -8,7 +8,8 @@ import { encodeKeyForUrl } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
 import { useDropTarget } from "../hooks/use-drop-target"
-import { useFolderCount, useItemInteraction, type ItemFlags } from "./browser-context"
+import { useFolderCount } from "../hooks/use-folder-counts"
+import { useItemInteraction, type ItemFlags } from "./browser-context"
 import { FileIcon, FolderGlyph } from "./FileIcon"
 import { ItemMenuButton, SelectCheck } from "./ItemControls"
 
@@ -20,7 +21,7 @@ export interface FileItemViewProps extends ItemFlags {
 export function useItemMeta(item: ListItem): string {
   const t = useT()
   const locale = useLocale()
-  const count = useFolderCount(item.key)
+  const count = useFolderCount(item.key, item.isDir)
   if (item.isDir) {
     if (count === undefined) return t("files.folder")
     return count === 0 ? t("files.emptyFolder") : t("files.itemCount", { count })
@@ -61,7 +62,7 @@ export const FileCard = React.memo(function FileCard({ item, selected = false, f
     <div
       {...option}
       className={cn(
-        "group/item relative flex w-full cursor-default flex-col gap-2.5 rounded-[1.375rem] p-1.5 text-left outline-none select-none",
+        "group/item relative flex w-full cursor-default flex-col gap-2.5 rounded-[1.375rem] p-1.5 text-left outline-none select-none [-webkit-touch-callout:none]",
         "transition-[background-color,box-shadow,opacity,transform] duration-150 ease-out-strong",
         "hover-device:hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/30",
         "active:scale-[0.985]",
@@ -106,7 +107,7 @@ export const FolderCard = React.memo(function FolderCard({ item, selected = fals
       {...drop.handlers}
       data-drop-active={drop.active || undefined}
       className={cn(
-        "group/item relative flex h-14 w-full cursor-default items-center gap-3 rounded-2xl bg-card px-3.5 text-left outline-none select-none",
+        "group/item relative flex h-14 w-full cursor-default items-center gap-3 rounded-2xl bg-card px-3.5 text-left outline-none select-none [-webkit-touch-callout:none]",
         "shadow-card ring-1 ring-foreground/[0.05] transition-[box-shadow,background-color,transform,opacity] duration-150 ease-out-strong dark:ring-foreground/[0.08]",
         "hover-device:hover:shadow-card-hover focus-visible:ring-3 focus-visible:ring-ring/30 active:scale-[0.99]",
         selected && "bg-selection ring-2 ring-selection-ring",

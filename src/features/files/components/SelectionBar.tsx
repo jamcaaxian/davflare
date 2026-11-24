@@ -1,4 +1,3 @@
-import * as React from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { CheckCheckIcon, EllipsisIcon, XIcon } from "lucide-react"
 
@@ -37,7 +36,11 @@ export function SelectionBar({
   const count = ctx.items.length
 
   return (
-    <div className="pointer-events-none sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mt-4 flex justify-center md:bottom-6">
+    // Zero-height sticky anchor: the bar overflows upwards from it, so showing it never moves content.
+    <div
+      data-no-marquee
+      className="pointer-events-none sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex h-0 items-end justify-center px-4 md:bottom-6"
+    >
       <AnimatePresence>
         {count > 0 ? (
           <motion.div

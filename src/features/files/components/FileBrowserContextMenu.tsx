@@ -14,26 +14,26 @@ import type { ItemInteraction } from "./browser-context"
 /**
  * One context menu for the whole browser. On an item it acts on the selection when the item is
  * part of it (otherwise the item becomes the selection, like Finder); on empty space it offers the
- * folder's `create` actions. Touch long-presses go to `onTouchMenu` (a sheet) instead.
+ * folder's `create` actions. Touch long-presses open the action sheet instead (useLongPress).
  */
 export function FileBrowserContextMenu({
   folder,
   byKey,
   interaction,
   pointerType,
-  onTouchMenu,
+  onEmptySpace,
   children,
   className,
-  ...props
 }: {
   folder: string
   byKey: ReadonlyMap<string, ListItem>
   interaction: ItemInteraction
   pointerType: React.RefObject<string>
-  onTouchMenu: (ctx: FileActionContext) => void
+  /** Right-click on empty space (clears the selection, like Finder). */
+  onEmptySpace?: () => void
   children: React.ReactNode
   className?: string
-} & Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "className">) {
+}) {
   const empty = React.useMemo<FileActionContext>(() => ({ folder, items: [], surface: "create" }), [folder])
   const [ctx, setCtx] = React.useState<FileActionContext>(empty)
   const pending = React.useRef<FileActionContext>(empty)
@@ -42,7 +42,10 @@ export function FileBrowserContextMenu({
   function target(event: React.SyntheticEvent): FileActionContext {
     const element = (event.target as HTMLElement).closest<HTMLElement>("[data-key]")
     const item = element?.dataset.key ? byKey.get(element.dataset.key) : undefined
-    if (!item) return empty
+    if (!item) {
+      onEmptySpace?.()
+      return empty
+    }
     const next = interaction.menuContext(item)
     interaction.prepareMenu(item)
     return next
@@ -52,10 +55,7 @@ export function FileBrowserContextMenu({
     <ContextMenu
       open={open}
       onOpenChange={(next) => {
-        if (next && pointerType.current === "touch") {
-          if (pending.current.items.length) onTouchMenu(pending.current)
-          return
-        }
+        if (next && pointerType.current === "touch") return
         if (next && resolveFileActions(getRegisteredFileActions(), pending.current).length === 0) return
         setOpen(next)
       }}
@@ -63,9 +63,9 @@ export function FileBrowserContextMenu({
       <ContextMenuTrigger
         render={
           <div
-            {...props}
             className={className}
             onContextMenuCapture={(event) => {
+              if (pointerType.current === "touch") return
               const next = target(event)
               pending.current = next
               setCtx(next)

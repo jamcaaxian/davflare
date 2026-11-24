@@ -5,6 +5,7 @@
 export { folderQueryKey, folderQueryOptions, useFolder, mergeListPages } from "./hooks/use-folder"
 export { sortItems, modifiedAt } from "./sort"
 export { FileIcon, FolderGlyph, KIND_LABELS } from "./components/FileIcon"
+export { ItemRow, ItemRowGroup } from "./components/ItemRow"
 
 /** Shell mounts. */
 export { FilesHost } from "./FilesHost"
@@ -20,6 +21,6 @@ export {
   openRenameDialog,
   openTextFileDialog,
 } from "./components/dialogs/store"
-export { goToFolder, openItem, type FolderTarget } from "./model/navigation"
+export { goToFolder, openItem, recordRecent, type FolderTarget } from "./model/navigation"
 export { copyItems, moveItems, trashItems } from "./model/operations"
 export { useDropTarget } from "./hooks/use-drop-target"

@@ -7,7 +7,7 @@ import { useElementSize } from "@/hooks/use-element-size"
 import { useT } from "@/lib/i18n"
 import type { Density } from "@/lib/prefs"
 
-import type { NavRow } from "../model/grid-nav"
+import type { NavHandle } from "../hooks/use-browser"
 import { FileCard, FolderCard } from "./FileCard"
 
 export interface GridMetrics {
@@ -35,7 +35,7 @@ export function gridMetrics(width: number, density: Density): GridMetrics {
 }
 
 /** Folder chips are wider and short: names matter more than pictures. */
-function folderColumns(width: number, density: Density, gap: number): number {
+export function folderColumns(width: number, density: Density, gap: number): number {
   const min = density === "compact" ? 176 : 212
   return Math.max(2, Math.floor((width + gap) / (min + gap)))
 }
@@ -72,15 +72,6 @@ export function buildGridRows(items: readonly ListItem[], width: number, density
   return rows
 }
 
-/** What keyboard navigation needs from a view. */
-export interface NavHandle {
-  layout: NavRow[]
-  /** Brings `key` into view (virtualised views mount it first). */
-  scrollToKey: (key: string) => void
-  /** Rows per screen, for PageUp/PageDown. */
-  pageRows: number
-}
-
 /** Offset of `element` from the top of the scroll container's content. */
 export function useScrollMargin(element: HTMLElement | null, scroller: HTMLElement | null) {
   const [margin, setMargin] = React.useState(0)
@@ -106,6 +97,7 @@ export interface FileViewProps {
   items: readonly ListItem[]
   density: Density
   selection: ReadonlySet<string>
+  /** The roving tab stop (keyboard focus, else the first item). */
   focusKey: string | null
   cut: ReadonlySet<string>
   /** Touch selection mode. */

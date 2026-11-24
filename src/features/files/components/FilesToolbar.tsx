@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrowIcon, ImagesIcon, LayoutGridIcon, ListIcon } from "lucide-react"
+import { ArrowDownWideNarrowIcon, ImagesIcon, LayoutGridIcon, ListIcon, PanelRightIcon } from "lucide-react"
 
 import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
@@ -13,8 +13,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useT, type MessageKey } from "@/lib/i18n"
 import { usePrefs, type Density, type SortField, type SortOrder, type ViewMode } from "@/lib/prefs"
+import { cn } from "@/lib/utils"
+
+import { useMediaQuery } from "../hooks/use-media-query"
+import { useInspector } from "../model/stores"
+import { DOCK_QUERY } from "./Inspector"
+
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
 const SORT_LABELS: Record<SortField, MessageKey> = {
   name: "files.sortName",
@@ -95,6 +103,8 @@ export function FilesToolbar({
           </DropdownMenuContent>
         </DropdownMenu>
 
+        <InspectorToggle />
+
         <SegmentedControl
           aria-label={t("files.view")}
           iconOnly
@@ -108,5 +118,36 @@ export function FilesToolbar({
         />
       </div>
     </div>
+  )
+}
+
+/** Shows/hides the docked details column (wide screens only; ⌘I). */
+function InspectorToggle() {
+  const t = useT()
+  const wide = useMediaQuery(DOCK_QUERY)
+  const open = useInspector((state) => state.open)
+  const setOpen = useInspector((state) => state.setOpen)
+  if (!wide) return null
+  const label = open ? t("files.hideDetails") : t("files.showDetails")
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            aria-pressed={open}
+            onClick={() => setOpen(!open)}
+            className={cn("text-muted-foreground", open && "bg-muted text-foreground")}
+          />
+        }
+      >
+        <PanelRightIcon />
+      </TooltipTrigger>
+      <TooltipContent>
+        {label} <span className="ml-1 opacity-60">{isMac ? "⌘I" : "Ctrl+I"}</span>
+      </TooltipContent>
+    </Tooltip>
   )
 }

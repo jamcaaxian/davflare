@@ -162,7 +162,7 @@ function PaletteBody() {
                     onSelect={() => run(result.run)}
                   >
                     {Icon ? <Icon /> : null}
-                    <span className="truncate">{result.label}</span>
+                    <span className="truncate">{result.labelContent ?? result.label}</span>
                     {result.description ? (
                       <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">{result.description}</span>
                     ) : null}

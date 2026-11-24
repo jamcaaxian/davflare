@@ -52,6 +52,8 @@ export const filesMessages = defineMessages({
   loadingMore: { zh: "正在加载更多…", en: "Loading more…" },
   sectionFolders: { zh: "文件夹", en: "Folders" },
   sectionFiles: { zh: "文件", en: "Files" },
+  sectionPhotos: { zh: "照片与文件", en: "Photos & files" },
+  itemsLabel: { zh: "文件和文件夹", en: "Files and folders" },
   folder: { zh: "文件夹", en: "Folder" },
   itemCount: {
     zh: (vars) => `${count(vars)} 项`,
@@ -206,6 +208,8 @@ export const filesMessages = defineMessages({
   /* inspector */
   details: { zh: "详情", en: "Details" },
   closeDetails: { zh: "关闭详情", en: "Close details" },
+  showDetails: { zh: "显示详情面板", en: "Show details" },
+  hideDetails: { zh: "隐藏详情面板", en: "Hide details" },
   kind: { zh: "类型", en: "Kind" },
   size: { zh: "大小", en: "Size" },
   modified: { zh: "修改时间", en: "Modified" },
