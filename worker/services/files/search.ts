@@ -67,6 +67,7 @@ function toItem(object: R2Object): SearchItem {
     uploaded: object.uploaded.toISOString(),
     contentType: object.httpMetadata?.contentType || "",
     thumbnail: object.customMetadata?.thumbnail || "",
+    etag: object.httpEtag,
   }
 }
 

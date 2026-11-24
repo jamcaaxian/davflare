@@ -9,6 +9,7 @@ describe("search results model", () => {
     const file = searchItemToListItem(hit("Photos/2024/Kyoto.jpg", "image/jpeg"))
     expect(file).toMatchObject({ key: "Photos/2024/Kyoto.jpg", name: "Kyoto.jpg", isDir: false, etag: null })
     expect(file.thumbnail).toBeUndefined()
+    expect(searchItemToListItem({ ...hit("a.jpg", "image/jpeg"), etag: '"abc"' }).etag).toBe('"abc"')
     const folder = searchItemToListItem(hit("Photos/2024", "application/x-directory", 0))
     expect(folder).toMatchObject({ name: "2024", isDir: true })
   })

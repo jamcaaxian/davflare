@@ -14,7 +14,7 @@ export function searchItemToListItem(item: SearchItem): ListItem {
     isDir: item.contentType === DIRECTORY_CONTENT_TYPE,
     uploaded: item.uploaded,
     updated: item.uploaded,
-    etag: null,
+    etag: item.etag ?? null,
     contentType: item.contentType || undefined,
     thumbnail: item.thumbnail || undefined,
   }

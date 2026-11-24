@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { describe, expect, it, vi } from "vitest"
 import { META, R2_KEYS } from "@shared/constants"
 import { backupEntry, conflictBackupKey, searchObjects } from "../services/files"
-import { call, createToken, ownerBasic, putDir, putFile, useFreshState } from "../test/helpers"
+import { bucket, call, createToken, ownerBasic, putDir, putFile, useFreshState } from "../test/helpers"
 
 const AUTH = { Authorization: ownerBasic() }
 const post = (path: string, json?: unknown) => call(path, { method: "POST", json, headers: AUTH })
@@ -270,6 +270,8 @@ describe("GET /api/search", () => {
     expect(filename.items).toHaveLength(0)
     const exact = (await (await search("q=beach.jpg&match=name")).json()) as { items: Array<{ key: string }> }
     expect(exact.items.map((item) => item.key)).toEqual(["Photos/Beach.JPG"])
+    const head = await bucket().head("Photos/Beach.JPG")
+    expect((exact.items[0] as { etag?: string }).etag).toBe(head?.httpEtag)
     expect(await (await search("q=")).json()).toEqual({ items: [], hasMore: false })
     expect((await search("q=x", {})).status).toBe(401)
   })

@@ -123,6 +123,8 @@ export interface SearchItem {
   contentType: string
   /** v1 thumbnail digest or "". */
   thumbnail: string
+  /** v2: quoted HTTP ETag (as in `/api/list`), so clients can show v2 thumbnails. */
+  etag?: string
 }
 
 export interface SearchResponse {
