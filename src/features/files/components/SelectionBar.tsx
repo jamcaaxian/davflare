@@ -47,6 +47,7 @@ export function SelectionBar({
         {count > 0 ? (
           <motion.div
             key="selection-bar"
+            data-selection-bar
             role="toolbar"
             aria-label={t("files.selectionActions")}
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.97 }}

@@ -322,6 +322,33 @@
   font-family: var(--font-sans);
 }
 
+/*
+ * Toast offsets (read by the Toaster in providers.tsx) clear the fixed chrome: the mobile tab bar
+ * below md and the floating selection bar of the file browser. sonner switches to its full-width
+ * layout below 600px and reads the mobile offset there.
+ */
+:root {
+  --toast-offset-bottom: 24px;
+  --toast-mobile-offset-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+:root:has([data-selection-bar]) {
+  --toast-offset-bottom: 5.5rem;
+  --toast-mobile-offset-bottom: calc(9rem + env(safe-area-inset-bottom));
+}
+@media (width < 48rem) {
+  :root {
+    --toast-offset-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  :root:has([data-selection-bar]) {
+    --toast-offset-bottom: calc(9rem + env(safe-area-inset-bottom));
+  }
+}
+[data-sonner-toaster][data-y-position="bottom"] {
+  transition:
+    transform 0.4s ease,
+    bottom 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

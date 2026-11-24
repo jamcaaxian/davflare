@@ -20,7 +20,11 @@ export function AppProviders({
         <I18nProvider>
           <TooltipProvider delay={500}>
             {children}
-            <Toaster position="bottom-right" mobileOffset={{ bottom: 88 }} />
+            <Toaster
+              position="bottom-right"
+              offset={{ bottom: "var(--toast-offset-bottom)" }}
+              mobileOffset={{ bottom: "var(--toast-mobile-offset-bottom)" }}
+            />
           </TooltipProvider>
         </I18nProvider>
       </ThemeProvider>
