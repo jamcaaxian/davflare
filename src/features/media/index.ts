@@ -3,7 +3,6 @@ import type { ListItem } from "@shared/api"
 import { unquoteEtag } from "@shared/api/thumbs"
 
 import { createDialogStore } from "@/lib/dialog-store"
-import { fileUrl } from "@/lib/paths"
 
 import { PhotoGrid as PhotoGridView, type PhotoGridProps } from "./components/PhotoGrid"
 import { isThumbnailable } from "./lib/kinds"
@@ -28,12 +27,17 @@ export interface PreviewRequest {
   origin?: HTMLElement | null
 }
 
-export const previewDialog = createDialogStore<PreviewRequest>()
+interface OpenRequest extends PreviewRequest {
+  /** Each open gets a fresh viewer (and its own history entry). */
+  id: number
+}
 
-/** Opens the lightbox. */
+const previewDialog = createDialogStore<OpenRequest>()
+let openCount = 0
+
+/** Opens the lightbox (images, video, audio, PDF, text/code/Markdown, everything else as info). */
 export function openPreview(request: PreviewRequest): void {
-  // TODO(wave2:media): replaced by the lightbox in the next stage.
-  window.open(fileUrl(request.item.key), "_blank", "noopener,noreferrer")
+  previewDialog.open({ ...request, id: ++openCount })
 }
 
 export function closePreview(): void {
@@ -82,8 +86,36 @@ export async function handleUploadedFile(file: File, uploaded: UploadedFile): Pr
   }
 }
 
-/** Mounted once by the app shell; renders the lightbox. */
+const loadLightbox = () => import("./lightbox/Lightbox")
+const Lightbox = React.lazy(loadLightbox)
+
+/** Mounted once by the app shell; renders the lightbox while it is open (and while it animates out). */
 export function MediaHost(): React.ReactNode {
-  // TODO(wave2:media): <Lightbox/> bound to previewDialog (next stage).
-  return null
+  const { payload, isOpen } = previewDialog.use()
+  const [shown, setShown] = React.useState<number | null>(null)
+  if (isOpen && payload && shown !== payload.id) setShown(payload.id)
+
+  // Fetch the viewer's code once the app is idle, so the first open is instant.
+  React.useEffect(() => {
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback
+    const handle = idle ? idle(() => void loadLightbox(), { timeout: 2500 }) : window.setTimeout(() => void loadLightbox(), 2000)
+    return () => {
+      const cancel = (globalThis as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback
+      if (idle && cancel) cancel(handle)
+      else window.clearTimeout(handle)
+    }
+  }, [])
+
+  if (!payload || shown !== payload.id) return null
+  return React.createElement(
+    React.Suspense,
+    { fallback: null },
+    React.createElement(Lightbox, {
+      key: payload.id,
+      request: payload,
+      open: isOpen,
+      onClose: closePreview,
+      onExited: () => setShown(null),
+    })
+  )
 }
