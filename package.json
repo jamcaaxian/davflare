@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "test:e2e": "bash scripts/run-e2e.sh",
     "test:litmus": "bash scripts/run-litmus.sh",
-    "build:extension": "vite build --config vite.extension.config.ts",
+    "build:extension": "vite build --config vite.extension.config.ts && vite build --config vite.extension.config.ts --mode loader",
     "cf-typegen": "wrangler types --include-env=false worker-configuration.d.ts"
   },
   "dependencies": {
