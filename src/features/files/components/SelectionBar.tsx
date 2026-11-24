@@ -30,9 +30,11 @@ export function SelectionBar({
   const t = useT()
   const reduceMotion = useReducedMotion()
   const actions = useFileActions(ctx)
-  const ordered = [...actions.filter((action) => action.primary), ...actions.filter((action) => !action.primary)]
-  const buttons = ordered.filter((action) => action.icon).slice(0, MAX_BUTTONS)
-  const rest = actions.filter((action) => !buttons.includes(action))
+  // Primary actions win the button slots, but buttons keep registry order (destructive last).
+  const ranked = [...actions.filter((action) => action.primary), ...actions.filter((action) => !action.primary)]
+  const chosen = new Set(ranked.filter((action) => action.icon).slice(0, MAX_BUTTONS))
+  const buttons = actions.filter((action) => chosen.has(action))
+  const rest = actions.filter((action) => !chosen.has(action))
   const count = ctx.items.length
 
   return (
@@ -88,9 +90,9 @@ export function SelectionBar({
                     }
                   >
                     <Icon />
-                    <span className="hidden lg:inline">{label}</span>
+                    <span className="hidden 2xl:inline">{label}</span>
                   </TooltipTrigger>
-                  <TooltipContent className="lg:hidden">{label}</TooltipContent>
+                  <TooltipContent className="2xl:hidden">{label}</TooltipContent>
                 </Tooltip>
               )
             })}

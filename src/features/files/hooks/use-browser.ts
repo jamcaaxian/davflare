@@ -230,7 +230,8 @@ export function useLongPress(
     if (!container) return
     let timer: number | undefined
     let start: { x: number; y: number } | null = null
-    let fired: HTMLElement | null = null
+    let fired = false
+    let swallowUntil = 0
 
     const cancel = () => {
       window.clearTimeout(timer)
@@ -241,11 +242,11 @@ export function useLongPress(
       if (event.pointerType !== "touch") return
       const element = (event.target as HTMLElement).closest<HTMLElement>("[data-key]")
       if (!element || (event.target as HTMLElement).closest("[data-no-long-press]")) return
-      fired = null
+      fired = false
       start = { x: event.clientX, y: event.clientY }
       timer = window.setTimeout(() => {
         timer = undefined
-        fired = element
+        fired = true
         navigator.vibrate?.(8)
         callback.current(element.dataset.key!, element)
       }, LONG_PRESS_MS)
@@ -254,14 +255,18 @@ export function useLongPress(
       if (!start) return
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_SLOP) cancel()
     }
-    // The click that ends a long-press must not also open/toggle the item.
+    const onUp = () => {
+      // The finger lifting after a long-press must not open the item, nor land on the sheet's
+      // backdrop (now under the finger) and close it again.
+      if (fired) swallowUntil = Date.now() + 700
+      fired = false
+      cancel()
+    }
     const onClick = (event: MouseEvent) => {
-      if (!fired) return
-      if (fired.contains(event.target as Node)) {
-        event.preventDefault()
-        event.stopPropagation()
-      }
-      fired = null
+      if (Date.now() > swallowUntil) return
+      swallowUntil = 0
+      event.preventDefault()
+      event.stopPropagation()
     }
     // Android fires its own contextmenu after a long-press; the sheet is already open.
     const onContextMenu = (event: MouseEvent) => {
@@ -272,17 +277,17 @@ export function useLongPress(
     }
     container.addEventListener("pointerdown", onDown)
     container.addEventListener("pointermove", onMove)
-    container.addEventListener("pointerup", cancel)
-    container.addEventListener("pointercancel", cancel)
-    container.addEventListener("click", onClick, true)
+    window.addEventListener("pointerup", onUp, true)
+    window.addEventListener("pointercancel", onUp, true)
+    window.addEventListener("click", onClick, true)
     container.addEventListener("contextmenu", onContextMenu, true)
     return () => {
       cancel()
       container.removeEventListener("pointerdown", onDown)
       container.removeEventListener("pointermove", onMove)
-      container.removeEventListener("pointerup", cancel)
-      container.removeEventListener("pointercancel", cancel)
-      container.removeEventListener("click", onClick, true)
+      window.removeEventListener("pointerup", onUp, true)
+      window.removeEventListener("pointercancel", onUp, true)
+      window.removeEventListener("click", onClick, true)
       container.removeEventListener("contextmenu", onContextMenu, true)
     }
   }, [containerRef, callback])
@@ -673,26 +678,28 @@ export function useMarquee(
 export function useExternalDrop(model: React.RefObject<BrowserModel>): boolean {
   const [active, setActive] = React.useState(false)
   React.useEffect(() => {
-    let depth = 0
+    // dragover repeats (≤ 550 ms apart, per spec) while files hover the page; when it stops, the drag left
+    // (or ended outside). That survives folder changes mid-drag, unlike enter/leave counting.
+    let timer: number | undefined
     const external = (event: DragEvent) => !useDragState.getState().items && isExternalFileDrag(event.dataTransfer)
     const reset = () => {
-      depth = 0
+      window.clearTimeout(timer)
       setActive(false)
     }
-    const onEnter = (event: DragEvent) => {
+    const keepAlive = (event: DragEvent) => {
       if (!external(event)) return
-      depth += 1
       setActive(true)
-    }
-    const onLeave = (event: DragEvent) => {
-      if (!external(event)) return
-      depth = Math.max(0, depth - 1)
-      if (depth === 0) setActive(false)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setActive(false), 900)
     }
     const onOver = (event: DragEvent) => {
       if (!external(event)) return
       event.preventDefault()
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"
+    }
+    const onLeave = (event: DragEvent) => {
+      // Leaving the window: nothing is under the pointer any more.
+      if (external(event) && event.relatedTarget === null && (event.clientX <= 0 || event.clientY <= 0 || event.clientX >= window.innerWidth || event.clientY >= window.innerHeight)) reset()
     }
     // Bubble phase: drop targets (folder cards, crumbs) stop propagation when they take the files.
     const onDrop = (event: DragEvent) => {
@@ -702,15 +709,18 @@ export function useExternalDrop(model: React.RefObject<BrowserModel>): boolean {
       const folder = model.current.folder
       void collect().then((collected) => uploadCollected(folder, collected))
     }
-    // dragenter/dragleave are captured: targets stop their propagation, which would unbalance depth.
-    window.addEventListener("dragenter", onEnter, true)
+    // Captured: targets stop propagation of their own events.
+    window.addEventListener("dragenter", keepAlive, true)
+    window.addEventListener("dragover", keepAlive, true)
     window.addEventListener("dragleave", onLeave, true)
     window.addEventListener("dragover", onOver)
     window.addEventListener("drop", reset, true)
     window.addEventListener("drop", onDrop)
     window.addEventListener("dragend", reset)
     return () => {
-      window.removeEventListener("dragenter", onEnter, true)
+      window.clearTimeout(timer)
+      window.removeEventListener("dragenter", keepAlive, true)
+      window.removeEventListener("dragover", keepAlive, true)
       window.removeEventListener("dragleave", onLeave, true)
       window.removeEventListener("dragover", onOver)
       window.removeEventListener("drop", reset, true)

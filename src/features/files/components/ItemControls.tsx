@@ -30,6 +30,7 @@ export function SelectCheck({
       tabIndex={-1}
       aria-label={t("files.selectItem")}
       aria-pressed={selected}
+      data-no-long-press
       data-selected={selected || undefined}
       data-visible={visible || undefined}
       onClick={(event) => {

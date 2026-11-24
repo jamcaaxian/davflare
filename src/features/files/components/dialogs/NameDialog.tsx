@@ -129,7 +129,7 @@ function NameDialog({
               <FieldError>{t(problem)}</FieldError>
             ) : extension ? (
               <p className="flex items-start gap-1.5 text-xs text-muted-foreground" role="status">
-                <TriangleAlertIcon className="mt-px size-3.5 shrink-0 text-amber-500" />
+                <TriangleAlertIcon className="mt-px size-3.5 shrink-0 text-warning" />
                 {t("files.extensionChange", extension)}
               </p>
             ) : null}

@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { CornerDownLeftIcon, SearchIcon, SearchXIcon, XIcon } from "lucide-react"
+import { SearchIcon, SearchXIcon, XIcon } from "lucide-react"
 import type { ListItem } from "@shared/api"
 
 import { SegmentedControl } from "@/components/segmented-control"
@@ -229,7 +229,7 @@ function SearchField({ query, onCommit }: { query: string; onCommit: (query: str
         spellCheck={false}
         enterKeyHint="search"
         className={cn(
-          "h-12 w-full rounded-full bg-surface pr-24 pl-11 text-[0.9375rem] shadow-card ring-1 ring-foreground/[0.06] outline-none transition-shadow duration-150",
+          "h-12 w-full rounded-full bg-surface pr-14 pl-11 text-[0.9375rem] shadow-card ring-1 ring-foreground/[0.06] outline-none transition-shadow duration-150",
           "placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40 dark:ring-foreground/[0.1] [&::-webkit-search-cancel-button]:hidden"
         )}
       />
@@ -239,9 +239,6 @@ function SearchField({ query, onCommit }: { query: string; onCommit: (query: str
             <XIcon />
           </Button>
         ) : null}
-        <span className="hidden h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-xs text-muted-foreground sm:flex">
-          <CornerDownLeftIcon className="size-3" />
-        </span>
       </div>
     </form>
   )

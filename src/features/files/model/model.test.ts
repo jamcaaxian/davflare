@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import { highlightSegments } from "@/features/search/highlight"
 
-import { collectEntries, emptyDirectories, type DropEntry } from "./drop"
+import { collectEntries, emptyDirectories, isExternalFileDrag, snapshotDrop, type DropEntry } from "./drop"
 import { chunkLayout, listLayout, navigateGrid, typeAheadMatch, type NavRow } from "./grid-nav"
 import { planPaste } from "./paste-plan"
 import {
+  clearSelection,
   clickSelect,
   EMPTY_SELECTION,
   marqueeSelection,
@@ -58,6 +59,18 @@ describe("selection model", () => {
     expect(state.focus).toBe("e")
     state = toggleKey(state, "e")
     expect(keys(state.selected)).toEqual(["b", "c", "d", "e"])
+  })
+
+  it("Esc keeps the keyboard position; a click after a range re-anchors", () => {
+    let state = clickSelect(EMPTY_SELECTION, "b", {}, ORDER)
+    state = clickSelect(state, "d", { range: true }, ORDER)
+    const cleared = clearSelection(state)
+    expect(cleared.selected.size).toBe(0)
+    expect(cleared.focus).toBe("d")
+    expect(clearSelection(cleared)).toBe(cleared)
+    state = clickSelect(state, "e", {}, ORDER)
+    state = clickSelect(state, "c", { range: true }, ORDER)
+    expect(keys(state.selected)).toEqual(["c", "d", "e"])
   })
 
   it("select all, marquee and pruning", () => {
@@ -222,5 +235,33 @@ describe("search highlighting", () => {
       { text: "trip", match: true },
     ])
     expect(highlightSegments("name", "  ")).toEqual([{ text: "name", match: false }])
+  })
+})
+
+describe("drop snapshot", () => {
+  it("takes entries during the event and walks them afterwards", async () => {
+    const photo = new File(["x"], "a.jpg")
+    const entry: DropEntry = { name: "a.jpg", isFile: true, isDirectory: false, file: (ok) => ok(photo) }
+    const transfer = {
+      items: [
+        { kind: "string", webkitGetAsEntry: () => null, getAsFile: () => null },
+        { kind: "file", webkitGetAsEntry: () => entry, getAsFile: () => photo },
+      ],
+      files: [photo],
+    }
+    const collect = snapshotDrop(transfer as unknown as DataTransfer)
+    // The DataTransfer is dead after the event; the snapshot must not need it any more.
+    transfer.items = []
+    const collected = await collect()
+    expect(collected.relativePaths).toEqual(["a.jpg"])
+  })
+
+  it("falls back to plain files and tells OS drags from ours", async () => {
+    const loose = new File(["y"], "b.png")
+    const collected = await snapshotDrop({ items: [], files: [loose] } as unknown as DataTransfer)()
+    expect(collected.files).toEqual([loose])
+    expect(isExternalFileDrag({ types: ["Files"] } as unknown as DataTransfer)).toBe(true)
+    expect(isExternalFileDrag({ types: ["application/x-davflare-items", "text/plain"] } as unknown as DataTransfer)).toBe(false)
+    expect(isExternalFileDrag(null)).toBe(false)
   })
 })

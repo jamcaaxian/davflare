@@ -3,7 +3,8 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 
 import { useScrollContainer } from "@/components/scroll-container"
-import { fileKind } from "@/lib/file-kind"
+import { FileThumbnail } from "@/features/media"
+import { fileKind, isVisualMedia } from "@/lib/file-kind"
 import { formatBytes, formatDateTime, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT, type MessageKey } from "@/lib/i18n"
 import { usePrefs, type Density, type SortField } from "@/lib/prefs"
@@ -55,7 +56,7 @@ export function FileList({ items, density, selection, focusKey, cut, selecting, 
 
   return (
     <div className="w-full">
-      <ListHeader />
+      <ListHeader compact={density === "compact"} />
       <div
         ref={setElement}
         role="listbox"
@@ -79,6 +80,7 @@ export function FileList({ items, density, selection, focusKey, cut, selecting, 
                 focused={focusKey === item.key}
                 cut={cut.has(item.key)}
                 selecting={selecting}
+                compact={density === "compact"}
               />
             </div>
           )
@@ -88,7 +90,7 @@ export function FileList({ items, density, selection, focusKey, cut, selecting, 
   )
 }
 
-function ListHeader() {
+function ListHeader({ compact }: { compact: boolean }) {
   const t = useT()
   return (
     <div
@@ -97,7 +99,7 @@ function ListHeader() {
         COLUMNS
       )}
     >
-      <SortHeader field="name" label="common.name" className="pl-8" />
+      <SortHeader field="name" label="common.name" className={compact ? "pl-9" : "pl-11"} />
       <SortHeader field="size" label="common.size" className="justify-end" />
       <SortHeader field="modified" label="common.modified" className="hidden sm:flex" />
       <SortHeader field="type" label="common.kind" className="hidden lg:flex" />
@@ -130,7 +132,15 @@ function SortHeader({ field, label, className }: { field: SortField; label: Mess
   )
 }
 
-const FileRow = React.memo(function FileRow({ item, selected = false, focused = false, cut, selecting }: FileItemViewProps) {
+const FileRow = React.memo(function FileRow({
+  item,
+  selected = false,
+  focused = false,
+  cut,
+  selecting,
+  compact,
+}: FileItemViewProps & { compact: boolean }) {
+  const media = !item.isDir && isVisualMedia(fileKind(item))
   const t = useT()
   const locale = useLocale()
   const interaction = useItemInteraction()
@@ -157,7 +167,7 @@ const FileRow = React.memo(function FileRow({ item, selected = false, focused = 
       }}
       {...dropHandlers}
       className={cn(
-        "group/item -mx-2 grid h-full w-[calc(100%+1rem)] cursor-default items-center gap-4 rounded-2xl px-4 text-left outline-none select-none",
+        "group/item -mx-2 grid h-full w-[calc(100%+1rem)] cursor-default items-center gap-4 rounded-2xl px-4 text-left outline-none select-none [-webkit-touch-callout:none]",
         "transition-[background-color,opacity] duration-150 hover-device:hover:bg-muted/60 focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring/30",
         selected && "bg-selection hover-device:hover:bg-selection",
         cut && "opacity-45",
@@ -166,13 +176,30 @@ const FileRow = React.memo(function FileRow({ item, selected = false, focused = 
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className="relative flex size-5 shrink-0 items-center justify-center">
-          <FileIcon
+        <span className={cn("relative flex shrink-0 items-center justify-center", compact ? "size-6" : "size-8")}>
+          {media ? (
+            // Photos and videos show themselves; the check rides on the corner.
+            <span className="size-full overflow-hidden rounded-[0.5rem] bg-tile ring-1 ring-foreground/[0.06]">
+              <FileThumbnail
+                item={item}
+                size="grid"
+                className="size-full object-cover"
+                fallback={<FileIcon item={item} variant="tile" />}
+              />
+            </span>
+          ) : (
+            <FileIcon
+              item={item}
+              variant="inline"
+              className={cn("transition-opacity", (selected || selecting) && "opacity-0", "group-hover/item:opacity-0")}
+            />
+          )}
+          <SelectCheck
             item={item}
-            variant="inline"
-            className={cn("transition-opacity", (selected || selecting) && "opacity-0", "group-hover/item:opacity-0")}
+            selected={selected}
+            visible={selecting}
+            className={media ? "absolute -top-1.5 -left-1.5 size-[1.125rem] [&_svg]:size-2.5" : "absolute size-5 [&_svg]:size-3"}
           />
-          <SelectCheck item={item} selected={selected} visible={selecting} className="absolute size-5 [&_svg]:size-3" />
         </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium" title={item.name}>

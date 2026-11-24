@@ -20,8 +20,8 @@ export function searchHref(query: string, folder = ""): string {
 }
 
 function iconFor(item: ListItem): React.ComponentType<{ className?: string }> {
-  return function ResultIcon({ className }: { className?: string }) {
-    return <FileIcon item={item} variant="inline" className={className} />
+  return function ResultIcon() {
+    return <FileIcon item={item} variant="inline" className="size-4" />
   }
 }
 
