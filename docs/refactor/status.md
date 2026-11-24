@@ -34,7 +34,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 1 | All backends (files, uploads, archive, trash, WebDAV, shares, collect, image host, sites, passkeys, setup), file browser v0, uploads/downloads | deployed 2026-11-24 (version cf483325) |
 | 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
 | 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4); hotfixes ec92a014, f6a8dc13 (cross-request promise in `TtlCache` / share cookie key) |
-| 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1 |
+| 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1; paste in ⌘K + toast offsets 988da722 |
 | 3b | Settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
 | 4 | Sites UI + MCP backend + playground | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
