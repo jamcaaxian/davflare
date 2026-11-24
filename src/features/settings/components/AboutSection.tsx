@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { configApi } from "@/lib/api"
+import { appOrigin } from "@/lib/paths"
 import { usageQueryKey, usageQueryOptions } from "@/lib/config"
 import { formatBytes, formatNumber, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT } from "@/lib/i18n"
@@ -153,7 +154,7 @@ export function AboutSection() {
           <SettingsRow
             label={t("settings.domain")}
             control={
-              <span className="font-mono text-sm">{window.location.host}</span>
+              <span className="font-mono text-sm">{new URL(appOrigin()).host}</span>
             }
           />
         </SettingsGroup>

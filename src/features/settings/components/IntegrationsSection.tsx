@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ChoiceChips } from "@/features/shares"
 import { configQueryOptions } from "@/lib/config"
+import { appOrigin } from "@/lib/paths"
 import { useT, type MessageKey } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -456,7 +457,7 @@ function SkillCard({ origin }: { origin: string }) {
 
 export function IntegrationsSection() {
   const t = useT()
-  const origin = window.location.origin
+  const origin = appOrigin()
   return (
     <div>
       <SectionHeader

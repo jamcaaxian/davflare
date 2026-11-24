@@ -2,6 +2,7 @@ import * as React from "react"
 import type { ListItem } from "@shared/api"
 
 import { FileThumbnail } from "@/features/media"
+import { getApiConfig } from "@/lib/api"
 import { formatBytes, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT } from "@/lib/i18n"
 import { encodeKeyForUrl } from "@/lib/paths"
@@ -48,7 +49,7 @@ function useOptionProps(item: ListItem, { selected = false, focused = false }: I
     onDragEnd: () => interaction?.onDragEnd(),
     // Middle-click opens folders in a new tab, as links would.
     onAuxClick: (event: React.MouseEvent<HTMLElement>) => {
-      if (event.button === 1 && item.isDir) window.open(`/files/${encodeKeyForUrl(item.key)}`, "_blank", "noopener")
+      if (event.button === 1 && item.isDir && getApiConfig().mode !== "embed") window.open(`/files/${encodeKeyForUrl(item.key)}`, "_blank", "noopener")
     },
   }
 }

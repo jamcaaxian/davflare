@@ -15,6 +15,15 @@ export function fileUrl(key: string): string {
   return `${getApiConfig().baseUrl}/webdav/${encodeKeyForUrl(key)}`
 }
 
+/**
+ * The origin users see as "this Davflare" (shown URLs, shared links, WebDAV/MCP endpoints). Embedded in
+ * the extension the page itself lives on `chrome-extension://…`, so the configured instance wins.
+ */
+export function appOrigin(): string {
+  const { mode, baseUrl } = getApiConfig()
+  return mode === "embed" && baseUrl ? baseUrl : window.location.origin
+}
+
 /** Forces `Content-Disposition: attachment` (Range-capable). */
 export function downloadUrl(key: string): string {
   return `${getApiConfig().baseUrl}/api/download?path=${encodeURIComponent(key)}`

@@ -6,7 +6,7 @@ import { openPreview } from "@/features/media"
 import { enqueueUpload } from "@/features/transfers"
 import type { FileActionContext } from "@/lib/file-actions"
 import { intlLocale, translate, useLocale } from "@/lib/i18n"
-import { parentKey } from "@/lib/paths"
+import { appOrigin, parentKey } from "@/lib/paths"
 
 import type { ItemInteraction } from "../components/browser-context"
 import { confirmDeletePermanently, openInspector, openNewFolderDialog, openRenameDialog } from "../components/dialogs/store"
@@ -297,7 +297,7 @@ export function useLongPress(
 /* Keyboard                                                                                        */
 
 function setInAppClipboard(op: ClipboardOp, items: readonly ListItem[]) {
-  const payload = clipboardPayload(op, items, window.location.origin)
+  const payload = clipboardPayload(op, items, appOrigin())
   useFileClipboard.getState().set(op, payload.keys, payload.directories)
   toast(translate(op === "cut" ? "files.clipboardCut" : "files.clipboardCopied", { count: items.length }), {
     id: "files-clipboard",
@@ -488,7 +488,7 @@ export function useClipboardEvents(model: React.RefObject<BrowserModel>) {
       const items = m.selectedItems.length ? m.selectedItems : focused ? [focused] : []
       if (!items.length || !event.clipboardData) return
       event.preventDefault()
-      const payload = clipboardPayload(event.type === "cut" ? "cut" : "copy", items, window.location.origin)
+      const payload = clipboardPayload(event.type === "cut" ? "cut" : "copy", items, appOrigin())
       event.clipboardData.setData(CLIPBOARD_MIME, JSON.stringify(payload))
       event.clipboardData.setData("text/plain", clipboardText(payload.keys))
     }
@@ -507,7 +507,7 @@ export function useClipboardEvents(model: React.RefObject<BrowserModel>) {
       }
 
       const clip = useFileClipboard.getState()
-      const payload = resolvePaste(data, clip, window.location.origin)
+      const payload = resolvePaste(data, clip, appOrigin())
       if (!payload) return
       event.preventDefault()
       void pasteInto(m.folder, payload.op, payload.keys, payload.directories)

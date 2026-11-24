@@ -53,7 +53,7 @@ export const FileThumbnail = React.memo(function FileThumbnail({ item, size, fal
 
   const remote = ready && etag ? (thumb.localUrl ?? thumbUrl(etag, size)) : null
   const src = useMediaSrc(remote)
-  const placeholder = item.thumbnail && !item.isDir ? legacyThumbUrl(item.thumbnail) : null
+  const placeholder = useMediaSrc(item.thumbnail && !item.isDir ? legacyThumbUrl(item.thumbnail) : null)
   const [loaded, setLoaded] = React.useState<string | null>(null)
   const isLoaded = src !== null && loaded === src
 

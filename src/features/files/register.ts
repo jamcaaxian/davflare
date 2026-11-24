@@ -17,7 +17,7 @@ import { toast } from "sonner"
 import { registerCommand } from "@/lib/commands"
 import { registerFileAction } from "@/lib/file-actions"
 import { translate } from "@/lib/i18n"
-import { fileUrl } from "@/lib/paths"
+import { appOrigin, fileUrl } from "@/lib/paths"
 
 import {
   confirmDeletePermanently,
@@ -156,7 +156,7 @@ registerFileAction({
   surfaces: ["context"],
   run: ({ items }) =>
     copyText(
-      items.map((item) => new URL(fileUrl(item.key) + (item.isDir ? "/" : ""), window.location.origin).href).join("\n"),
+      items.map((item) => new URL(fileUrl(item.key) + (item.isDir ? "/" : ""), appOrigin()).href).join("\n"),
       translate("files.linkCopied")
     ),
 })

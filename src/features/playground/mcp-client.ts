@@ -17,6 +17,7 @@ import type {
 import { MCP_LATEST_PROTOCOL_VERSION } from "@shared/api"
 
 import { apiUrl, sessionEvents } from "@/lib/api"
+import { appOrigin } from "@/lib/paths"
 
 export type McpAuth = { kind: "session" } | { kind: "token"; token: string }
 
@@ -307,6 +308,6 @@ export function buildCurl(
   return lines.join(" \\\n")
 }
 
-export function mcpEndpointUrl(origin = window.location.origin): string {
+export function mcpEndpointUrl(origin = appOrigin()): string {
   return `${origin.replace(/\/+$/, "")}${apiUrl("/mcp")}`
 }

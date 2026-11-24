@@ -11,6 +11,7 @@ import {
 import * as React from "react"
 
 import { PageContainer, PageHeader } from "@/components/page"
+import { getApiConfig } from "@/lib/api"
 import { useT, type MessageKey } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -46,9 +47,18 @@ const SECTIONS: Record<
 export function SettingsPage() {
   const t = useT()
   const { section } = settingsRoute.useParams()
-  const active: SettingsSection = isSettingsSection(section)
-    ? section
-    : "appearance"
+  // Passkeys and the session list need the cookie session, which the extension embed does not have.
+  const sections = React.useMemo(
+    () =>
+      getApiConfig().mode === "embed"
+        ? SETTINGS_SECTIONS.filter((id): id is SettingsSection => id !== "sessions")
+        : SETTINGS_SECTIONS,
+    []
+  )
+  const active: SettingsSection =
+    isSettingsSection(section) && (sections as readonly string[]).includes(section)
+      ? section
+      : "appearance"
   // On phones the section list scrolls sideways: keep the current one in view.
   const activeRef = React.useRef<HTMLAnchorElement>(null)
   React.useEffect(() => {
@@ -65,7 +75,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-8 md:flex-row md:gap-10">
         <nav aria-label={t("settings.title")} className="md:w-52 md:shrink-0">
           <ul className="-mx-4 no-scrollbar flex gap-1 overflow-x-auto px-4 md:sticky md:top-6 md:mx-0 md:flex-col md:overflow-visible md:px-0">
-            {SETTINGS_SECTIONS.map((id) => {
+            {sections.map((id) => {
               const { label, icon: Icon } = SECTIONS[id]
               const current = id === active
               return (

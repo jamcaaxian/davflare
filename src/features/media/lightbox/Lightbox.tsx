@@ -22,6 +22,7 @@ import { useElementSize } from "@/hooks/use-element-size"
 import { goToFolder, trashItems } from "@/features/files"
 import { openShareDialog } from "@/features/shares"
 import { downloadFile } from "@/features/transfers"
+import { getApiConfig } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -728,7 +729,8 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
       if (!neighbour || previewKind(neighbour) !== "image") continue
       const sources = imageSources(neighbour)
       const url = sources.view ?? sources.grid
-      if (url) new Image().src = url
+      // Embedded, images need an Authorization header: a bare `Image` could not load them.
+      if (url && getApiConfig().mode !== "embed") new Image().src = url
     }
   }, [index, items])
 
