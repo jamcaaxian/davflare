@@ -1,6 +1,5 @@
 /**
- * Image host — public surface.
- * TODO(wave2:shares): ImagesPage (masonry of hosted images, drag/paste upload with progress, copy
- * URL/Markdown). Contract: shared/api/images.ts (backend slice), docs/API.md "image host".
+ * Image host — public surface. The page lives at `/images` (lazy route); nothing else in the app
+ * calls into it. Contract: shared/api/images.ts, docs/API.md "image host".
  */
-export {}
+export { imagesQueryKey, imagesQueryOptions } from "./api"
