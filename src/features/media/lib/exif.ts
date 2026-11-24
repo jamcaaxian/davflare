@@ -14,6 +14,7 @@ export interface RawExif {
   FNumber?: number
   ExposureTime?: number
   FocalLength?: number
+  FocalLengthIn35mmFormat?: number
   DateTimeOriginal?: string
   CreateDate?: string
   OffsetTimeOriginal?: string
@@ -29,20 +30,20 @@ export interface RawExif {
 
 const PICK = [
   "Make", "Model", "LensModel", "LensMake", "ISO", "ISOSpeedRatings", "FNumber", "ExposureTime",
-  "FocalLength", "DateTimeOriginal", "CreateDate", "OffsetTimeOriginal", "OffsetTime", "Orientation",
+  "FocalLength", "FocalLengthIn35mmFormat", "DateTimeOriginal", "CreateDate", "OffsetTimeOriginal", "OffsetTime", "Orientation",
   "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef",
 ]
 
-export async function readExif(source: Blob | string): Promise<RawExif | null> {
+export async function readExif(source: Blob | string | Uint8Array): Promise<RawExif | null> {
   try {
     const exifr = (await import("exifr/dist/lite.esm.mjs")).default
-    const raw = (await exifr.parse(source, {
-      pick: PICK,
-      gps: true,
-      reviveValues: false,
-      translateValues: false,
-    })) as RawExif | undefined
-    return raw ?? null
+    // The lite build has no tag dictionary, so `pick` (by name) throws: read the default blocks
+    // (IFD0, EXIF, GPS) untranslated and keep the fields we use.
+    const parsed = (await exifr.parse(source, { reviveValues: false, translateValues: false })) as Record<string, unknown> | undefined
+    if (!parsed) return null
+    const raw: Record<string, unknown> = {}
+    for (const key of [...PICK, "latitude", "longitude"]) if (parsed[key] !== undefined) raw[key] = parsed[key]
+    return raw as RawExif
   } catch {
     return null
   }

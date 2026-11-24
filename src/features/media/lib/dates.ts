@@ -1,5 +1,5 @@
 /**
- * Timeline dates. A photo's date is when it was taken (EXIF, a floating local time), else its
+ * Timeline dates. A photo's date is when it was taken (EXIF wall-clock time), else its
  * logical modification time, else its upload time. Grouping uses the viewer's local calendar.
  */
 export interface Datable {
@@ -9,7 +9,10 @@ export interface Datable {
 }
 
 export function itemDate(item: Datable): Date {
-  for (const value of [item.media?.taken, item.mtime, item.uploaded]) {
+  // A capture time is the wall clock where the photo was taken: 06:42 in Kyoto stays on that
+  // morning's date wherever it is viewed, so a recorded UTC offset is dropped, not converted.
+  const taken = item.media?.taken?.replace(/[+-]\d{2}:?\d{2}$/, "")
+  for (const value of [taken, item.mtime, item.uploaded]) {
     if (!value) continue
     const date = new Date(value)
     if (!Number.isNaN(date.getTime())) return date

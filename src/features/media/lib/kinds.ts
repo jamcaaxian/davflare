@@ -18,8 +18,16 @@ const RAW = new Set(["dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf"])
 const HEIC = new Set(["heic", "heif"])
 const TEXTUAL_TYPES = /^(text\/|application\/(json|xml|javascript|x-sh|x-yaml|toml|sql))/
 
+/**
+ * Photo or video. A known non-media extension wins over a media content type: browsers label
+ * TypeScript sources `video/mp2t` (MPEG transport streams share the `.ts` extension).
+ */
 export function mediaKind(item: Describable): MediaKind | null {
-  return item.isDir ? null : mediaKindOf(item.name, item.contentType)
+  if (item.isDir) return null
+  const kind = mediaKindOf(item.name, item.contentType)
+  if (!kind) return null
+  const byName = fileKind({ name: item.name })
+  return byName === "other" || byName === "image" || byName === "video" ? kind : null
 }
 
 export function previewKind(item: Describable): PreviewKind {
