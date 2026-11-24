@@ -22,10 +22,11 @@ import {
   type ShareSummary,
 } from "@shared/api/shares"
 import { basename, isInternalKey } from "@shared/paths"
-import { badRequest } from "../../core/http"
+import { badRequest, notFound } from "../../core/http"
 import { allowRequest, clientIp } from "../../core/ratelimit"
 import { safeEqual, timingSafeEqualHex, toHex } from "../../core/security"
 import { readCookie } from "../../core/auth/sessions"
+import { Storage } from "../../core/storage"
 import type { Env } from "../../env"
 
 export interface ShareRecord {
@@ -170,6 +171,22 @@ export async function createShare(
     httpMetadata: { contentType: "application/json" },
   })
   return toShareSummary(token, record, origin)
+}
+
+/**
+ * `POST /api/shares` (and MCP `share_create`) for a normalised key: 400 for a bad expiry or code,
+ * 404 "File not found" when nothing exists at the key. Folders share like files.
+ */
+export async function createShareForKey(
+  env: Env,
+  input: { key: string; expiresInHours?: unknown; extractCode?: unknown },
+  origin: string
+): Promise<ShareSummary> {
+  const expiresAt = parseExpiresAt(input.expiresInHours)
+  const extractCode = parseExtractCode(input.extractCode)
+  const stat = await new Storage(env.BUCKET).stat(input.key)
+  if (!stat) throw notFound("File not found")
+  return createShare(env.BUCKET, { key: input.key, isDir: stat.kind === "dir", expiresAt, extractCode }, origin)
 }
 
 export async function revokeShare(bucket: R2Bucket, token: string): Promise<void> {

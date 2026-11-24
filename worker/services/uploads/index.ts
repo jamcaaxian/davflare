@@ -7,10 +7,12 @@
  * `customMetadata.mtime`; `thumbnail` (a v1 digest) becomes `customMetadata.thumbnail` and registers
  * a ref marker; parents are ensured unless `ensureParents: false`.
  */
+import type { UploadResponse } from "@shared/api/uploads"
 import { META, MULTIPART_MIN_PART_BYTES } from "@shared/constants"
 import { HttpError } from "../../core/http"
 import { isValidThumbnailDigest, Storage } from "../../core/storage"
 import type { Env } from "../../env"
+import { resolveUploadTarget } from "../files"
 
 export type UploadBody = ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob
 
@@ -88,6 +90,38 @@ export async function putFile(env: Env, input: PutFileInput): Promise<R2Object> 
   })
   if (!result) throw new HttpError(412, "precondition_failed", "Precondition Failed")
   return result
+}
+
+export interface FolderUploadInput {
+  /** Listing prefix: `""` (root) or `"a/b/"`. */
+  folder: string
+  /** A sanitised file name (one path segment). */
+  name: string
+  body: UploadBody
+  size?: number
+  contentType: string
+  /** Keep the name and replace an existing file; otherwise a taken name becomes `name (2).ext`. */
+  overwrite: boolean
+  mtime?: number
+}
+
+/** `POST /api/upload?path=<folder>/` (and MCP `upload` up to 1 MiB): name the target, then write it. */
+export async function uploadToFolder(env: Env, input: FolderUploadInput): Promise<UploadResponse> {
+  const target = await resolveUploadTarget(env, input.folder, input.name, input.overwrite)
+  const object = await putFile(env, {
+    key: target.key,
+    body: input.body,
+    size: input.size,
+    contentType: input.contentType,
+    mtime: input.mtime,
+  })
+  return {
+    key: target.key,
+    name: target.name,
+    size: object.size,
+    path: input.folder || "/",
+    overwritten: target.overwritten,
+  }
 }
 
 /**

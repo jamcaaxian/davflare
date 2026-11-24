@@ -19,6 +19,12 @@ import type { Env } from "../../env"
 
 export type SearchMatch = "contains" | "name" | "filename"
 
+/** `limit` as sent (query string or number): an integer clamped to 1–500, default 100 (legacy). */
+export function searchLimit(raw: string | number | null | undefined): number {
+  const requested = Number(raw === undefined || raw === null || raw === "" ? "100" : raw)
+  return Number.isFinite(requested) ? Math.min(Math.max(Math.trunc(requested), 1), 500) : 100
+}
+
 export interface SearchInput {
   /** Raw query (trimmed by the caller); empty ⇒ no results. */
   query: string

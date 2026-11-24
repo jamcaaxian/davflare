@@ -9,8 +9,7 @@ import type { Principal } from "../core/auth"
 import { assertWithinRoot, requireScope, requireWritable } from "../core/auth"
 import { withUtf8Charset } from "../core/contentType"
 import { contentDisposition } from "../core/disposition"
-import { badRequest, HttpError, json, noContent, notFound, unauthorized } from "../core/http"
-import { Storage } from "../core/storage"
+import { badRequest, HttpError, json, noContent, unauthorized } from "../core/http"
 import { isRecord, readJson } from "../core/validate"
 import type { AppEnv } from "../hono"
 import { createRouter } from "../hono"
@@ -20,13 +19,11 @@ import { archiveKey } from "../services/archive"
 import {
   buildShareCookie,
   checkShareAccess,
-  createShare,
+  createShareForKey,
   isShareExpired,
   isShareToken,
   listShares,
   loadShare,
-  parseExpiresAt,
-  parseExtractCode,
   requiredCode,
   revokeShare,
   shareCookiePath,
@@ -68,17 +65,10 @@ sharesApiRoutes.post("/", async (c) => {
   // Folders may be given with a trailing slash ("folder/" ≡ "folder"), like /api/archive.
   const normalized = normalizeKey(typeof body.key === "string" ? body.key : "")
   if (!normalized.ok) throw badRequest()
-  const key = normalized.key
-  assertWithinRoot(principal, key)
-  const expiresAt = parseExpiresAt(body.expiresInHours)
-  const extractCode = parseExtractCode(body.extractCode)
-
-  const stat = await new Storage(c.env.BUCKET).stat(key)
-  if (!stat) throw notFound("File not found")
-
-  const share = await createShare(
-    c.env.BUCKET,
-    { key, isDir: stat.kind === "dir", expiresAt, extractCode },
+  assertWithinRoot(principal, normalized.key)
+  const share = await createShareForKey(
+    c.env,
+    { key: normalized.key, expiresInHours: body.expiresInHours, extractCode: body.extractCode },
     new URL(c.req.url).origin
   )
   return json(share)
