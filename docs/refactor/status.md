@@ -35,8 +35,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
 | 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4); hotfixes ec92a014, f6a8dc13 (cross-request promise in `TtlCache` / share cookie key) |
 | 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1; paste in ⌘K + toast offsets 988da722; one-time EXIF backfill cccb97e8 |
-| 3b | Settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
-| 4 | Sites UI + MCP backend + playground | |
+| 3b | Settings UI (features, tokens/devices wizard, sessions, passkeys, WebDAV guides, integrations, storage & about), `/setup`, passkey sign-in | deployed 2026-11-24 (version 3eb53c9b) |
+| 4a | MCP backend (`/mcp`, agents pull/push) + `/playground` | |
+| 4b | Sites UI | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
 
 ## Branches
@@ -44,10 +45,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
-| `refactor/v2` | phases 1–3a merged (HEAD 0c57fb4 + this doc). `tsc -b` clean, 607 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
-| `worktree-agent-ac2ae71c8e6258527` | settings WIP (9981a88) — backend merged up to bd2ec16, frontend in progress |
+| `refactor/v2` | phases 1–3b merged (HEAD e79381c + docs). `tsc -b` clean, 639 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
 
-Sites frontend has no branch yet (start from `refactor/v2`). MCP backend not started.
+No open slice branches. Sites frontend and the MCP backend start from `refactor/v2`.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
@@ -78,6 +78,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
 
 - Formatting: `src/features/files/**` (49 files) is not Prettier-formatted; run `prettier --write` in the polish pass.
 - Embed mode: media/image preview through Basic auth + blobs.
+- Settings: the phone section nav scrolls the active section into view on load, not after a resize.
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
 
 ## Environment notes
