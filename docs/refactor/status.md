@@ -33,8 +33,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | --- | --- | --- |
 | 1 | All backends (files, uploads, archive, trash, WebDAV, shares, collect, image host, sites, passkeys, setup), file browser v0, uploads/downloads | deployed 2026-11-24 (version cf483325) |
 | 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
-| 2b | Media lightbox + Photos timeline | in progress |
-| 3 | Sharing UI (shares, requests, images, paste, trash) + settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
+| 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4) |
+| 3a | Sharing UI (shares, requests, images, paste, trash) | in progress |
+| 3b | Settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
 | 4 | Sites UI + MCP backend + playground | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
 
@@ -44,8 +45,6 @@ The user asked for a deploy after every phase so they can use the new version ea
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
 | `refactor/v2` | phase 1 merged (HEAD 5b4f775 + this doc). `tsc -b` clean, 471 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
-| `worktree-agent-af58482e1f32d4a98` | file browser WIP (b7ecb73) — merged into v2 up to da67a87 |
-| `worktree-agent-a9a234923153610d3` | media WIP (1444965) — merged up to f3198be (lightbox, timeline missing) |
 | `worktree-agent-a2ce65455d847b757` | sharing WIP (34cb685) — backend merged up to 9f3fc7d, frontend missing |
 | `worktree-agent-ac2ae71c8e6258527` | settings WIP (9981a88) — backend merged up to bd2ec16, frontend in progress |
 
