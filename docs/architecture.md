@@ -95,6 +95,10 @@ feature-flag gates → CSRF (cookie principals, unsafe methods) → route.
 - **Bodies are streamed.** Do not `arrayBuffer()`/`text()` an upload or an object unless it is
   bounded and small (≤ 2 MB). Uploads stream into `R2Bucket.put`.
 - **No hidden global state** except explicit isolate caches in `core/cache.ts` (TTL + invalidate).
+- **Never share a pending promise between requests.** Module-level caches store resolved values
+  only. A promise created by one request cannot settle in another and is dropped when its request
+  ends (`handle_cross_request_promise_resolution`); sharing the in-flight session read turned one
+  cancelled page load into 500s for concurrent requests (2026-11-24).
 - Structured logs only for errors and slow operations: `console.log(JSON.stringify({…}))`.
 
 ### 3.2 Core modules (`worker/core/`)

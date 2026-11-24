@@ -181,17 +181,18 @@ export async function revokeShare(bucket: R2Bucket, token: string): Promise<void
 /* Extract-code gate                                                                           */
 
 const encoder = new TextEncoder()
-const keyCache = new Map<string, Promise<CryptoKey>>()
+// Cache the imported key, never the pending import: a promise created by one request cannot
+// settle in another (and is dropped if its request ends first), see core/cache.ts.
+const keyCache = new Map<string, CryptoKey>()
 
 /** HMAC key derived from the owner credentials (a server-only secret every deploy already has). */
-function cookieKey(env: Env): Promise<CryptoKey> {
+async function cookieKey(env: Env): Promise<CryptoKey> {
   const material = `davflare/share-cookie/v2\n${env.WEBDAV_USERNAME ?? ""}\n${env.WEBDAV_PASSWORD ?? ""}`
-  let key = keyCache.get(material)
-  if (!key) {
-    key = crypto.subtle.importKey("raw", encoder.encode(material), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
-    keyCache.clear()
-    keyCache.set(material, key)
-  }
+  const cached = keyCache.get(material)
+  if (cached) return cached
+  const key = await crypto.subtle.importKey("raw", encoder.encode(material), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+  keyCache.clear()
+  keyCache.set(material, key)
   return key
 }
 
