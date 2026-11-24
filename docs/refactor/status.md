@@ -32,7 +32,8 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Phase | Content | State |
 | --- | --- | --- |
 | 1 | All backends (files, uploads, archive, trash, WebDAV, shares, collect, image host, sites, passkeys, setup), file browser v0, uploads/downloads | deployed 2026-11-24 (version cf483325) |
-| 2 | File browser (selection, keyboard, DnD, menus, views, search, recent) + media lightbox and Photos timeline | next |
+| 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
+| 2b | Media lightbox + Photos timeline | in progress |
 | 3 | Sharing UI (shares, requests, images, paste, trash) + settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
 | 4 | Sites UI + MCP backend + playground | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
