@@ -303,6 +303,9 @@ assert_contains "COPY content intact" "$(curl -s --noproxy '*' "$BASE/webdav/$DI
 LOCKRES=$(curl -s --noproxy '*' -D /tmp/suite-lock-headers -o /tmp/suite-lock-body -w "%{http_code}" -X LOCK "$BASE/webdav/$DIR/davcol/dav-copy.txt" -H "$BASIC" -H "Timeout: Second-60" -H "Content-Type: application/xml" --data-binary '<?xml version="1.0" encoding="utf-8"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype><D:owner>e2e</D:owner></D:lockinfo>')
 assert_code "LOCK 200/201" "$LOCKRES" "201"
 assert_contains "LOCK returns lock-token" "$(grep -i '^Lock-Token' /tmp/suite-lock-headers)" "urn:uuid"
+# Release it: a locked descendant blocks the folder DELETE in cleanup (423) until the lock expires.
+LOCKTOKEN=$(grep -i '^Lock-Token' /tmp/suite-lock-headers | sed -E 's/^[^:]*:[[:space:]]*//' | tr -d '\r')
+curl -s --noproxy '*' -o /dev/null -X UNLOCK "$BASE/webdav/$DIR/davcol/dav-copy.txt" -H "$BASIC" -H "Lock-Token: $LOCKTOKEN"
 
 echo "== 静态站点：/api/sites 与 SPA/404 兜底 =="
 if [ -n "$SITES_HOST" ]; then
