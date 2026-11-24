@@ -46,8 +46,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
 | `refactor/v2` | phases 1–3b merged (HEAD e79381c + docs). `tsc -b` clean, 639 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
+| `slice/mcp` | phase 4a in progress (worktree `.claude/worktrees/slice-mcp`) |
 
-No open slice branches. Sites frontend and the MCP backend start from `refactor/v2`.
+Sites frontend (4b) starts from `refactor/v2` after 4a is merged.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
