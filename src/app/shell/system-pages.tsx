@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Link, type ErrorComponentProps } from "@tanstack/react-router"
 import { CompassIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react"
 
@@ -12,6 +13,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { useT } from "@/lib/i18n"
+import { isStaleBuildError, reloadIntoNewBuild } from "@/lib/stale-build"
 
 export function NotFoundPage() {
   const t = useT()
@@ -37,6 +39,10 @@ export function NotFoundPage() {
 
 export function RouteErrorPage({ error, reset }: ErrorComponentProps) {
   const t = useT()
+  // A chunk of an older build (the app was open across a deploy): load the new build instead.
+  // `reloadIntoNewBuild` is idempotent per page and rate-limited, so a double render is harmless.
+  const [reloading] = React.useState(() => isStaleBuildError(error) && reloadIntoNewBuild())
+  if (reloading) return <SplashScreen />
   if (import.meta.env.DEV) console.error(error)
   return (
     <div className="flex min-h-[70dvh] items-center justify-center p-6">

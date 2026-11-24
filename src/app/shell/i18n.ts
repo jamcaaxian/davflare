@@ -82,4 +82,9 @@ export const shellMessages = defineMessages({
     en: "Reloading the page usually fixes it.",
   },
   reload: { zh: "重新加载", en: "Reload" },
+  newVersionTitle: { zh: "Davflare 已更新", en: "Davflare was updated" },
+  newVersionBody: {
+    zh: "重新加载即可使用新版本。",
+    en: "Reload to use the new version.",
+  },
 })

@@ -4,7 +4,8 @@
  *   Host == SITES_HOST                     → published sites + image host (GET/HEAD only)
  *   /api /webdav /mcp /share /collect      → the Hono app
  *   Host mapped to a site (cached lookup)  → that site served at "/"
- *   anything else                          → static assets (the SPA; not_found → index.html)
+ *   anything else                          → static assets (the SPA; not_found → index.html,
+ *                                            except under /assets/: 404, see `serveAsset`)
  */
 import { createApp, renderError } from "./app"
 import { isSitesHost, lookupCustomSiteSlug, requestHost } from "./core/hosts"
@@ -20,6 +21,23 @@ export function isAppPath(pathname: string): boolean {
   return APP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 }
 
+/**
+ * Static assets. A missing hashed file under `/assets/` answers 404 instead of the SPA's index.html:
+ * after a deploy, a tab opened earlier asks for chunks that no longer exist, and HTML served as a
+ * module script only turns that into a confusing MIME error (the client reloads into the new build).
+ */
+export async function serveAsset(request: Request, env: Pick<Env, "ASSETS">): Promise<Response> {
+  const response = await env.ASSETS.fetch(request)
+  const { pathname } = new URL(request.url)
+  if (pathname.startsWith("/assets/") && (response.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    })
+  }
+  return response
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     try {
@@ -32,7 +50,7 @@ export default {
         const slug = await lookupCustomSiteSlug(env.BUCKET, host)
         if (slug) return await handleCustomSiteRequest(request, env, ctx, slug)
       }
-      return await env.ASSETS.fetch(request)
+      return await serveAsset(request, env)
     } catch (error) {
       return renderError(request, error)
     }

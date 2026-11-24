@@ -63,6 +63,7 @@ export const mediaMessages = defineMessages({
   saveFailed: { zh: "保存失败：{message}", en: "Couldn't save: {message}" },
   unsaved: { zh: "未保存", en: "Unsaved" },
   preview: { zh: "预览", en: "Preview" },
+  previewFailed: { zh: "无法打开预览", en: "Couldn't open the preview" },
   source: { zh: "源码", en: "Source" },
   lines: {
     zh: ({ count }) => `${count} 行`,

@@ -4,6 +4,7 @@ import { unquoteEtag } from "@shared/api/thumbs"
 
 import { createDialogStore } from "@/lib/dialog-store"
 
+import { LightboxBoundary } from "./components/LightboxBoundary"
 import { PhotoGrid as PhotoGridView, type PhotoGridProps } from "./components/PhotoGrid"
 import { isThumbnailable } from "./lib/kinds"
 import { enqueueLocalThumbnail } from "./lib/queue"
@@ -98,7 +99,9 @@ export function MediaHost(): React.ReactNode {
   // Fetch the viewer's code once the app is idle, so the first open is instant.
   React.useEffect(() => {
     const idle = (globalThis as { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback
-    const handle = idle ? idle(() => void loadLightbox(), { timeout: 2500 }) : window.setTimeout(() => void loadLightbox(), 2000)
+    // A failed prefetch is reported by Vite (`vite:preloadError`); opening it handles the error.
+    const prefetch = () => void loadLightbox().catch(() => undefined)
+    const handle = idle ? idle(prefetch, { timeout: 2500 }) : window.setTimeout(prefetch, 2000)
     return () => {
       const cancel = (globalThis as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback
       if (idle && cancel) cancel(handle)
@@ -108,14 +111,23 @@ export function MediaHost(): React.ReactNode {
 
   if (!payload || shown !== payload.id) return null
   return React.createElement(
-    React.Suspense,
-    { fallback: null },
-    React.createElement(Lightbox, {
+    LightboxBoundary,
+    {
       key: payload.id,
-      request: payload,
-      open: isOpen,
-      onClose: closePreview,
-      onExited: () => setShown(null),
-    })
+      onError: () => {
+        closePreview()
+        setShown(null)
+      },
+    },
+    React.createElement(
+      React.Suspense,
+      { fallback: null },
+      React.createElement(Lightbox, {
+        request: payload,
+        open: isOpen,
+        onClose: closePreview,
+        onExited: () => setShown(null),
+      })
+    )
   )
 }

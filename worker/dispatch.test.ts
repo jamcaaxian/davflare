@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { R2_KEYS } from "@shared/constants"
 import { bucket, call, login, ORIGIN, ownerBasic, putFile, useFreshState } from "./test/helpers"
-import { isAppPath } from "./index"
+import { isAppPath, serveAsset } from "./index"
 
 async function setFlags(flags: Record<string, boolean>) {
   await bucket().put(R2_KEYS.config, JSON.stringify(flags))
@@ -9,6 +9,20 @@ async function setFlags(flags: Record<string, boolean>) {
 
 describe("host dispatch", () => {
   useFreshState()
+
+  it("missing hashed assets are 404, not the SPA's index.html", async () => {
+    const spa = (body: string, type: string) => ({
+      fetch: async () => new Response(body, { headers: { "Content-Type": type } }),
+    }) as unknown as Fetcher
+    const html = spa("<!doctype html>", "text/html; charset=utf-8")
+    const gone = await serveAsset(new Request("https://drive.test/assets/Lightbox-old.js"), { ASSETS: html })
+    expect(gone.status).toBe(404)
+    expect(gone.headers.get("Cache-Control")).toBe("no-store")
+    // Routes of the SPA still get index.html, and real assets pass through.
+    expect((await serveAsset(new Request("https://drive.test/files/a"), { ASSETS: html })).status).toBe(200)
+    const js = spa("export {}", "text/javascript")
+    expect((await serveAsset(new Request("https://drive.test/assets/index-new.js"), { ASSETS: js })).status).toBe(200)
+  })
 
   it("recognises app paths", () => {
     for (const path of ["/api", "/api/list", "/webdav", "/webdav/a", "/mcp", "/share/x", "/collect/y"]) {
