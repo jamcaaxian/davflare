@@ -143,9 +143,20 @@ function Drive({
 /** The v2 app as the extension's drive view: Basic auth, in-memory routing, no cookie features. */
 export function EmbedApp({ controller }: { controller: DriveController }) {
   const { origin } = useDriveState(controller)
-  // One cache per instance: nothing fetched from another instance may be shown.
-  const queryClient = React.useMemo(() => createQueryClient(), [origin])
   if (!origin) return null
+  // Keyed by instance: switching instances remounts with a fresh cache, so nothing fetched from
+  // another instance can be shown.
+  return <EmbedInstance key={origin} controller={controller} origin={origin} />
+}
+
+function EmbedInstance({
+  controller,
+  origin,
+}: {
+  controller: DriveController
+  origin: string
+}) {
+  const [queryClient] = React.useState(createQueryClient)
   return (
     <AppProviders queryClient={queryClient}>
       <PermissionGate origin={origin}>
