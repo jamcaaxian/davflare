@@ -38,7 +38,7 @@ export function RecentPage() {
         description={t("files.recentDescription")}
         actions={
           entries.length ? (
-            <Button variant="ghost" className="text-muted-foreground" onClick={() => clear(user)}>
+            <Button variant="ghost" className="text-muted-foreground max-sm:-ml-3" onClick={() => clear(user)}>
               {t("files.clearRecent")}
             </Button>
           ) : null

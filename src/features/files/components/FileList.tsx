@@ -206,11 +206,8 @@ const FileRow = React.memo(function FileRow({
             {item.name}
           </span>
           <span className="numeric block truncate text-xs text-muted-foreground sm:hidden">
-            {item.isDir
-              ? count === undefined
-                ? t("files.folder")
-                : t("files.itemCount", { count })
-              : formatRelativeTime(modified, locale)}
+            {/* The size column already carries the folder's item count. */}
+            {modified ? formatRelativeTime(modified, locale) : t("files.folder")}
           </span>
         </span>
       </span>
