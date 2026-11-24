@@ -1,7 +1,8 @@
 # v2 refactor — status and resume guide
 
-Paused on 2026-11-07 at the user's request. This file is the single place to pick the work up again;
-delete it when the refactor is merged.
+Paused on 2026-11-24 (evening) at the user's request, after phase 5a; wait for their go-ahead before
+starting 5b. This file is the single place to pick the work up again; delete it when the refactor is
+merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
   frontend conventions, test helpers §3.9, extension points §4).
@@ -39,7 +40,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 4a | MCP backend (`/mcp`, 25 tools, agents pull/push, protocol 2024-11-05…2025-11-25) + `/playground` | deployed 2026-11-24 (version 66d46c5c); e2e 232/232 |
 | 4b | Sites UI (sites page, settings/delete, publish dialogs for all 8 kinds incl. staged dir/docs, zip deploy, file actions + ⌘K) | deployed 2026-11-24 (version c385c28c) |
 | perf | Server-side thumbnails (Images binding, `POST /api/thumbs/generate`), edge-cached thumbnail reads | deployed 2026-11-24 (version 4c75a891) |
-| 5a | Extension embed (`extension/drive/drive.js`) | in progress (`slice/embed`) |
+| 5a | Extension embed: `drive.js` loader + iframe app (`drive-frame.html`, `drive-app.js/css`), Basic auth from `chrome.storage`, blob media, login form | merged; web app deployed 2026-11-24 (version 33cf6a4a); extension built by `npm run build:extension` (not packaged) |
 | 5b | Polish, bundle splitting, docs, remove `legacy/`, CI | |
 
 ## Branches
@@ -47,10 +48,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched since the fork (the old Pages project it deployed to is deleted). Never push to it during the refactor. |
-| `refactor/v2` | phases 1–4b + perf merged (HEAD cc728e0 + docs). `tsc -b` clean, 780 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
-| `slice/embed` | phase 5a in progress (worktree `.claude/worktrees/slice-embed`) |
+| `refactor/v2` | phases 1–5a + perf merged (HEAD 6327166 + docs). `tsc -b` clean, 808 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites), `npm run build:extension` OK. |
 
-Phase 5b (polish, docs, legacy removal) runs on `refactor/v2` directly.
+No open slice branches or worktrees. Phase 5b (polish, docs, legacy removal) runs on `refactor/v2`.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
@@ -80,6 +80,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
 - Sites: republishing a nav page always warns "will overwrite" (the server reports nav sites as static); publish dialogs are covered by real flows and screenshots, not component tests.
+- Embed: videos and PDFs load as whole blobs (no Range streaming); `/playground`'s MCP client sends no Authorization in embed mode; `extension/README.md` still describes a single-file `drive.js`; headless Playwright clicks did not reach the drive iframe inside `bookmarks.html` (flows were tested on `drive-frame.html` directly) — check in real Chrome; `drive-app.js` is 5.1 MB (heic-to and other lazy deps inlined).
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
 
 ## Speed (measured 2026-11-24)
