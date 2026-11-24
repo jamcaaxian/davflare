@@ -81,7 +81,7 @@ export interface PasteDialogProps {
 export function PasteDialog({ open, onOpenChange, folder }: PasteDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] gap-5 overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[calc(100svh-2rem)] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto sm:max-w-xl">
         {/* The content unmounts when the dialog closes, so every opening starts with a fresh form. */}
         <PasteDialogBody onOpenChange={onOpenChange} folder={folder} />
       </DialogContent>
@@ -252,7 +252,7 @@ function PasteDialogBody({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <fieldset className="grid content-start gap-2">
+            <fieldset className="grid min-w-0 content-start gap-2">
               <legend className="mb-2 text-sm font-medium">
                 {t("paste.expiry")}
               </legend>

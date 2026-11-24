@@ -58,7 +58,7 @@ export function CollectDialog({
 }: CollectDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] gap-5 overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100svh-2rem)] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto sm:max-w-lg">
         {/* The content unmounts when the dialog closes, so every opening starts with a fresh form. */}
         <CollectDialogBody onOpenChange={onOpenChange} folder={folder} />
       </DialogContent>

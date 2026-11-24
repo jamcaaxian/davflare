@@ -58,7 +58,7 @@ export function UploadList({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={percent}
-                  className="h-1.5 overflow-hidden rounded-full bg-muted"
+                  className="h-1.5 overflow-hidden rounded-full bg-foreground/10"
                 >
                   <div
                     className="h-full rounded-full bg-brand transition-[width] duration-150 ease-out-strong"
