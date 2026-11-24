@@ -36,7 +36,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4); hotfixes ec92a014, f6a8dc13 (cross-request promise in `TtlCache` / share cookie key) |
 | 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1; paste in ⌘K + toast offsets 988da722; one-time EXIF backfill cccb97e8 |
 | 3b | Settings UI (features, tokens/devices wizard, sessions, passkeys, WebDAV guides, integrations, storage & about), `/setup`, passkey sign-in | deployed 2026-11-24 (version 3eb53c9b); stale-build crash fix afebaaa4 (old tab opening a photo after a deploy) |
-| 4a | MCP backend (`/mcp`, agents pull/push) + `/playground` | |
+| 4a | MCP backend (`/mcp`, 25 tools, agents pull/push, protocol 2024-11-05…2025-11-25) + `/playground` | deployed 2026-11-24 (version 66d46c5c); e2e 232/232 |
 | 4b | Sites UI | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
 
@@ -45,10 +45,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
-| `refactor/v2` | phases 1–3b merged (HEAD e79381c + docs). `tsc -b` clean, 644 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
-| `slice/mcp` | phase 4a in progress (worktree `.claude/worktrees/slice-mcp`) |
+| `refactor/v2` | phases 1–4a merged (HEAD 4fcfbd4 + docs). `tsc -b` clean, 714 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
 
-Sites frontend (4b) starts from `refactor/v2` after 4a is merged.
+Sites frontend (4b) starts from `refactor/v2`.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
@@ -80,6 +79,9 @@ The original per-slice briefs are in this file's previous version: `git show 787
 - Formatting: `src/features/files/**` (49 files) is not Prettier-formatted; run `prettier --write` in the polish pass.
 - Embed mode: media/image preview through Basic auth + blobs.
 - Settings: the phone section nav scrolls the active section into view on load, not after a resize.
+- MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
+- Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
+- Tests: one SettingsPage test flaked once under full-suite load.
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
 
 ## Environment notes
