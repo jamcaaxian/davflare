@@ -17,8 +17,8 @@ export * from "./sites"
 export * from "./shares"
 export * from "./collect"
 export * from "./images"
+export * from "./passkeys"
+export * from "./setup"
 
 // Domains added by their slices (one file each, re-exported here):
-//   setup.ts     — GET /api/setup                                       (slice: mcp/setup)
 //   mcp.ts       — POST /mcp tool names/arguments                       (slice: mcp/setup)
-//   passkeys.ts  — /api/auth/passkeys/*                                 (slice: auth/passkeys)
