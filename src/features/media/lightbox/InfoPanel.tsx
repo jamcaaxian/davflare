@@ -1,15 +1,14 @@
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { ListItem } from "@shared/api"
-import { encodeKeyForUrl, parentKey } from "@shared/paths"
-import { ApertureIcon, CameraIcon, CheckIcon, CopyIcon, FolderIcon, MapPinIcon, XIcon } from "lucide-react"
+import { parentKey } from "@shared/paths"
+import { ApertureIcon, CameraIcon, CheckIcon, ChevronRightIcon, CopyIcon, FolderIcon, MapPinIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { KIND_LABELS } from "@/features/files"
-import { apiFetch } from "@/lib/api"
 import { fileKind } from "@/lib/file-kind"
 import { formatBytes, formatNumber } from "@/lib/format"
 import { intlLocale } from "@/lib/i18n/core"
@@ -17,38 +16,9 @@ import { useLocale, useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 import { formatDuration } from "../components/PhotoGrid"
-import { readExif, type RawExif } from "../lib/exif"
-import { IMAGE_HEADER_BYTES, imageSize, type PixelSize } from "../lib/image-size"
 import { mediaKind, previewKind } from "../lib/kinds"
 import { hasCameraDetails, photoDetails } from "../lib/photo-details"
-
-/** EXIF and pixel size from the first 256 KB of the file (one Range request). */
-async function readHeader(key: string, signal?: AbortSignal): Promise<{ exif: RawExif | null; size: PixelSize | null }> {
-  const response = await apiFetch(`/webdav/${encodeKeyForUrl(key)}`, {
-    signal,
-    headers: { Accept: "*/*", Range: `bytes=0-${IMAGE_HEADER_BYTES - 1}` },
-  })
-  // A server that ignores Range streams the whole file: stop after the header.
-  const reader = response.body?.getReader()
-  const chunks: Uint8Array[] = []
-  let length = 0
-  while (reader && length < IMAGE_HEADER_BYTES) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-    length += value.length
-  }
-  void reader?.cancel().catch(() => undefined)
-  const bytes = new Uint8Array(Math.min(length, IMAGE_HEADER_BYTES))
-  let offset = 0
-  for (const chunk of chunks) {
-    const part = chunk.subarray(0, Math.max(0, bytes.length - offset))
-    bytes.set(part, offset)
-    offset += part.length
-  }
-  const exif = await readExif(bytes)
-  return { exif, size: imageSize(bytes) }
-}
+import { headerQueryOptions } from "./header"
 
 /** Capture time as recorded by the camera (its wall clock), plus the zone label when known. */
 function capturedAt(taken: string): { date: Date; zone?: string } {
@@ -116,14 +86,7 @@ export function InfoPanel({
   const t = useT()
   const locale = useLocale()
   const isImage = previewKind(item) === "image"
-  const header = useQuery({
-    queryKey: ["exif", item.key, item.etag],
-    queryFn: ({ signal }) => readHeader(item.key, signal),
-    enabled: isImage,
-    staleTime: Infinity,
-    gcTime: 10 * 60_000,
-    retry: false,
-  })
+  const header = useQuery({ ...headerQueryOptions(item), enabled: isImage })
   const details = photoDetails(header.data?.exif ?? null, header.data?.size ?? null, item.media)
   const loading = isImage && header.isPending
   const kind = fileKind(item)
@@ -255,10 +218,10 @@ export function InfoPanel({
             <FolderIcon className="size-[1.125rem]" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs text-muted-foreground">{t("media.folder")}</span>
-            <span className="block truncate text-[0.8125rem] font-medium">{folder ? `/${folder}` : t("files.root")}</span>
+            <span className="block text-xs text-muted-foreground">{t("media.showInFolder")}</span>
+            <span className="block text-[0.8125rem] font-medium break-all">{folder ? `/${folder}` : t("files.root")}</span>
           </span>
-          <span className="shrink-0 text-xs font-medium text-brand-strong">{t("media.showInFolder")}</span>
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </div>
     </div>

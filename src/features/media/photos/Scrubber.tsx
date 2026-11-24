@@ -163,7 +163,7 @@ export function Scrubber({
         {hover !== null && hovered ? (
           <div aria-hidden className="pointer-events-none absolute right-0" style={{ top: hover * track }}>
             <span className="absolute right-[3px] -mt-px h-[2px] w-3.5 rounded-full bg-brand" />
-            <span className="numeric absolute top-0 right-6 -translate-y-1/2 rounded-full bg-popover px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-popover-foreground shadow-float ring-1 ring-foreground/[0.07]">
+            <span className="numeric absolute top-0 right-12 -translate-y-1/2 rounded-full bg-popover px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-popover-foreground shadow-float ring-1 ring-foreground/[0.07]">
               {monthLabel(hovered.date, locale)}
             </span>
           </div>

@@ -1,5 +1,7 @@
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import type { ListItem } from "@shared/api"
+import { unquoteEtag } from "@shared/api/thumbs"
 import { parentKey } from "@shared/paths"
 import {
   ChevronLeftIcon,
@@ -18,8 +20,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { getRegisteredFileActions, resolveFileActions, type FileActionContext } from "@/lib/file-actions"
 import { formatDate, formatNumber } from "@/lib/format"
+import { intlLocale } from "@/lib/i18n/core"
 import { useLocale, useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+
+import { exifToMeta } from "../lib/exif"
+import { knownMedia, useAspectVersion } from "../lib/thumb-store"
+import { headerQueryOptions } from "./header"
 
 /** Registry actions the chrome already offers as buttons (or that make no sense inside the viewer). */
 export const CHROME_ACTION_IDS = ["files.open", "files.info", "transfers.download", "files.trash", "shares.create"] as const
@@ -113,11 +120,33 @@ function MoreMenu({ item, onOpenChange, plain }: { item: ListItem; onOpenChange:
   )
 }
 
+/**
+ * When a photo was taken, from the photo index, from what this session's thumbnail pipeline
+ * learned, or from the file header once the info panel read it.
+ */
+function useCaptureTime(item: ListItem): string | undefined {
+  useAspectVersion()
+  const header = useQuery({ ...headerQueryOptions(item), enabled: false })
+  const etag = item.etag ? unquoteEtag(item.etag) : null
+  return item.media?.taken ?? (etag ? knownMedia(etag)?.taken : undefined) ?? exifToMeta(header.data?.exif ?? null).taken
+}
+
 /** Name, position and when — the title block of the top bar. */
 function Title({ item, index, total, centered }: { item: ListItem; index: number; total: number; centered?: boolean }) {
   const t = useT()
   const locale = useLocale()
-  const when = formatDate(item.media?.taken?.replace(/([+-]\d{2}:\d{2})$/, "") ?? item.mtime ?? item.uploaded, locale)
+  const taken = useCaptureTime(item)
+  const capture = taken ? new Date(taken.replace(/[+-]\d{2}:\d{2}$/, "")) : null
+  const when =
+    capture && !Number.isNaN(capture.getTime())
+      ? new Intl.DateTimeFormat(intlLocale(locale), {
+          year: capture.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(capture)
+      : formatDate(item.mtime ?? item.uploaded, locale)
   return (
     <div className={cn("min-w-0", centered && "text-center")}>
       <p className="truncate text-[0.9375rem] leading-tight font-semibold tracking-tight text-foreground">{item.name}</p>

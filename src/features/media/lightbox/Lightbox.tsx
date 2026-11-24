@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { useRouterState } from "@tanstack/react-router"
 import { animate } from "motion"
-import { useReducedMotion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import type { ListItem, ListResponse } from "@shared/api"
 import { parentKey } from "@shared/paths"
 
@@ -317,12 +317,13 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     return () => window.removeEventListener("popstate", onPop)
   }, [])
 
-  // Navigating elsewhere (a link, the palette) closes the viewer.
-  const href = useRouterState({ select: (state) => state.location.href })
-  const openedAt = React.useRef(href)
+  // Going to another page (a link, the palette) closes the viewer; search changes on the same page
+  // (the browser dropping `?preview=` after opening us) do not.
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const openedAt = React.useRef(pathname)
   React.useEffect(() => {
-    if (href !== openedAt.current) onCloseRef.current()
-  }, [href])
+    if (pathname !== openedAt.current) onCloseRef.current()
+  }, [pathname])
 
   const runFlight = React.useCallback((spec: Flight, onFrame: (t: number) => void, done: () => void) => {
     setFlight(spec)
@@ -473,18 +474,27 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         if (!data?.pages.length || data.pages[data.pages.length - 1]!.nextCursor) return
         const listed = data.pages.flatMap((page) => page.items)
         const byKey = new Map(listed.map((entry) => [entry.key, entry]))
-        const byEtag = new Map(listed.filter((entry) => !entry.isDir && entry.etag).map((entry) => [entry.etag!, entry]))
         setList((current) => {
           let changed = false
           const currentKey = current.items[current.index]?.key
+          const known = new Set(current.items.map((entry) => entry.key))
+          const claimed = new Set<string>()
+          /** A renamed file: the one new name with the same content (identical copies stay ambiguous). */
+          const renamed = (entry: ListItem) => {
+            const candidates = listed.filter(
+              (other) => !other.isDir && other.etag === entry.etag && !known.has(other.key) && !claimed.has(other.key)
+            )
+            if (candidates.length !== 1) return undefined
+            claimed.add(candidates[0]!.key)
+            return candidates[0]
+          }
           const next: ListItem[] = []
           for (const entry of current.items) {
             if (parentKey(entry.key) !== folder) {
               next.push(entry)
               continue
             }
-            const same = byKey.get(entry.key)
-            const replacement = same ?? (entry.etag ? byEtag.get(entry.etag) : undefined)
+            const replacement = byKey.get(entry.key) ?? (entry.etag ? renamed(entry) : undefined)
             if (!replacement) {
               changed = true
               continue
@@ -863,16 +873,24 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         </p>
       </div>
 
-      {infoOpen && phase !== "leaving" ? (
-        <aside
-          className={cn(
-            "relative z-10 shrink-0 overflow-hidden shadow-panel",
-            compact ? "h-[52%] rounded-t-4xl" : "w-[22rem] border-l border-border"
-          )}
-        >
-          <InfoPanel item={item} onClose={() => setInfoOpen(false)} onShowInFolder={showInFolder} />
-        </aside>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {infoOpen && phase !== "leaving" ? (
+          <motion.aside
+            key="info"
+            initial={reducedMotion ? { opacity: 0 } : compact ? { y: "100%" } : { x: "100%" }}
+            animate={{ x: 0, y: 0, opacity: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : compact ? { y: "100%" } : { x: "100%" }}
+            transition={{ type: "spring", stiffness: 420, damping: 42 }}
+            className={cn(
+              "relative z-10 shrink-0 overflow-hidden shadow-panel",
+              compact ? "h-[52%] rounded-t-4xl" : "w-[22rem] border-l border-border"
+            )}
+          >
+            {compact ? <span aria-hidden className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-muted-foreground/30" /> : null}
+            <InfoPanel item={item} onClose={() => setInfoOpen(false)} onShowInFolder={showInFolder} />
+          </motion.aside>
+        ) : null}
+      </AnimatePresence>
 
       {flight ? (
         <div

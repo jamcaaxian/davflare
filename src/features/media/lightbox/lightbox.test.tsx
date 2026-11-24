@@ -120,7 +120,8 @@ describe("Lightbox", () => {
     expect(String(url)).toBe("/webdav/Photos/a.jpg")
     expect(new Headers(init?.headers).get("Range")).toBe("bytes=0-262143")
     fireEvent.keyDown(window, { key: "i" })
-    expect(screen.queryByText("FUJIFILM X100VI")).not.toBeInTheDocument()
+    // The panel slides (fades, under reduced motion) away.
+    await waitFor(() => expect(screen.queryByText("FUJIFILM X100VI")).not.toBeInTheDocument())
   })
 
   it("closes with Escape through its own history entry", async () => {

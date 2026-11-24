@@ -22,6 +22,14 @@ import { Scrubber } from "./Scrubber"
 import { buildTimeline, itemDate, lastAtOrAbove, timelineMetrics, type TimelineLayout, type TimelineRow } from "./timeline-layout"
 
 type DayRow = Extract<TimelineRow, { kind: "day" }>
+type PhotoRowData = Extract<TimelineRow, { kind: "photos" }>
+
+/** Cheap fingerprint of every item's layout aspect ratio. */
+function aspectHash(items: readonly ListItem[]): number {
+  let hash = 2166136261
+  for (const item of items) hash = Math.imul(hash ^ Math.round(aspectOf(item) * 1000), 16777619)
+  return hash
+}
 
 export interface TimelineProps {
   items: readonly ListItem[]
@@ -81,30 +89,30 @@ function SelectCheck({
   )
 }
 
-function DayHeading({
+interface RowProps {
+  items: readonly ListItem[]
+  selected: ReadonlySet<string>
+  /** Checks always visible (selection mode or a selection exists). */
+  selecting: boolean
+  onTileClick: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
+  onToggle: (item: ListItem) => void
+  onToggleDay: (row: DayRow) => void
+}
+
+const DayHeading = React.memo(function DayHeading({
   row,
-  layout,
+  items,
   selected,
   selecting,
   onToggleDay,
-  className,
-  style,
-}: {
-  row: DayRow
-  layout: TimelineLayout<ListItem>
-  selected: ReadonlySet<string>
-  selecting: boolean
-  onToggleDay: (row: DayRow) => void
-  className?: string
-  style?: React.CSSProperties
-}) {
+}: Pick<RowProps, "items" | "selected" | "selecting" | "onToggleDay"> & { row: DayRow }) {
   const t = useT()
   const locale = useLocale()
   const count = row.end - row.start
   let all = count > 0
-  for (let i = row.start; i < row.end && all; i++) all = selected.has(layout.items[i]!.key)
+  for (let i = row.start; i < row.end && all; i++) all = selected.has(items[i]!.key)
   return (
-    <div className={cn("group/day flex items-center", className)} style={style}>
+    <div className="group/day flex w-full items-center">
       {/* The check slides in on hover (or while selecting), nudging the date like Google Photos. */}
       <span
         className={cn(
@@ -126,6 +134,49 @@ function DayHeading({
       <span className="numeric ml-2.5 shrink-0 text-xs text-muted-foreground">{t("media.dayCount", { count: formatNumber(count, locale) })}</span>
     </div>
   )
+})
+
+/** One justified row; memoised so scrolling only renders the rows that come into view. */
+const PhotoRow = React.memo(function PhotoRow({
+  row,
+  items,
+  selected,
+  selecting,
+  onTileClick,
+  onToggle,
+}: Omit<RowProps, "onToggleDay"> & { row: PhotoRowData }) {
+  return row.widths.map((tileWidth, i) => {
+    const item = items[row.start + i]!
+    const isSelected = selected.has(item.key)
+    return (
+      <PhotoTile
+        key={item.key}
+        item={item}
+        width={tileWidth}
+        height={row.photoHeight}
+        style={{ left: row.offsets[i] }}
+        selected={isSelected}
+        onClick={(event) => onTileClick(item, event)}
+        overlay={
+          <SelectCheck
+            checked={isSelected}
+            visible={selecting}
+            onToggle={() => onToggle(item)}
+            className="absolute top-2 left-2 ring-white/90 group-hover/photo:opacity-100"
+          />
+        }
+      />
+    )
+  })
+})
+
+/** A handler with a stable identity that always calls the latest version (memoised rows stay put). */
+function useStableHandler<A extends unknown[]>(handler: (...args: A) => void): (...args: A) => void {
+  const latest = React.useRef(handler)
+  React.useLayoutEffect(() => {
+    latest.current = handler
+  })
+  return React.useCallback((...args: A) => latest.current(...args), [])
 }
 
 /**
@@ -209,11 +260,18 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
   const aspectVersion = useAspectVersion()
   const gap = photoGap(width)
   const metrics = timelineMetrics(width)
-  const layout = React.useMemo(
-    () => buildTimeline(items, aspectOf, itemDate, { width, gap, targetHeight: targetRowHeight(width), ...metrics }),
+  // Thumbnails report their aspect ratio as they load; only a real change re-lays the timeline out.
+  const aspectSignature = React.useMemo(
+    () => aspectHash(items),
     // aspectVersion: re-read learned aspect ratios after thumbnails load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, width, gap, metrics.dayHeight, metrics.monthHeight, metrics.monthGapHeight, aspectVersion]
+    [items, aspectVersion]
+  )
+  const layout = React.useMemo(
+    () => buildTimeline(items, aspectOf, itemDate, { width, gap, targetHeight: targetRowHeight(width), ...metrics }),
+    // aspectSignature stands for the learned ratios aspectOf reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, width, gap, metrics.dayHeight, metrics.monthHeight, metrics.monthGapHeight, aspectSignature]
   )
   React.useEffect(() => onLayout?.(layout.items), [layout.items, onLayout])
 
@@ -235,67 +293,53 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
     getItemKey: (index) => layout.rows[index]!.key,
     overscan: 6,
     scrollMargin,
+    // Let React batch scroll updates instead of rendering synchronously on every scroll event.
+    useFlushSync: false,
   })
   React.useLayoutEffect(() => virtualizer.measure(), [layout, virtualizer])
 
-  /* Scroll anchoring: when pages stream in or rows re-justify, the photo at the top stays put. */
-  const anchor = React.useRef<{ key: string; delta: number } | null>(null)
-  React.useEffect(() => {
-    const record = () => {
-      const y = scroller.scrollTop - scrollMargin
-      if (y < 80) {
-        anchor.current = null
-        return
-      }
-      let i = lastAtOrAbove(layout.rows, y)
-      while (i >= 0 && i < layout.rows.length && layout.rows[i]!.kind !== "photos") i++
-      const row = layout.rows[i]
-      if (!row || row.kind !== "photos") return
-      anchor.current = { key: layout.items[row.start]!.key, delta: row.top - y }
-    }
-    record()
-    scroller.addEventListener("scroll", record, { passive: true })
-    return () => scroller.removeEventListener("scroll", record)
-  }, [layout, scroller, scrollMargin])
+  /*
+   * Scroll anchoring: when pages stream in, rows re-justify or the width changes, the photo at the
+   * top of the viewport stays where it was (found in the previous layout, then in the new one).
+   */
   const previousLayout = React.useRef(layout)
   React.useLayoutEffect(() => {
-    if (previousLayout.current === layout) return
+    const before = previousLayout.current
     previousLayout.current = layout
-    const pinned = anchor.current
-    if (!pinned) return
-    const rowIndex = rowOfItem.get(pinned.key)
+    if (before === layout) return
+    const y = scroller.scrollTop - scrollMargin
+    if (y < 80) return
+    let i = Math.max(0, lastAtOrAbove(before.rows, y))
+    while (i < before.rows.length && before.rows[i]!.kind !== "photos") i++
+    const row = before.rows[i]
+    if (!row || row.kind !== "photos") return
+    const rowIndex = rowOfItem.get(before.items[row.start]!.key)
     if (rowIndex === undefined) return
-    const target = scrollMargin + layout.rows[rowIndex]!.top - pinned.delta
-    if (Math.abs(scroller.scrollTop - target) > 1) scroller.scrollTop = target
+    const delta = layout.rows[rowIndex]!.top - row.top
+    if (Math.abs(delta) >= 1) scroller.scrollTop += delta
   }, [layout, rowOfItem, scroller, scrollMargin])
 
   /* Selection */
   const anchorIndex = React.useRef<number | null>(null)
-  const toggle = React.useCallback(
-    (item: ListItem) => {
-      const next = new Set(selected)
-      if (next.has(item.key)) next.delete(item.key)
-      else next.add(item.key)
-      anchorIndex.current = indexOf.get(item.key) ?? null
-      onSelectedChange(next)
-    },
-    [selected, indexOf, onSelectedChange]
-  )
-  const toggleDay = React.useCallback(
-    (row: DayRow) => {
-      const keys = layout.items.slice(row.start, row.end).map((item) => item.key)
-      const all = keys.every((key) => selected.has(key))
-      const next = new Set(selected)
-      for (const key of keys) {
-        if (all) next.delete(key)
-        else next.add(key)
-      }
-      onSelectedChange(next)
-    },
-    [layout.items, selected, onSelectedChange]
-  )
+  const toggle = useStableHandler((item: ListItem) => {
+    const next = new Set(selected)
+    if (next.has(item.key)) next.delete(item.key)
+    else next.add(item.key)
+    anchorIndex.current = indexOf.get(item.key) ?? null
+    onSelectedChange(next)
+  })
+  const toggleDay = useStableHandler((row: DayRow) => {
+    const keys = layout.items.slice(row.start, row.end).map((item) => item.key)
+    const all = keys.every((key) => selected.has(key))
+    const next = new Set(selected)
+    for (const key of keys) {
+      if (all) next.delete(key)
+      else next.add(key)
+    }
+    onSelectedChange(next)
+  })
 
-  const onTileClick = (item: ListItem, event: React.MouseEvent<HTMLElement>) => {
+  const onTileClick = useStableHandler((item: ListItem, event: React.MouseEvent<HTMLElement>) => {
     const index = indexOf.get(item.key) ?? 0
     if (event.shiftKey && anchorIndex.current !== null) {
       const [from, to] = [Math.min(anchorIndex.current, index), Math.max(anchorIndex.current, index)]
@@ -309,7 +353,7 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
       return
     }
     openPreview({ item, items: layout.items, folder: parentKey(item.key), origin: event.currentTarget })
-  }
+  })
 
   /* Context menu: acts on the selection when the item is part of it, else on the item alone. */
   const [menuCtx, setMenuCtx] = React.useState<FileActionContext>({ folder: "", items: [], surface: "context" })
@@ -332,7 +376,7 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
 
   const showChecks = selecting || selected.size > 0
   const renderDay = (row: DayRow) => (
-    <DayHeading row={row} layout={layout} selected={selected} selecting={showChecks} onToggleDay={toggleDay} className="w-full" />
+    <DayHeading row={row} items={layout.items} selected={selected} selecting={showChecks} onToggleDay={toggleDay} />
   )
 
   return (
@@ -392,29 +436,14 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
             }
             return (
               <div key={row.key} className="absolute inset-x-0 top-0" style={{ height: row.photoHeight, transform: `translateY(${y}px)` }}>
-                {row.widths.map((tileWidth, i) => {
-                  const item = layout.items[row.start + i]!
-                  const isSelected = selected.has(item.key)
-                  return (
-                    <PhotoTile
-                      key={item.key}
-                      item={item}
-                      width={tileWidth}
-                      height={row.photoHeight}
-                      style={{ left: row.offsets[i] }}
-                      selected={isSelected}
-                      onClick={(event) => onTileClick(item, event)}
-                      overlay={
-                        <SelectCheck
-                          checked={isSelected}
-                          visible={showChecks}
-                          onToggle={() => toggle(item)}
-                          className="absolute top-2 left-2 ring-white/90 group-hover/photo:opacity-100"
-                        />
-                      }
-                    />
-                  )
-                })}
+                <PhotoRow
+                  row={row}
+                  items={layout.items}
+                  selected={selected}
+                  selecting={showChecks}
+                  onTileClick={onTileClick}
+                  onToggle={toggle}
+                />
               </div>
             )
           })}

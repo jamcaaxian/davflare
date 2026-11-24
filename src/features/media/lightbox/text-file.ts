@@ -28,10 +28,19 @@ function url(key: string) {
   return `/webdav/${encodeKeyForUrl(key)}`
 }
 
+/** Reads the file; one quiet retry for a server hiccup (a read right after an aborted one can fail). */
 export async function loadText(key: string, signal?: AbortSignal): Promise<LoadedText> {
-  const response = await apiFetch(url(key), { signal, cache: "no-store", headers: { Accept: "*/*" } })
-  const buffer = await response.arrayBuffer()
-  return { text: decodeText(new Uint8Array(buffer)), etag: response.headers.get("ETag") }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await apiFetch(url(key), { signal, cache: "no-store", headers: { Accept: "*/*" } })
+      const buffer = await response.arrayBuffer()
+      return { text: decodeText(new Uint8Array(buffer)), etag: response.headers.get("ETag") }
+    } catch (error) {
+      const transient = isApiError(error) && (error.status >= 500 || error.isNetwork)
+      if (attempt > 0 || !transient || signal?.aborted) throw error
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+  }
 }
 
 /** UTF-8 (BOM stripped), falling back to UTF-16 when a BOM says so. */

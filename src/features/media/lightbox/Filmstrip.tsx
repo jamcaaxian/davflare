@@ -50,6 +50,7 @@ export function Filmstrip({
     paddingStart: pad,
     paddingEnd: pad,
     overscan: 8,
+    useFlushSync: false,
   })
 
   const previous = React.useRef<number | null>(null)

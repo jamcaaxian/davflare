@@ -27,7 +27,6 @@ import { fileUrl } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
 import { languageOf, tokenize, type Token, type TokenKind } from "./highlight"
-import { renderMarkdown } from "./markdown"
 import { SlideMessage } from "./SlideMessage"
 import { lineCount, loadText, saveText, SaveConflictError, TEXT_PREVIEW_MAX_BYTES } from "./text-file"
 import type { SlideProps } from "./types"
@@ -103,6 +102,33 @@ const CodeLines = React.memo(function CodeLines({ text, name, numbered }: { text
   )
 })
 
+type MarkdownModule = typeof import("./markdown")
+let markdownModule: Promise<MarkdownModule> | null = null
+
+/** markdown-it is loaded with the first Markdown file, not with the viewer. */
+function useMarkdown(enabled: boolean): MarkdownModule | null {
+  const [loaded, setLoaded] = React.useState<MarkdownModule | null>(null)
+  React.useEffect(() => {
+    if (!enabled || loaded) return
+    let alive = true
+    markdownModule ??= import("./markdown")
+    void markdownModule.then((module) => {
+      if (alive) setLoaded(module)
+    })
+    return () => {
+      alive = false
+    }
+  }, [enabled, loaded])
+  return loaded
+}
+
+/** Sanitised HTML of a Markdown document, links and images resolved next to the file. */
+function MarkdownView({ module, text, folder }: { module: MarkdownModule; text: string; folder: string }) {
+  const html = React.useMemo(() => module.renderMarkdown(text, { resolve: (path) => resolveRelative(folder, path) }), [module, text, folder])
+  // Sanitised: markdown-it with html:false, then an allowlist pass (./markdown.ts).
+  return <div className={PROSE} dangerouslySetInnerHTML={{ __html: html }} />
+}
+
 const PROSE = cn(
   "mx-auto max-w-[44rem] text-[0.9375rem] leading-[1.75] text-foreground/90 [overflow-wrap:anywhere]",
   "[&>*:first-child]:mt-0 [&_p]:my-4 [&_a]:font-medium [&_a]:text-brand-strong [&_a]:underline [&_a]:decoration-brand/40 [&_a]:underline-offset-[3px] hover:[&_a]:decoration-brand",
@@ -145,6 +171,7 @@ export function TextSlide({ item, current, insets, handleRef }: SlideProps) {
   const [confirmDiscard, setConfirmDiscard] = React.useState(false)
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const tooLarge = item.size > TEXT_PREVIEW_MAX_BYTES
+  const markdownLib = useMarkdown(markdown && mode === "preview")
 
   React.useEffect(() => {
     if (tooLarge) return
@@ -206,7 +233,7 @@ export function TextSlide({ item, current, insets, handleRef }: SlideProps) {
   }
   if (state.status === "error") {
     return (
-      <SlideMessage item={item} icon={FileWarningIcon} title={t("media.loadFailed")} description={t("media.loadFailedHint")}>
+      <SlideMessage item={item} icon={FileWarningIcon} title={t("media.loadFileFailed")} description={t("media.loadFailedHint")}>
         <Button variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
           <RotateCwIcon data-icon="inline-start" />
           {t("common.retry")}
@@ -220,6 +247,7 @@ export function TextSlide({ item, current, insets, handleRef }: SlideProps) {
   const gutter = `${Math.max(2, String(lines).length) * 0.62 + 1.75}rem`
   const live = text.length <= LIVE_HIGHLIGHT_MAX_CHARS
   const showPreview = markdown && mode === "preview"
+
 
   return (
     <div className="absolute inset-0 flex justify-center px-3 sm:px-6" style={{ paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }} aria-hidden={!current}>
@@ -278,11 +306,7 @@ export function TextSlide({ item, current, insets, handleRef }: SlideProps) {
             </div>
           ) : showPreview ? (
             <div className="px-5 py-8 sm:px-10 sm:py-12">
-              <div
-                className={PROSE}
-                // Sanitised: markdown-it with html:false, then an allowlist pass (./markdown.ts).
-                dangerouslySetInnerHTML={{ __html: renderMarkdown(text, { resolve: (path) => resolveRelative(parentKey(item.key), path) }) }}
-              />
+              {markdownLib ? <MarkdownView module={markdownLib} text={text} folder={parentKey(item.key)} /> : null}
             </div>
           ) : (
             <div className="relative px-3 py-4 sm:px-5" style={{ ["--gutter" as string]: markdown ? "0rem" : gutter }}>
