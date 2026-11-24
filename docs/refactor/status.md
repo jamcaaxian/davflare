@@ -1,0 +1,90 @@
+# v2 refactor — status and resume guide
+
+Paused on 2026-11-07 at the user's request. This file is the single place to pick the work up again;
+delete it when the refactor is merged.
+
+- **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
+  frontend conventions, test helpers §3.9, extension points §4).
+- **Decisions fixed by the user** (do not re-ask): keep every upstream feature (base locked at
+  upstream 79d16fd, no more upstream pulls); metadata stays in R2; most modern auth; Workers + Static
+  Assets on the paid plan; Tailwind + shadcn/ui on Base UI with the Luma style (`base-luma`); zero
+  migration (existing bucket + env vars work as-is). Branch, CI and merge decisions were delegated.
+- **Old implementation:** `legacy/` (reference only; delete at the end).
+
+## Deployment (phased)
+
+The user asked for a deploy after every phase so they can use the new version early.
+
+- Worker `davflare` on https://davflare.jamcaa.com (custom domain, declared in `wrangler.jsonc`) and
+  `*.jamcaa.workers.dev`; Workers paid. Bound to the production bucket `davflare-photo` (R2 buckets
+  cannot be renamed). The old Pages project `davflare-gallery` was deleted on 2026-11-24.
+- The Worker was first deployed as `davflare-photo`; the user renames it to `davflare` in the dashboard
+  (keeps secrets, domain and cron). Do not deploy until that rename is confirmed, or a second Worker
+  named `davflare` would be created.
+- The project is now independent (repo `jamcaaxian/davflare`). `upstream` (fanchenggang/Davflare) is a
+  fetch-only remote for occasional feature syncs or PRs back upstream.
+- Deploy from the Mac: `npm run build && npx wrangler deploy` (the Linux session shell has macOS
+  `node_modules`; run node tooling on the Mac through `mcp__computer__run_command`).
+- Secrets are the user's to set (`npx wrangler secret put WEBDAV_USERNAME` / `WEBDAV_PASSWORD`, same
+  values as Pages). Optional vars: `SITES_HOST`, `TRASH_RETENTION_DAYS` (dashboard; `keep_vars` is on).
+- Moving the custom domain from Pages to the Worker is the user's call, later.
+
+| Phase | Content | State |
+| --- | --- | --- |
+| 1 | All backends (files, uploads, archive, trash, WebDAV, shares, collect, image host, sites, passkeys, setup), file browser v0, uploads/downloads | deployed 2026-11-24 (version cf483325) |
+| 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
+| 2b | Media lightbox + Photos timeline | in progress |
+| 3 | Sharing UI (shares, requests, images, paste, trash) + settings UI (tokens/devices, sessions, passkeys, integrations, setup) | |
+| 4 | Sites UI + MCP backend + playground | |
+| 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
+
+## Branches
+
+| Branch | State |
+| --- | --- |
+| `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
+| `refactor/v2` | phase 1 merged (HEAD 5b4f775 + this doc). `tsc -b` clean, 471 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
+| `worktree-agent-af58482e1f32d4a98` | file browser WIP (b7ecb73) — merged into v2 up to da67a87 |
+| `worktree-agent-a9a234923153610d3` | media WIP (1444965) — merged up to f3198be (lightbox, timeline missing) |
+| `worktree-agent-a2ce65455d847b757` | sharing WIP (34cb685) — backend merged up to 9f3fc7d, frontend missing |
+| `worktree-agent-ac2ae71c8e6258527` | settings WIP (9981a88) — backend merged up to bd2ec16, frontend in progress |
+
+Sites frontend has no branch yet (start from `refactor/v2`). MCP backend not started.
+The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
+
+## How to resume
+
+1. Read this file and `docs/architecture.md`. `git log --oneline refactor/v2 -5`; check each worktree
+   with `git -C .claude/worktrees/<agent> log --oneline f3586e4..HEAD`.
+2. Finish the slices. Same Claude session: resume each agent with SendMessage to its agent id (the
+   suffix of the worktree name, e.g. `ad64c46eaa0cabe10`). New session: spawn one agent per unfinished
+   slice, told to work inside its existing worktree (`.claude/worktrees/agent-…`, symlinked
+   `node_modules`, copied `.dev.vars`) from the branch HEAD, with the slice scope above.
+   **Run one subagent at a time** (user's instruction); pick the model by difficulty.
+3. Merge into `refactor/v2` one branch at a time, backend first: files → webdav → sharing → sites →
+   settings → media → transfers → browser. After each merge: `npx tsc -b && npx vitest run && npx eslint .`.
+   Expect small conflicts in `shared/api/index.ts` and feature registries.
+4. Wave 2b — MCP + agents (`worker/mcp/**`, `services/agents`): JSON-RPC over POST `/mcp`, the 25
+   legacy tools calling services directly (no fake Requests), owner sessions allowed (playground),
+   batch requests, newer protocol versions, tool annotations; port legacy MCP tests.
+5. Wave 3 — integration and polish: extension embed (`src/embed/extension.tsx` +
+   `vite.extension.config.ts` → `extension/drive/drive.js`, `window.DavflareDrive.mount/reload`,
+   credentials in `chrome.storage.local` `davUsername`/`davPassword`, Basic auth + blob media in embed
+   mode); full `npm run test:e2e` (232 assertions) and litmus; Playwright UI flows and screenshots;
+   design polish pass; bundle splitting (main chunk ~830 kB); README + `docs/API.md` + deploy guide
+   (Pages → Workers: `wrangler secret put WEBDAV_USERNAME/WEBDAV_PASSWORD`, vars, move custom domains,
+   `/setup` check); delete `legacy/`; CI green.
+6. Ask the user before pushing, deploying, or moving domains.
+
+## Environment notes
+
+- Local Node 26.12.1; the v2 test stack runs without extra flags.
+- `npx playwright` Chromium is installed in the user cache; `scripts/screenshots.ts` drives visual checks.
+- Docker image `davflare-litmus:1` is built locally (litmus 0.13).
+- Local R2 state lives in `.wrangler/state` (per worktree); delete it to reset.
+
+## Suggested skills
+
+`frontend-design`, `emil-design-eng`, `apple-design` (UI slices and polish); `improve-animations`
+(motion pass); `code-review` and `post-change-reuse-review` (before merging slices); `tdd`
+(MCP slice); `diagnosing-bugs` (integration failures).

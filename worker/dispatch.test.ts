@@ -20,14 +20,18 @@ describe("host dispatch", () => {
   })
 
   it("sends every SITES_HOST request to the sites host handler, even /api paths", async () => {
+    // `/api/list` on the sites host is the site "api", never the drive API.
     const res = await call("https://sites.test/api/list", { headers: { Authorization: ownerBasic() } })
-    expect(res.status).toBe(501)
-    expect((await call("https://Sites.Test./hello/")).status).toBe(501)
+    expect(res.status).toBe(404)
+    expect(res.headers.get("Content-Type")).toContain("text/html")
+    await putFile("sites/hello/index.html", "<h1>hello</h1>")
+    expect(await (await call("https://Sites.Test./hello/")).text()).toContain("hello")
   })
 
   it("serves a custom site domain at / but keeps app paths on the drive", async () => {
     await bucket().put(`${R2_KEYS.siteHostnames}blog.example.com`, "blog")
-    expect((await call("https://blog.example.com/")).status).toBe(501)
+    await putFile("sites/blog/index.html", "<h1>blog</h1>")
+    expect(await (await call("https://blog.example.com/")).text()).toContain("blog")
     const api = await call("https://blog.example.com/api/list?path=", { headers: { Authorization: ownerBasic() } })
     expect(api.status).toBe(200)
   })
@@ -40,13 +44,20 @@ describe("feature gates", () => {
     await setFlags({ webdav: false })
     expect((await call("/webdav/", { method: "PROPFIND", headers: { Authorization: ownerBasic() } })).status).toBe(404)
     const cookie = await login()
-    // passes the gate (and reaches the not-yet-ported WebDAV router)
-    expect((await call("/webdav/", { method: "PROPFIND", cookie, headers: { Origin: ORIGIN } })).status).toBe(501)
+    // passes the gate and reaches the WebDAV router
+    expect((await call("/webdav/", { method: "PROPFIND", cookie, headers: { Origin: ORIGIN, Depth: "0" } })).status).toBe(207)
   })
 
   it("webdav on: custom methods reach the WebDAV router", async () => {
-    for (const method of ["PROPFIND", "MKCOL", "LOCK", "OPTIONS"]) {
-      expect((await call("/webdav/x", { method, headers: { Authorization: ownerBasic() } })).status).toBe(501)
+    const expected: Record<string, number> = { PROPFIND: 207, MKCOL: 201, LOCK: 201, OPTIONS: 200 }
+    for (const [method, status] of Object.entries(expected)) {
+      const path = method === "PROPFIND" ? "/webdav/" : `/webdav/x-${method.toLowerCase()}`
+      const body =
+        method === "LOCK"
+          ? '<?xml version="1.0"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype></D:lockinfo>'
+          : undefined
+      const headers = { Authorization: ownerBasic(), Depth: method === "PROPFIND" ? "0" : "infinity" }
+      expect((await call(path, { method, headers, body })).status).toBe(status)
     }
   })
 

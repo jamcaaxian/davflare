@@ -17,9 +17,15 @@
  * POST   /api/copy RenameRequest                 → CopyResponse (files only) | 409
  * DELETE /api/delete?path=&soft=1                → DeleteResponse (soft ⇒ trash)
  * POST   /api/backup?path= | {path}              → BackupResponse (renames to name.conflict-<UTC>)
- * GET    /api/search?q=&limit=&cursor=&prefix=&match=name → SearchResponse (owner or token)
+ * GET    /api/search?q=&limit=&cursor=&prefix=&match= → SearchResponse (owner or token)
+ *        match: (none) substring of the full key · `name` exact file name · `filename` substring
+ *        of the file name (v2; the web app's search box). Results stop at exactly `limit` (1–500);
+ *        pass `nextCursor` back as `cursor` while `hasMore`.
  * POST   /api/counts {paths}                     → CountsResponse (owner only; tokens 401)
- * GET    /api/archive?path=  | POST {keys, base?} → application/zip stream
+ *        v2: a folder's marker and its prefix count once.
+ * GET    /api/archive?path=  | POST {keys, base?} → application/zip stream with Content-Length
+ *        POST also accepts a urlencoded form (`keys` = JSON array, `base`) for native downloads.
+ *        ZIP64 when needed; at most 8000 entries (400 too_many_objects).
  *
  * Trees larger than MAX_TREE_OBJECTS objects are rejected with 400 before anything changes.
  */
@@ -117,6 +123,8 @@ export interface SearchItem {
   contentType: string
   /** v1 thumbnail digest or "". */
   thumbnail: string
+  /** v2: quoted HTTP ETag (as in `/api/list`), so clients can show v2 thumbnails. */
+  etag?: string
 }
 
 export interface SearchResponse {
