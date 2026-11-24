@@ -11,7 +11,7 @@ import { useLocale, useT, type Locale, type Translate } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 import type { TransferView } from "../engine/types"
-import { formatDuration, formatSpeed, transferErrorMessage } from "../format"
+import { formatSpeed, transferErrorMessage } from "../format"
 import { getTransferFile, setTransfersPanelOpen, transferEngine, useTransfersState } from "../transfers"
 
 export const ROW_HEIGHT = 64
@@ -44,7 +44,6 @@ function describe(task: TransferView, t: Translate, locale: Locale): string {
       if (task.retries > 0 && task.speed === 0) return t("transfers.statusRetrying")
       const parts = [task.bytesTotal > 0 ? progress : formatBytes(task.bytesDone, locale)]
       if (task.speed > 0) parts.push(formatSpeed(task.speed, locale, t))
-      if (task.eta !== null && task.eta > 0) parts.push(t("transfers.remaining", { time: formatDuration(task.eta, locale) }))
       return parts.join(" · ")
     }
     case "queued":
