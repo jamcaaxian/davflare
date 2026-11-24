@@ -15,9 +15,14 @@ delete it when the refactor is merged.
 
 The user asked for a deploy after every phase so they can use the new version early.
 
-- Worker `davflare-photo` → https://davflare-photo.jamcaa.workers.dev (Workers paid, account of the
-  Pages project `davflare-gallery`). Bound to the production bucket `davflare-photo`; the old Pages
-  site (`davflare-gallery`, custom domain `webdav.526200.xyz`) keeps running on the same data.
+- Worker `davflare` on https://davflare.jamcaa.com (custom domain, declared in `wrangler.jsonc`) and
+  `*.jamcaa.workers.dev`; Workers paid. Bound to the production bucket `davflare-photo` (R2 buckets
+  cannot be renamed). The old Pages project `davflare-gallery` was deleted on 2026-11-24.
+- The Worker was first deployed as `davflare-photo`; the user renames it to `davflare` in the dashboard
+  (keeps secrets, domain and cron). Do not deploy until that rename is confirmed, or a second Worker
+  named `davflare` would be created.
+- The project is now independent (repo `jamcaaxian/davflare`). `upstream` (fanchenggang/Davflare) is a
+  fetch-only remote for occasional feature syncs or PRs back upstream.
 - Deploy from the Mac: `npm run build && npx wrangler deploy` (the Linux session shell has macOS
   `node_modules`; run node tooling on the Mac through `mcp__computer__run_command`).
 - Secrets are the user's to set (`npx wrangler secret put WEBDAV_USERNAME` / `WEBDAV_PASSWORD`, same
