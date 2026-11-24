@@ -35,7 +35,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 2a | File browser (selection, marquee, 2-D keyboard, DnD, menus, grid/list/photo-wall views, search, recent) | deployed 2026-11-24 (version 775d37ed) |
 | 2b | Media: immersive lightbox (zoom/swipe/filmstrip/EXIF, video, audio, PDF, text edit, Markdown, HEIC) + Photos timeline | deployed 2026-11-24 (version ac29fdc4); hotfixes ec92a014, f6a8dc13 (cross-request promise in `TtlCache` / share cookie key) |
 | 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1; paste in ⌘K + toast offsets 988da722; one-time EXIF backfill cccb97e8 |
-| 3b | Settings UI (features, tokens/devices wizard, sessions, passkeys, WebDAV guides, integrations, storage & about), `/setup`, passkey sign-in | deployed 2026-11-24 (version 3eb53c9b) |
+| 3b | Settings UI (features, tokens/devices wizard, sessions, passkeys, WebDAV guides, integrations, storage & about), `/setup`, passkey sign-in | deployed 2026-11-24 (version 3eb53c9b); stale-build crash fix afebaaa4 (old tab opening a photo after a deploy) |
 | 4a | MCP backend (`/mcp`, agents pull/push) + `/playground` | |
 | 4b | Sites UI | |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
@@ -45,7 +45,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
-| `refactor/v2` | phases 1–3b merged (HEAD e79381c + docs). `tsc -b` clean, 639 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
+| `refactor/v2` | phases 1–3b merged (HEAD e79381c + docs). `tsc -b` clean, 644 tests, eslint 0 errors, `test:e2e` 196/232 (all failures are MCP), litmus 104/104. |
 | `slice/mcp` | phase 4a in progress (worktree `.claude/worktrees/slice-mcp`) |
 
 Sites frontend (4b) starts from `refactor/v2` after 4a is merged.
