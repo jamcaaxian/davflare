@@ -20,7 +20,8 @@ export function meQueryOptions() {
     queryKey: meQueryKey,
     queryFn: fetchSession,
     staleTime: 5 * 60_000,
-    retry: false,
+    // Signed-out is `null`, not an error; only network/5xx failures throw, and those use the client's
+    // default retry (twice with backoff) so one transient error does not crash the app shell.
   })
 }
 

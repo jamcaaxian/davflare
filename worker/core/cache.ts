@@ -8,7 +8,6 @@ const registry = new Set<TtlCache<unknown, unknown>>()
 
 export class TtlCache<K, V> {
   private readonly entries = new Map<K, { value: V; expires: number }>()
-  private readonly inflight = new Map<K, Promise<V>>()
   private readonly ttlMs: number
   private readonly maxEntries: number
 
@@ -43,33 +42,25 @@ export class TtlCache<K, V> {
 
   delete(key: K): void {
     this.entries.delete(key)
-    this.inflight.delete(key)
   }
 
   clear(): void {
     this.entries.clear()
-    this.inflight.clear()
   }
 
-  /** Return the cached value or load it once (concurrent callers share the same promise). */
+  /**
+   * Return the cached value or load it. Pending loads are deliberately NOT shared between callers:
+   * in Workers each request owns its I/O, so a load started by one request fails when that request
+   * is cancelled (a navigation aborting its fetches). Sharing the promise turned one aborted page
+   * load into 500s for every concurrent request. A few duplicate reads on a cold miss are cheaper.
+   * Failed loads are never cached.
+   */
   async getOrLoad(key: K, load: () => Promise<V>, ttlMs = this.ttlMs): Promise<V> {
     const cached = this.get(key)
     if (cached !== undefined) return cached
-    const pending = this.inflight.get(key)
-    if (pending) return pending
-    const promise = load().then(
-      (value) => {
-        this.inflight.delete(key)
-        this.set(key, value, ttlMs)
-        return value
-      },
-      (error: unknown) => {
-        this.inflight.delete(key)
-        throw error
-      }
-    )
-    this.inflight.set(key, promise)
-    return promise
+    const value = await load()
+    this.set(key, value, ttlMs)
+    return value
   }
 }
 
