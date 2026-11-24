@@ -430,6 +430,10 @@ export const settingsMessages = defineMessages({
     zh: "启动客户端前设置环境变量：export DAVFLARE_API_KEY=<你的令牌>",
     en: "Set the environment variable before launching the client: export DAVFLARE_API_KEY=<your token>",
   },
+  mcpTokenNote: {
+    zh: "创建一个带 MCP 权限的令牌，再把它设为环境变量 DAVFLARE_API_KEY。",
+    en: "Create a token with the MCP permission, then set it as the DAVFLARE_API_KEY environment variable.",
+  },
   clientLabel: { zh: "客户端", en: "Client" },
   mcpHintDesktop: {
     zh: "合并进 claude_desktop_config.json。Claude Desktop 只支持本地进程，所以用 mcp-remote 桥接 /mcp。",

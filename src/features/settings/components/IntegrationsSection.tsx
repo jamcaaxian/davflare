@@ -37,7 +37,7 @@ import {
   webdavEndpoint,
   type MobileMode,
 } from "../integrations"
-import { tokenWizard } from "../index"
+import { tokenWizard, type TokenPurpose } from "../index"
 import { CodeBlock, CopyField } from "./copy"
 import { IconTile, SectionHeader } from "./SettingsLayout"
 
@@ -61,7 +61,7 @@ function IntegrationCard({
   title,
   description,
   requires = [],
-  token = false,
+  token,
   defaultOpen = false,
   children,
 }: {
@@ -71,8 +71,8 @@ function IntegrationCard({
   title: string
   description: string
   requires?: Requirement[]
-  /** Needs an access token (the config only holds a placeholder). */
-  token?: boolean
+  /** Needs an access token: which wizard preset to offer and what the placeholder is called. */
+  token?: { purpose: TokenPurpose; note?: MessageKey }
   defaultOpen?: boolean
   children: React.ReactNode
 }) {
@@ -150,12 +150,12 @@ function IntegrationCard({
           {token ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm">
               <span className="min-w-0 text-pretty">
-                {t("settings.placeholderNote")}
+                {t(token.note ?? "settings.placeholderNote")}
               </span>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => tokenWizard.open({})}
+                onClick={() => tokenWizard.open({ purpose: token.purpose })}
               >
                 {t("settings.makeToken")}
               </Button>
@@ -211,7 +211,7 @@ function McpCard({ origin }: { origin: string }) {
       title={t("settings.mcpTitle")}
       description={t("settings.mcpDescription")}
       requires={["apiKey", "mcp"]}
-      token
+      token={{ purpose: "mcp", note: "settings.mcpTokenNote" }}
       defaultOpen
     >
       <ChoiceChips<McpClient>
@@ -248,7 +248,7 @@ function ImageHostCard({ origin }: { origin: string }) {
       title={t("settings.imageHostTitle")}
       description={t("settings.imageHostDescription")}
       requires={["apiKey", "imageHost"]}
-      token
+      token={{ purpose: "api" }}
     >
       <ChoiceChips<ImageClient>
         label={t("settings.clientLabel")}
@@ -309,7 +309,7 @@ function MobileCard({ origin }: { origin: string }) {
       title={t("settings.mobileTitle")}
       description={t("settings.mobileDescription")}
       requires={["apiKey"]}
-      token
+      token={{ purpose: "api" }}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <ChoiceChips
@@ -389,7 +389,7 @@ function BackupCard({ origin }: { origin: string }) {
       title={t("settings.backupTitle")}
       description={t("settings.backupDescription")}
       requires={["apiKey"]}
-      token
+      token={{ purpose: "api" }}
     >
       <CodeBlock
         code={backupCrontab(origin)}

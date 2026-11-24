@@ -8,7 +8,7 @@ import {
   ShieldCheckIcon,
   ToggleRightIcon,
 } from "lucide-react"
-import type * as React from "react"
+import * as React from "react"
 
 import { PageContainer, PageHeader } from "@/components/page"
 import { useT, type MessageKey } from "@/lib/i18n"
@@ -49,6 +49,11 @@ export function SettingsPage() {
   const active: SettingsSection = isSettingsSection(section)
     ? section
     : "appearance"
+  // On phones the section list scrolls sideways: keep the current one in view.
+  const activeRef = React.useRef<HTMLAnchorElement>(null)
+  React.useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ inline: "center", block: "nearest" })
+  }, [active])
 
   return (
     <PageContainer>
@@ -66,6 +71,7 @@ export function SettingsPage() {
               return (
                 <li key={id} className="shrink-0">
                   <Link
+                    ref={current ? activeRef : undefined}
                     to="/settings/{-$section}"
                     params={{ section: id === "appearance" ? undefined : id }}
                     aria-current={current ? "page" : undefined}
