@@ -37,7 +37,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1; paste in ⌘K + toast offsets 988da722; one-time EXIF backfill cccb97e8 |
 | 3b | Settings UI (features, tokens/devices wizard, sessions, passkeys, WebDAV guides, integrations, storage & about), `/setup`, passkey sign-in | deployed 2026-11-24 (version 3eb53c9b); stale-build crash fix afebaaa4 (old tab opening a photo after a deploy) |
 | 4a | MCP backend (`/mcp`, 25 tools, agents pull/push, protocol 2024-11-05…2025-11-25) + `/playground` | deployed 2026-11-24 (version 66d46c5c); e2e 232/232 |
-| 4b | Sites UI | in progress (`slice/sites`) |
+| 4b | Sites UI (sites page, settings/delete, publish dialogs for all 8 kinds incl. staged dir/docs, zip deploy, file actions + ⌘K) | deployed 2026-11-24 (version c385c28c) |
 | perf | Server-side thumbnails (Images binding, `POST /api/thumbs/generate`), edge-cached thumbnail reads | deployed 2026-11-24 (version 4c75a891) |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
 
@@ -46,10 +46,9 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
-| `refactor/v2` | phases 1–4a merged (HEAD 4fcfbd4 + docs). `tsc -b` clean, 726 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
-| `slice/sites` | phase 4b in progress (worktree `.claude/worktrees/slice-sites`) |
+| `refactor/v2` | phases 1–4b + perf merged (HEAD cc728e0 + docs). `tsc -b` clean, 780 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
 
-Sites frontend (4b) started from `refactor/v2` @ 1a305f3.
+No open slice branches. Next: phase 5.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
@@ -84,6 +83,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
 - Tests: one SettingsPage test flaked once under full-suite load.
+- Sites: republishing a nav page always warns "will overwrite" (the server reports nav sites as static); publish dialogs are covered by real flows and screenshots, not component tests.
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
 
 ## Speed (measured 2026-11-24)
