@@ -97,8 +97,15 @@ export interface ConflictDecision {
   applyToAll: boolean
 }
 
-/** Asks the user; `null` cancels the whole upload. `remaining` counts conflicts after this one. */
-export type ConflictResolver = (conflict: UploadConflict, remaining: number) => Promise<ConflictDecision | null>
+/**
+ * Asks the user; `null` cancels the whole upload. `remaining` counts conflicts after this one;
+ * `folder` is the destination ("" = root).
+ */
+export type ConflictResolver = (
+  conflict: UploadConflict,
+  remaining: number,
+  folder: string
+) => Promise<ConflictDecision | null>
 
 /** Top-level names of the batch that already exist in the destination. */
 export function detectConflicts(

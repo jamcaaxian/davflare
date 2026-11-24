@@ -299,7 +299,7 @@ export class TransferEngine {
         continue
       }
       const decision: ConflictDecision | null = this.deps.resolveConflict
-        ? await this.deps.resolveConflict(conflict, conflicts.length - index - 1)
+        ? await this.deps.resolveConflict(conflict, conflicts.length - index - 1, folder)
         : { choice: "keepBoth", applyToAll: true }
       if (!decision) return null
       decisions.set(conflict.name, decision.choice)
