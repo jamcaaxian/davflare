@@ -37,7 +37,8 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 3a | Sharing UI (share dialog + QR, shared links, collect requests, image host, quick paste, trash) | deployed 2026-11-24 (version 6a0fc8c4); trash folder flag + real retention b46cc5f1; paste in ⌘K + toast offsets 988da722; one-time EXIF backfill cccb97e8 |
 | 3b | Settings UI (features, tokens/devices wizard, sessions, passkeys, WebDAV guides, integrations, storage & about), `/setup`, passkey sign-in | deployed 2026-11-24 (version 3eb53c9b); stale-build crash fix afebaaa4 (old tab opening a photo after a deploy) |
 | 4a | MCP backend (`/mcp`, 25 tools, agents pull/push, protocol 2024-11-05…2025-11-25) + `/playground` | deployed 2026-11-24 (version 66d46c5c); e2e 232/232 |
-| 4b | Sites UI | |
+| 4b | Sites UI | in progress (`slice/sites`) |
+| perf | Server-side thumbnails (Images binding, `POST /api/thumbs/generate`), edge-cached thumbnail reads | deployed 2026-11-24 (version 4c75a891) |
 | 5 | Extension embed, polish, docs, remove `legacy/`, CI | |
 
 ## Branches
@@ -45,9 +46,10 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched; Git-connected to the old Pages project. Never push to it during the refactor. |
-| `refactor/v2` | phases 1–4a merged (HEAD 4fcfbd4 + docs). `tsc -b` clean, 714 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
+| `refactor/v2` | phases 1–4a merged (HEAD 4fcfbd4 + docs). `tsc -b` clean, 726 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites). |
+| `slice/sites` | phase 4b in progress (worktree `.claude/worktrees/slice-sites`) |
 
-Sites frontend (4b) starts from `refactor/v2`.
+Sites frontend (4b) started from `refactor/v2` @ 1a305f3.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
@@ -76,13 +78,24 @@ The original per-slice briefs are in this file's previous version: `git show 787
 
 ## Known follow-ups
 
-- Formatting: `src/features/files/**` (49 files) is not Prettier-formatted; run `prettier --write` in the polish pass.
+- Formatting: `src/features/files/**` (49 files) and `src/features/media/**` are not Prettier-formatted; run `prettier --write` in the polish pass.
 - Embed mode: media/image preview through Basic auth + blobs.
 - Settings: the phone section nav scrolls the active section into view on load, not after a resize.
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
 - Tests: one SettingsPage test flaked once under full-suite load.
 - Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
+
+## Speed (measured 2026-11-24)
+
+- From a Guangzhou server: `davflare.jamcaa.com` lands on colo AMS, 223 ms RTT, 33% packet loss, TTFB
+  0.6–4 s even for tiny files; `*.workers.dev` is blocked in mainland China. R2 bucket is APAC;
+  HTTP/3 is on. Home ISPs may route differently (check `/cdn-cgi/trace` → `colo=`).
+- Done: server thumbnails (no original download to build them), edge cache for thumbnails.
+- Not done, on purpose: Smart Placement / Placement Hints — the Worker serves every asset through
+  the ASSETS binding (`run_worker_first`), and placed Workers serve those assets from the placed
+  colo, not the visitor's; low traffic would also keep Smart Placement at INSUFFICIENT_INVOCATIONS.
+- The user chose code-level work only (no EdgeOne/ESA front, no proxy rules, no China Network).
 
 ## Environment notes
 
