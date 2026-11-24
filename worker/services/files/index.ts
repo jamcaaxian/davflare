@@ -1,8 +1,8 @@
 /**
  * File operations behind the Open API (and MCP): mkdir, rename/move, copy, delete, backup, counts,
  * upload naming. Inputs are normalised keys (shared/paths.ts); errors are HttpErrors carrying the
- * legacy status codes and messages (docs/API.md, legacy/functions/api/*.ts). Search lives in
- * ./search.ts.
+ * legacy status codes and messages (docs/API.md, legacy/functions/api/*.ts). Listing, stat and
+ * opening a file live in ./browse.ts, search in ./search.ts.
  */
 import type {
   BackupResponse,
@@ -11,14 +11,23 @@ import type {
   MkdirResponse,
   RenameResponse,
 } from "@shared/api/files"
-import { basename, isInternalKey, parentKey, splitNameExt, uniqueName } from "@shared/paths"
+import { basename, isInternalKey, normalizeFileKey, parentKey, splitNameExt, uniqueName } from "@shared/paths"
 import { mapLimit } from "../../core/concurrency"
-import { badRequest, conflict, notFound } from "../../core/http"
+import { badRequest, conflict, expectKey, notFound } from "../../core/http"
 import { Storage } from "../../core/storage"
 import type { Env } from "../../env"
 import { softDelete } from "../trash"
 
-export { searchObjects, type SearchInput, type SearchMatch } from "./search"
+export {
+  compareListNames,
+  DIRECTORY_DOWNLOAD,
+  listFolder,
+  openFile,
+  statEntry,
+  toListItem,
+  type ListFolderInput,
+} from "./browse"
+export { searchLimit, searchObjects, type SearchInput, type SearchMatch } from "./search"
 
 /** `POST /api/mkdir`: 201 created (parents too), 200 when it already exists, 409 when a file has the key. */
 export async function makeDirectory(env: Env, key: string): Promise<{ status: 200 | 201; body: MkdirResponse }> {
@@ -32,6 +41,20 @@ export interface MoveInput {
   from: string
   to: string
   overwrite: boolean
+}
+
+/** Validate raw `from`/`to` of `/api/rename` and `/api/copy` (legacy messages). */
+export function parseMoveInput(
+  fromRaw: string | null | undefined,
+  toRaw: string | null | undefined,
+  overwrite: boolean
+): MoveInput {
+  if (!fromRaw) throw badRequest("缺少 from 参数", "missing_path")
+  const from = expectKey(normalizeFileKey(fromRaw))
+  if (!toRaw) throw badRequest("缺少 to 参数", "missing_path")
+  const to = expectKey(normalizeFileKey(toRaw))
+  if (from === to) throw badRequest("from 与 to 不能相同")
+  return { from, to, overwrite }
 }
 
 /**

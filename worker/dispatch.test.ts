@@ -90,7 +90,8 @@ describe("feature gates", () => {
     expect((await call("/mcp", { method: "POST" })).status).toBe(404)
     await setFlags({})
     clearAllCaches()
-    expect((await call("/mcp", { method: "POST" })).status).toBe(501)
+    // Both switches on: the gate lets the request through to MCP's own auth.
+    expect((await call("/mcp", { method: "POST" })).status).toBe(401)
   })
 
   it("public surfaces are reachable without credentials", async () => {

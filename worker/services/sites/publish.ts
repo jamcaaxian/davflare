@@ -120,6 +120,14 @@ async function allocateTopLevel(env: Env, site: Awaited<ReturnType<typeof openSi
 
 /** Copy a drive folder onto `sites/{slug}/` (the CLI, MCP `publish_site` and the web UI share this). */
 export async function publishFolderAsSite(env: Env, input: { slug: string; source: string }): Promise<PublishFolderResponse> {
+  return (await publishFolderAsSiteDetailed(env, input)).response
+}
+
+/** publishFolderAsSite plus every copied file as full keys (MCP `publish_site` reports them). */
+export async function publishFolderAsSiteDetailed(
+  env: Env,
+  input: { slug: string; source: string }
+): Promise<{ response: PublishFolderResponse; files: Array<{ from: string; to: string }> }> {
   await requireSitesEnabled(env)
   const source = expectKey(normalizeKey(input.source))
   const target = `${SITES_PREFIX}${input.slug}`
@@ -144,7 +152,10 @@ export async function publishFolderAsSite(env: Env, input: { slug: string; sourc
   // Rules changed (generated → plain): Last-Modified must move forward so no stale 304 survives.
   const hadManifest = site.manifestOwned.some(isManifestName)
   await recordSiteSource(env.BUCKET, input.slug, source, hadManifest ? { policyAt: new Date() } : {})
-  return { slug: input.slug, source, copied: jobs.length, sitesHost: sitesHostOf(env) }
+  return {
+    response: { slug: input.slug, source, copied: jobs.length, sitesHost: sitesHostOf(env) },
+    files: jobs.map((job) => ({ from: job.from, to: `${site.prefix}${job.to}` })),
+  }
 }
 
 /**

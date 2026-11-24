@@ -27,8 +27,8 @@ import { parseMtime, Storage } from "../core/storage"
 import { isRecord, isTruthyParam, readJson } from "../core/validate"
 import type { Env } from "../env"
 import { createRouter } from "../hono"
-import { resolveUploadTarget, sanitizeUploadName } from "../services/files"
-import { abortMultipart, completeMultipart, createMultipart, putFile, uploadPart } from "../services/uploads"
+import { sanitizeUploadName } from "../services/files"
+import { abortMultipart, completeMultipart, createMultipart, uploadPart, uploadToFolder } from "../services/uploads"
 
 export const uploadRoutes = createRouter()
 
@@ -126,24 +126,18 @@ async function readIncomingFile(request: Request): Promise<IncomingFile> {
 
 async function singleUpload(env: Env, principal: Principal, request: Request, url: URL): Promise<Response> {
   const folder = expectKey(normalizeFolderPrefix(url.searchParams.get("path")), { internal: "禁止写入内部目录" })
+  // The name is a single segment, so the target stays inside the folder (and a token's root).
   writer(principal, folder.replace(/\/$/, ""))
   const incoming = await readIncomingFile(request)
-  const target = await resolveUploadTarget(env, folder, incoming.name, isTruthyParam(url.searchParams.get("overwrite")))
-  assertWithinRoot(principal, target.key)
-  const object = await putFile(env, {
-    key: target.key,
+  const body: UploadResponse = await uploadToFolder(env, {
+    folder,
+    name: incoming.name,
     body: incoming.body,
     size: incoming.size,
     contentType: incoming.contentType,
+    overwrite: isTruthyParam(url.searchParams.get("overwrite")),
     mtime: parseMtime(request.headers.get(MTIME_HEADER)),
   })
-  const body: UploadResponse = {
-    key: target.key,
-    name: target.name,
-    size: object.size,
-    path: folder || "/",
-    overwritten: target.overwritten,
-  }
   return json(body, 201)
 }
 
