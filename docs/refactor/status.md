@@ -44,6 +44,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | `worktree-agent-ac2ae71c8e6258527` | settings WIP (9981a88) — backend merged up to bd2ec16, frontend in progress |
 
 Sites frontend has no branch yet (start from `refactor/v2`). MCP backend not started.
+The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
 
 ## How to resume
 
