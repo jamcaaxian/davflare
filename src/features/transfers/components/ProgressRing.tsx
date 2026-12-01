@@ -36,7 +36,9 @@ export function ProgressRing({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         aria-hidden="true"
-        className={cn("absolute inset-0 -rotate-90", value === null && "animate-spin motion-reduce:animate-none")}
+        // `size-full`: buttons force un-sized SVGs to `size-4`, which shrank the ring into the
+        // top-left corner, off centre from the icon inside it.
+        className={cn("absolute inset-0 size-full -rotate-90", value === null && "animate-spin motion-reduce:animate-none")}
       >
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-foreground/10" />
         <circle
