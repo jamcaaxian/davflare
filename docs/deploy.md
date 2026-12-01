@@ -9,7 +9,7 @@ Davflare v2 is **one Cloudflare Worker** with Static Assets: the Worker serves t
 ## Requirements
 
 - A Cloudflare account on the Workers **paid** plan (the code assumes paid limits: 30 s CPU per request, 10,000 subrequests) with R2 enabled.
-- Node.js 22.12+ and this repository (clone or fork).
+- Node.js 22.12+ and a clone of this repository (`git clone https://github.com/jamcaaxian/davflare.git`).
 - `npx wrangler login` (or `CLOUDFLARE_API_TOKEN` in CI).
 
 ## Deploy from scratch
