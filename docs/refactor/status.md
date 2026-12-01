@@ -1,7 +1,7 @@
 # v2 refactor — status and resume guide
 
-2026-12-01: phase 5b done (87c580fe); v2.0.0 is published to `main` of jamcaaxian/davflare and
-development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
+2026-12-01: phase 5b done (87c580fe); v2.0.0 is released: merge `915291c` on `main` of
+jamcaaxian/davflare, tag `v2.0.0`; development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
@@ -72,7 +72,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
      `extension/README.md` (drive build), architecture updates;
    - delete `legacy/` (its tests are ported; check nothing imports it);
    - CI: `.github/workflows/ci.yml` is already v2-shaped; running it needs a push — ask first.
-4. Then (user's go-ahead 2026-12-01: "在合适的时机更新 jamcaaxian/davflare", as a semi-independent project):
+4. Done 2026-12-01. Then (user's go-ahead 2026-12-01: "在合适的时机更新 jamcaaxian/davflare", as a semi-independent project):
    once 5b is done and the gate is green, merge every slice, rewrite the author/committer email of the
    unpushed commits (`origin/main..refactor/v2`) from the local iCloud address to
    `63292209+jamcaaxian@users.noreply.github.com` (backup ref first; the repo now commits with the
@@ -80,12 +80,16 @@ The original per-slice briefs are in this file's previous version: `git show 787
    still meets upstream at 79d16fd — GitHub-signed commits would otherwise get new hashes), update `.git-blame-ignore-revs` to the rewritten hash of the Prettier commit, merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
    (private, not a GitHub fork). README/docs present davflare as its own project with a
    "relationship to the original" section.
-5. After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
+5. Done 2026-12-01 (`develop` pushed). After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
    further work happens on `develop`; `main` is only the official release branch (merge develop →
    main to release, deploy production from the release). GitHub's default branch stays `main`.
 
 ## Known follow-ups
 
+- GitHub Actions: the first runs on `main`/`develop` (2026-12-01) ended in `startup_failure` —
+  the account's Actions are locked by a GitHub billing issue (another private repo's runs say so
+  since 2026-09-28). CI starts once the owner fixes billing or makes the repo public; until then
+  the local gate (typecheck, lint, format, vitest, e2e + litmus) is the check.
 - Settings: the phone section nav scrolls the active section into view on load, not after a resize.
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
