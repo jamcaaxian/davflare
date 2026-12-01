@@ -53,7 +53,9 @@ export function tokenIndexKey(keyHash: string): string {
 
 export function effectiveScopes(record: StoredToken): TokenScope[] {
   if (!Array.isArray(record.scopes)) return [...LEGACY_TOKEN_SCOPES]
-  return record.scopes.filter((scope): scope is TokenScope => TOKEN_SCOPES.includes(scope))
+  return record.scopes.filter((scope): scope is TokenScope =>
+    TOKEN_SCOPES.includes(scope)
+  )
 }
 
 export function isTokenExpired(record: StoredToken, now = Date.now()): boolean {
@@ -78,12 +80,16 @@ export function toTokenSummary(record: StoredToken): TokenSummary {
   }
 }
 
-async function readRecord(bucket: R2Bucket, key: string): Promise<LoadedToken | null> {
+async function readRecord(
+  bucket: R2Bucket,
+  key: string
+): Promise<LoadedToken | null> {
   const object = await bucket.get(key)
   if (object === null) return null
   try {
     const record = (await object.json()) as StoredToken
-    if (!record || typeof record !== "object" || typeof record.id !== "string") return null
+    if (!record || typeof record !== "object" || typeof record.id !== "string")
+      return null
     return { record, etag: object.etag }
   } catch {
     return null
@@ -96,26 +102,42 @@ export async function listTokens(bucket: R2Bucket): Promise<LoadedToken[]> {
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix: R2_KEYS.apiKeys, cursor })
-    for (const object of listing.objects) if (object.key.endsWith(".json")) keys.push(object.key)
+    for (const object of listing.objects)
+      if (object.key.endsWith(".json")) keys.push(object.key)
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
-  const loaded = await mapLimit(keys, DEFAULT_CONCURRENCY, (key) => readRecord(bucket, key))
+  const loaded = await mapLimit(keys, DEFAULT_CONCURRENCY, (key) =>
+    readRecord(bucket, key)
+  )
   return loaded.filter((token): token is LoadedToken => token !== null)
 }
 
-async function writeIndex(bucket: R2Bucket, record: StoredToken): Promise<void> {
+async function writeIndex(
+  bucket: R2Bucket,
+  record: StoredToken
+): Promise<void> {
   if (!record.keyHash) return
-  await bucket.put(tokenIndexKey(record.keyHash), JSON.stringify({ id: record.id }), {
-    httpMetadata: { contentType: "application/json" },
-  })
+  await bucket.put(
+    tokenIndexKey(record.keyHash),
+    JSON.stringify({ id: record.id }),
+    {
+      httpMetadata: { contentType: "application/json" },
+    }
+  )
 }
 
 async function isIndexComplete(bucket: R2Bucket): Promise<boolean> {
-  return indexCompleteCache.getOrLoad("complete", async () => (await bucket.head(INDEX_COMPLETE_KEY)) !== null)
+  return indexCompleteCache.getOrLoad(
+    "complete",
+    async () => (await bucket.head(INDEX_COMPLETE_KEY)) !== null
+  )
 }
 
 /** Find a token by its raw value. Expiry is NOT checked here (see `isTokenExpired`). */
-export async function findToken(bucket: R2Bucket, rawKey: string): Promise<LoadedToken | null> {
+export async function findToken(
+  bucket: R2Bucket,
+  rawKey: string
+): Promise<LoadedToken | null> {
   if (!rawKey) return null
   const keyHash = await sha256Hex(rawKey)
   return lookupCache.getOrLoad(keyHash, async () => {
@@ -129,7 +151,8 @@ export async function findToken(bucket: R2Bucket, rawKey: string): Promise<Loade
       }
       if (typeof id === "string") {
         const loaded = await readRecord(bucket, tokenRecordKey(id))
-        if (loaded && timingSafeEqualHex(loaded.record.keyHash ?? "", keyHash)) return loaded
+        if (loaded && timingSafeEqualHex(loaded.record.keyHash ?? "", keyHash))
+          return loaded
       }
       // A dangling index entry (record deleted out of band): drop it.
       await bucket.delete(tokenIndexKey(keyHash))
@@ -141,12 +164,21 @@ export async function findToken(bucket: R2Bucket, rawKey: string): Promise<Loade
 }
 
 /** One-time scan for legacy records: index all of them, mark the index complete, return the match. */
-async function backfillIndex(bucket: R2Bucket, keyHash: string): Promise<LoadedToken | null> {
+async function backfillIndex(
+  bucket: R2Bucket,
+  keyHash: string
+): Promise<LoadedToken | null> {
   const all = await listTokens(bucket)
-  await mapLimit(all, DEFAULT_CONCURRENCY, (token) => writeIndex(bucket, token.record))
+  await mapLimit(all, DEFAULT_CONCURRENCY, (token) =>
+    writeIndex(bucket, token.record)
+  )
   await bucket.put(INDEX_COMPLETE_KEY, new Date().toISOString())
   indexCompleteCache.set("complete", true)
-  return all.find((token) => timingSafeEqualHex(token.record.keyHash ?? "", keyHash)) ?? null
+  return (
+    all.find((token) =>
+      timingSafeEqualHex(token.record.keyHash ?? "", keyHash)
+    ) ?? null
+  )
 }
 
 export function generateRawKey(): string {
@@ -201,16 +233,29 @@ export async function deleteToken(bucket: R2Bucket, id: string): Promise<void> {
  * Record `lastUsedAt` at most hourly. The write is conditional on the etag the record was read at,
  * so a token revoked in the meantime is never resurrected.
  */
-export async function touchLastUsed(bucket: R2Bucket, token: LoadedToken): Promise<void> {
-  const last = token.record.lastUsedAt ? Date.parse(token.record.lastUsedAt) : Number.NaN
+export async function touchLastUsed(
+  bucket: R2Bucket,
+  token: LoadedToken
+): Promise<void> {
+  const last = token.record.lastUsedAt
+    ? Date.parse(token.record.lastUsedAt)
+    : Number.NaN
   if (Number.isFinite(last) && Date.now() - last < LAST_USED_INTERVAL_MS) return
-  const next: StoredToken = { ...token.record, lastUsedAt: new Date().toISOString() }
+  const next: StoredToken = {
+    ...token.record,
+    lastUsedAt: new Date().toISOString(),
+  }
   try {
-    const written = await bucket.put(tokenRecordKey(next.id), JSON.stringify(next), {
-      httpMetadata: { contentType: "application/json" },
-      onlyIf: { etagMatches: token.etag },
-    })
-    if (written) lookupCache.set(next.keyHash, { record: next, etag: written.etag })
+    const written = await bucket.put(
+      tokenRecordKey(next.id),
+      JSON.stringify(next),
+      {
+        httpMetadata: { contentType: "application/json" },
+        onlyIf: { etagMatches: token.etag },
+      }
+    )
+    if (written)
+      lookupCache.set(next.keyHash, { record: next, etag: written.etag })
     else lookupCache.delete(next.keyHash)
   } catch {
     // best effort

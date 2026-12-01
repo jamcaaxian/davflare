@@ -1,4 +1,8 @@
-import type { PhotoMetaRequest, PhotoMetaResponse, PhotosResponse } from "@shared/api/photos"
+import type {
+  PhotoMetaRequest,
+  PhotoMetaResponse,
+  PhotosResponse,
+} from "@shared/api/photos"
 import {
   THUMB_HEIGHT_HEADER,
   THUMB_SOURCE_HEADER,
@@ -16,12 +20,21 @@ function thumbPath(etag: string, size: ThumbSize) {
 }
 
 export const mediaApi = {
-  photos(params: { prefix?: string; cursor?: string; limit?: number; signal?: AbortSignal }) {
+  photos(params: {
+    prefix?: string
+    cursor?: string
+    limit?: number
+    signal?: AbortSignal
+  }) {
     const { signal, ...query } = params
     return apiJson<PhotosResponse>("/api/photos", { query, signal })
   },
 
-  async thumbExists(etag: string, size: ThumbSize, signal?: AbortSignal): Promise<boolean> {
+  async thumbExists(
+    etag: string,
+    size: ThumbSize,
+    signal?: AbortSignal
+  ): Promise<boolean> {
     try {
       await apiFetch(thumbPath(etag, size), { method: "HEAD", signal })
       return true
@@ -61,11 +74,17 @@ export const mediaApi = {
   },
 
   postMeta(body: PhotoMetaRequest) {
-    return apiJson<PhotoMetaResponse>("/api/photos/meta", { method: "POST", json: body })
+    return apiJson<PhotoMetaResponse>("/api/photos/meta", {
+      method: "POST",
+      json: body,
+    })
   },
 
   /** The original bytes (authenticated in every mode). */
   original(key: string, signal?: AbortSignal) {
-    return apiFetch(`/webdav/${encodeKeyForUrl(key)}`, { signal, headers: { Accept: "*/*" } })
+    return apiFetch(`/webdav/${encodeKeyForUrl(key)}`, {
+      signal,
+      headers: { Accept: "*/*" },
+    })
   },
 }

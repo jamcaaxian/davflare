@@ -1,10 +1,22 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowDownIcon, CheckIcon, FolderOpenIcon, PauseIcon, PlayIcon, RotateCwIcon, XIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  CheckIcon,
+  FolderOpenIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCwIcon,
+  XIcon,
+} from "lucide-react"
 import { basename } from "@shared/paths"
 
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { FileIcon } from "@/features/files"
 import { formatBytes } from "@/lib/format"
 import { useLocale, useT, type Locale, type Translate } from "@/lib/i18n"
@@ -12,7 +24,12 @@ import { cn } from "@/lib/utils"
 
 import type { TransferView } from "../engine/types"
 import { formatSpeed, transferErrorMessage } from "../format"
-import { getTransferFile, setTransfersPanelOpen, transferEngine, useTransfersState } from "../transfers"
+import {
+  getTransferFile,
+  setTransfersPanelOpen,
+  transferEngine,
+  useTransfersState,
+} from "../transfers"
 
 export const ROW_HEIGHT = 64
 
@@ -21,10 +38,23 @@ const PREVIEW_MAX_BYTES = 25 * 1024 * 1024
 
 function useLocalPreview(task: TransferView | undefined): string | null {
   const id = task?.id
-  const eligible = Boolean(task?.hasLocalFile && task.contentType.startsWith("image/") && task.bytesTotal <= PREVIEW_MAX_BYTES)
-  const file = React.useMemo(() => (eligible && id ? getTransferFile(id) : undefined), [eligible, id])
-  const url = React.useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  React.useEffect(() => (url ? () => URL.revokeObjectURL(url) : undefined), [url])
+  const eligible = Boolean(
+    task?.hasLocalFile &&
+    task.contentType.startsWith("image/") &&
+    task.bytesTotal <= PREVIEW_MAX_BYTES
+  )
+  const file = React.useMemo(
+    () => (eligible && id ? getTransferFile(id) : undefined),
+    [eligible, id]
+  )
+  const url = React.useMemo(
+    () => (file ? URL.createObjectURL(file) : null),
+    [file]
+  )
+  React.useEffect(
+    () => (url ? () => URL.revokeObjectURL(url) : undefined),
+    [url]
+  )
   return url
 }
 
@@ -40,14 +70,20 @@ function describe(task: TransferView, t: Translate, locale: Locale): string {
   })
   switch (task.status) {
     case "running": {
-      if (task.kind === "download" && task.mode === "browser") return t("transfers.statusQueued")
-      if (task.retries > 0 && task.speed === 0) return t("transfers.statusRetrying")
-      const parts = [task.bytesTotal > 0 ? progress : formatBytes(task.bytesDone, locale)]
+      if (task.kind === "download" && task.mode === "browser")
+        return t("transfers.statusQueued")
+      if (task.retries > 0 && task.speed === 0)
+        return t("transfers.statusRetrying")
+      const parts = [
+        task.bytesTotal > 0 ? progress : formatBytes(task.bytesDone, locale),
+      ]
       if (task.speed > 0) parts.push(formatSpeed(task.speed, locale, t))
       return parts.join(" · ")
     }
     case "queued":
-      return size ? `${t("transfers.statusQueued")} · ${size}` : t("transfers.statusQueued")
+      return size
+        ? `${t("transfers.statusQueued")} · ${size}`
+        : t("transfers.statusQueued")
     case "paused":
       return `${t("transfers.statusPaused")} · ${progress}`
     case "failed":
@@ -58,7 +94,9 @@ function describe(task: TransferView, t: Translate, locale: Locale): string {
       if (task.kind === "upload") {
         return `${t("transfers.uploadedTo", { folder: folderLabel(task.folder, t) })} · ${size}`
       }
-      return task.mode === "browser" ? t("transfers.handedToBrowser") : `${t("transfers.downloaded")} · ${size}`
+      return task.mode === "browser"
+        ? t("transfers.handedToBrowser")
+        : `${t("transfers.downloaded")} · ${size}`
   }
 }
 
@@ -112,7 +150,10 @@ function Thumb({ task }: { task: TransferView }) {
             className="size-full object-cover"
           />
         ) : (
-          <FileIcon item={{ name: task.name, contentType: task.contentType }} className="size-5" />
+          <FileIcon
+            item={{ name: task.name, contentType: task.contentType }}
+            className="size-5"
+          />
         )}
       </span>
       <StatusBadge task={task} />
@@ -140,7 +181,10 @@ function RowButton({
             size="icon-xs"
             aria-label={label}
             onClick={onClick}
-            className={cn("text-muted-foreground hover:text-foreground", emphasis && "text-foreground")}
+            className={cn(
+              "text-muted-foreground hover:text-foreground",
+              emphasis && "text-foreground"
+            )}
           />
         }
       >
@@ -151,46 +195,80 @@ function RowButton({
   )
 }
 
-function RowActions({ task, onOpenFolder }: { task: TransferView; onOpenFolder: () => void }) {
+function RowActions({
+  task,
+  onOpenFolder,
+}: {
+  task: TransferView
+  onOpenFolder: () => void
+}) {
   const t = useT()
   const buttons: React.ReactNode[] = []
   const active = task.status === "running" || task.status === "queued"
   if (task.kind === "upload" && active) {
     buttons.push(
-      <RowButton key="pause" label={t("transfers.pause")} onClick={() => transferEngine.pause(task.id)}>
+      <RowButton
+        key="pause"
+        label={t("transfers.pause")}
+        onClick={() => transferEngine.pause(task.id)}
+      >
         <PauseIcon />
       </RowButton>
     )
   }
   if (task.status === "paused") {
     buttons.push(
-      <RowButton key="resume" label={t("transfers.resume")} onClick={() => transferEngine.resume(task.id)} emphasis>
+      <RowButton
+        key="resume"
+        label={t("transfers.resume")}
+        onClick={() => transferEngine.resume(task.id)}
+        emphasis
+      >
         <PlayIcon />
       </RowButton>
     )
   }
   if (task.status === "failed" && task.kind === "upload") {
     buttons.push(
-      <RowButton key="retry" label={t("transfers.retry")} onClick={() => transferEngine.retry(task.id)} emphasis>
+      <RowButton
+        key="retry"
+        label={t("transfers.retry")}
+        onClick={() => transferEngine.retry(task.id)}
+        emphasis
+      >
         <RotateCwIcon />
       </RowButton>
     )
   }
   if (task.status === "completed" && task.kind === "upload") {
     buttons.push(
-      <RowButton key="open" label={t("transfers.openFolder")} onClick={onOpenFolder}>
+      <RowButton
+        key="open"
+        label={t("transfers.openFolder")}
+        onClick={onOpenFolder}
+      >
         <FolderOpenIcon />
       </RowButton>
     )
   }
-  const removable = task.status === "completed" || task.status === "canceled" || task.status === "failed"
+  const removable =
+    task.status === "completed" ||
+    task.status === "canceled" ||
+    task.status === "failed"
   const cancelable = active || task.status === "paused"
-  if (removable || (cancelable && !(task.kind === "download" && task.mode === "browser"))) {
+  if (
+    removable ||
+    (cancelable && !(task.kind === "download" && task.mode === "browser"))
+  ) {
     buttons.push(
       <RowButton
         key="close"
         label={removable ? t("transfers.remove") : t("transfers.cancel")}
-        onClick={() => (removable ? transferEngine.remove(task.id) : transferEngine.cancel(task.id))}
+        onClick={() =>
+          removable
+            ? transferEngine.remove(task.id)
+            : transferEngine.cancel(task.id)
+        }
       >
         <XIcon />
       </RowButton>
@@ -202,7 +280,7 @@ function RowActions({ task, onOpenFolder }: { task: TransferView; onOpenFolder: 
         "flex shrink-0 items-center gap-0.5 transition-opacity duration-150",
         task.status !== "failed" &&
           task.status !== "paused" &&
-          "hover-device:opacity-0 hover-device:group-hover/row:opacity-100 hover-device:group-focus-within/row:opacity-100"
+          "hover-device:opacity-0 hover-device:group-focus-within/row:opacity-100 hover-device:group-hover/row:opacity-100"
       )}
     >
       {buttons}
@@ -211,15 +289,23 @@ function RowActions({ task, onOpenFolder }: { task: TransferView; onOpenFolder: 
 }
 
 /** One transfer. Subscribes to its own snapshot only, so siblings do not re-render on progress. */
-export const TransferRow = React.memo(function TransferRow({ id }: { id: string }) {
+export const TransferRow = React.memo(function TransferRow({
+  id,
+}: {
+  id: string
+}) {
   const task = useTransfersState((state) => state.tasks[id])
   const t = useT()
   const locale = useLocale()
   const navigate = useNavigate()
   if (!task) return null
 
-  const showBar = task.status === "running" || task.status === "queued" || task.status === "paused"
-  const ratio = task.bytesTotal > 0 ? Math.min(1, task.bytesDone / task.bytesTotal) : 0
+  const showBar =
+    task.status === "running" ||
+    task.status === "queued" ||
+    task.status === "paused"
+  const ratio =
+    task.bytesTotal > 0 ? Math.min(1, task.bytesDone / task.bytesTotal) : 0
   const openFolder = () => {
     setTransfersPanelOpen(false)
     void navigate({ to: "/files/$", params: { _splat: task.folder } })
@@ -228,11 +314,14 @@ export const TransferRow = React.memo(function TransferRow({ id }: { id: string 
   return (
     <div
       role="listitem"
-      className="group/row flex h-full items-center gap-3 rounded-2xl px-2.5 transition-colors hover-device:hover:bg-muted/60 focus-within:bg-muted/60"
+      className="group/row flex h-full items-center gap-3 rounded-2xl px-2.5 transition-colors focus-within:bg-muted/60 hover-device:hover:bg-muted/60"
     >
       <Thumb task={task} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[0.8125rem] leading-5 font-medium" title={task.name}>
+        <div
+          className="truncate text-[0.8125rem] leading-5 font-medium"
+          title={task.name}
+        >
           {task.name}
         </div>
         {showBar ? (
@@ -247,16 +336,20 @@ export const TransferRow = React.memo(function TransferRow({ id }: { id: string 
             <div
               className={cn(
                 "h-full rounded-full transition-[width] duration-300 ease-out-strong motion-reduce:transition-none",
-                task.status === "paused" ? "bg-muted-foreground/50" : "bg-brand",
+                task.status === "paused"
+                  ? "bg-muted-foreground/50"
+                  : "bg-brand",
                 task.status === "queued" && "bg-foreground/15"
               )}
-              style={{ width: `${Math.max(task.status === "queued" ? 0 : 2, ratio * 100)}%` }}
+              style={{
+                width: `${Math.max(task.status === "queued" ? 0 : 2, ratio * 100)}%`,
+              }}
             />
           </div>
         ) : null}
         <div
           className={cn(
-            "numeric mt-0.5 truncate text-xs leading-4 text-muted-foreground",
+            "mt-0.5 truncate numeric text-xs leading-4 text-muted-foreground",
             task.status === "failed" && "text-destructive"
           )}
         >

@@ -13,7 +13,7 @@
     "not_found_handling": "single-page-application",
     // The Worker decides per host: SITES_HOST and custom site domains never fall through
     // to the SPA, and API/WebDAV/MCP/share/collect routes are handled in code.
-    "run_worker_first": true
+    "run_worker_first": true,
   },
   // Custom domain, kept attached on every deploy.
   "routes": [{ "pattern": "davflare.jamcaa.com", "custom_domain": true }],
@@ -21,27 +21,35 @@
     {
       "binding": "BUCKET",
       // R2 buckets cannot be renamed; this is the existing production bucket (zero migration).
-      "bucket_name": "davflare-photo"
-    }
+      "bucket_name": "davflare-photo",
+    },
   ],
   "vars": {
-    "WEBDAV_PUBLIC_READ": "0"
+    "WEBDAV_PUBLIC_READ": "0",
   },
   // Edge rate limiters (no dashboard setup needed). Keys are per client IP + purpose.
   "ratelimits": [
-    { "name": "AUTH_LIMITER", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
-    { "name": "PUBLIC_LIMITER", "namespace_id": "4202", "simple": { "limit": 120, "period": 60 } }
+    {
+      "name": "AUTH_LIMITER",
+      "namespace_id": "4201",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    {
+      "name": "PUBLIC_LIMITER",
+      "namespace_id": "4202",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
   // Cloudflare Images: server-side thumbnails (Images Free: 5,000 unique transformations a month,
   // then requests fail and the browser builds the thumbnails instead — no charge).
   "images": { "binding": "IMAGES" },
   // Daily maintenance: trash retention, stale uploads, collect staging, orphaned thumbnails.
   "triggers": {
-    "crons": ["23 3 * * *"]
+    "crons": ["23 3 * * *"],
   },
   "observability": {
-    "enabled": true
-  }
+    "enabled": true,
+  },
   // Secrets (set with `wrangler secret put` or the dashboard, never committed):
   //   WEBDAV_USERNAME, WEBDAV_PASSWORD
   // Optional vars: SITES_HOST, TRASH_RETENTION_DAYS, WEBDAV_PUBLIC_READ

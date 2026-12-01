@@ -11,7 +11,14 @@ import type {
   MkdirResponse,
   RenameResponse,
 } from "@shared/api/files"
-import { basename, isInternalKey, normalizeFileKey, parentKey, splitNameExt, uniqueName } from "@shared/paths"
+import {
+  basename,
+  isInternalKey,
+  normalizeFileKey,
+  parentKey,
+  splitNameExt,
+  uniqueName,
+} from "@shared/paths"
 import { mapLimit } from "../../core/concurrency"
 import { badRequest, conflict, expectKey, notFound } from "../../core/http"
 import { Storage } from "../../core/storage"
@@ -27,10 +34,18 @@ export {
   toListItem,
   type ListFolderInput,
 } from "./browse"
-export { searchLimit, searchObjects, type SearchInput, type SearchMatch } from "./search"
+export {
+  searchLimit,
+  searchObjects,
+  type SearchInput,
+  type SearchMatch,
+} from "./search"
 
 /** `POST /api/mkdir`: 201 created (parents too), 200 when it already exists, 409 when a file has the key. */
-export async function makeDirectory(env: Env, key: string): Promise<{ status: 200 | 201; body: MkdirResponse }> {
+export async function makeDirectory(
+  env: Env,
+  key: string
+): Promise<{ status: 200 | 201; body: MkdirResponse }> {
   const result = await new Storage(env.BUCKET).ensureDirectory(key)
   if (result === "file") throw conflict("同名文件已存在，无法创建目录")
   if (result === "created") return { status: 201, body: { key, created: true } }
@@ -62,7 +77,10 @@ export function parseMoveInput(
  * a directory); directories never overwrite and never move into themselves. Trees are copied first
  * and only then removed (Storage.moveTree), bounded by MAX_TREE_OBJECTS.
  */
-export async function renameEntry(env: Env, input: MoveInput): Promise<RenameResponse> {
+export async function renameEntry(
+  env: Env,
+  input: MoveInput
+): Promise<RenameResponse> {
   const storage = new Storage(env.BUCKET)
   const source = await storage.stat(input.from)
   if (!source) throw notFound("文件不存在")
@@ -85,17 +103,26 @@ export async function renameEntry(env: Env, input: MoveInput): Promise<RenameRes
 }
 
 /** Copy one file (`POST /api/copy`; directories are refused like before). */
-export async function copyEntry(env: Env, input: MoveInput): Promise<CopyResponse> {
-  if (input.to.startsWith(`${input.from}/`)) throw badRequest("to 不能位于 from 内部")
+export async function copyEntry(
+  env: Env,
+  input: MoveInput
+): Promise<CopyResponse> {
+  if (input.to.startsWith(`${input.from}/`))
+    throw badRequest("to 不能位于 from 内部")
   const storage = new Storage(env.BUCKET)
   // Storage.copyFile catches files and markers; a prefix-only folder at the target is a folder too.
-  if (await storage.hasChildren(input.to)) throw conflict("目标已存在且为目录，无法覆盖")
+  if (await storage.hasChildren(input.to))
+    throw conflict("目标已存在且为目录，无法覆盖")
   await storage.copyFile(input.from, input.to, { overwrite: input.overwrite })
   return { from: input.from, to: input.to, copied: true }
 }
 
 /** `DELETE /api/delete`: hard delete of a file or a tree, or (`soft`) a move into the trash. */
-export async function deleteEntry(env: Env, key: string, options: { soft: boolean }): Promise<DeleteResponse> {
+export async function deleteEntry(
+  env: Env,
+  key: string,
+  options: { soft: boolean }
+): Promise<DeleteResponse> {
   const storage = new Storage(env.BUCKET)
   const stat = await storage.stat(key)
   if (!stat) throw notFound("文件不存在")
@@ -130,7 +157,10 @@ export function conflictBackupKey(fromKey: string, date = new Date()): string {
 const BACKUP_SEQUENCE_MAX = 99
 
 /** First free name: the stamp, then `-2` … `-99`, then a millisecond timestamp (legacy). */
-async function firstFreeKey(storage: Storage, candidates: (index: number) => string): Promise<string> {
+async function firstFreeKey(
+  storage: Storage,
+  candidates: (index: number) => string
+): Promise<string> {
   for (let index = 1; index <= BACKUP_SEQUENCE_MAX; index++) {
     const candidate = candidates(index)
     if (!(await storage.stat(candidate))) return candidate
@@ -142,7 +172,11 @@ async function firstFreeKey(storage: Storage, candidates: (index: number) => str
  * `POST /api/backup`: rename the remote copy out of the way before a sync client overwrites it.
  * Files become `name.conflict-<UTC>.ext` (`-2`… on collisions), folders `name.conflict-<UTC>`.
  */
-export async function backupEntry(env: Env, from: string, now = new Date()): Promise<BackupResponse> {
+export async function backupEntry(
+  env: Env,
+  from: string,
+  now = new Date()
+): Promise<BackupResponse> {
   const storage = new Storage(env.BUCKET)
   const source = await storage.stat(from)
   if (!source) throw notFound("文件不存在")
@@ -153,7 +187,9 @@ export async function backupEntry(env: Env, from: string, now = new Date()): Pro
     const { stem, ext } = splitNameExt(basename(base))
     const prefix = parent ? `${parent}/` : ""
     const to = await firstFreeKey(storage, (index) =>
-      index === 1 ? base : `${prefix}${stem}-${index === 0 ? Date.now() : index}${ext}`
+      index === 1
+        ? base
+        : `${prefix}${stem}-${index === 0 ? Date.now() : index}${ext}`
     )
     await storage.moveFile(from, to, { overwrite: false })
     return { from, to }
@@ -168,17 +204,22 @@ export async function backupEntry(env: Env, from: string, now = new Date()): Pro
 }
 
 /** Direct children per folder (markers and prefix-only folders fold into one entry). */
-async function countDirectChildren(bucket: R2Bucket, key: string): Promise<number> {
+async function countDirectChildren(
+  bucket: R2Bucket,
+  key: string
+): Promise<number> {
   const prefix = `${key}/`
   const names = new Set<string>()
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix, delimiter: "/", cursor })
     for (const object of listing.objects) {
-      if (!isInternalKey(object.key) && object.key.length > prefix.length) names.add(object.key.slice(prefix.length))
+      if (!isInternalKey(object.key) && object.key.length > prefix.length)
+        names.add(object.key.slice(prefix.length))
     }
     for (const delimited of listing.delimitedPrefixes) {
-      if (!isInternalKey(delimited)) names.add(delimited.slice(prefix.length).replace(/\/$/, ""))
+      if (!isInternalKey(delimited))
+        names.add(delimited.slice(prefix.length).replace(/\/$/, ""))
     }
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
@@ -188,7 +229,10 @@ async function countDirectChildren(bucket: R2Bucket, key: string): Promise<numbe
 export const MAX_COUNT_PATHS = 100
 
 /** `POST /api/counts`: missing folders count 0; a failing folder is left out (the UI keeps a placeholder). */
-export async function countChildren(env: Env, keys: readonly string[]): Promise<Record<string, number>> {
+export async function countChildren(
+  env: Env,
+  keys: readonly string[]
+): Promise<Record<string, number>> {
   const counts: Record<string, number> = {}
   await mapLimit(keys.slice(0, MAX_COUNT_PATHS), 6, async (key) => {
     try {
@@ -242,7 +286,9 @@ export async function resolveUploadTarget(
     if (existing?.kind === "dir") throw conflict("目标已存在且为目录，无法覆盖")
     overwritten = existing !== null
   } else {
-    const taken = new Set((await storage.listAllChildren(folder)).map((entry) => entry.name))
+    const taken = new Set(
+      (await storage.listAllChildren(folder)).map((entry) => entry.name)
+    )
     finalName = uniqueName(name, taken)
   }
   const key = `${folder}${finalName}`

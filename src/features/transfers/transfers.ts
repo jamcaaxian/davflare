@@ -14,18 +14,22 @@ import { createTransfersStore, type TransfersState } from "./engine/store"
 import { xhrTransport } from "./engine/xhr"
 
 /** Folder children straight from the API (the host swaps in a query-cache-aware version). */
-export async function listChildrenFromApi(folder: string): Promise<ReadonlyMap<string, EntryKind>> {
+export async function listChildrenFromApi(
+  folder: string
+): Promise<ReadonlyMap<string, EntryKind>> {
   const entries = new Map<string, EntryKind>()
   let cursor: string | undefined
   do {
     const page = await filesApi.list({ path: folder, limit: 1000, cursor })
-    for (const item of page.items) entries.set(item.name, item.isDir ? "folder" : "file")
+    for (const item of page.items)
+      entries.set(item.name, item.isDir ? "folder" : "file")
     cursor = page.nextCursor
   } while (cursor)
   return entries
 }
 
-const isOnline = () => typeof navigator === "undefined" || navigator.onLine !== false
+const isOnline = () =>
+  typeof navigator === "undefined" || navigator.onLine !== false
 
 export const transfersStore = createTransfersStore()
 
@@ -49,7 +53,13 @@ transferEngine.on((event) => {
   if (event.type === "uploaded" && event.etag) {
     // Thumbnails and photo metadata from the local bytes; media self-throttles and never throws.
     void Promise.resolve()
-      .then(() => handleUploadedFile(event.file, { key: event.key, etag: event.etag!, size: event.size }))
+      .then(() =>
+        handleUploadedFile(event.file, {
+          key: event.key,
+          etag: event.etag!,
+          size: event.size,
+        })
+      )
       .catch(() => undefined)
   }
   if (event.type === "session-expired") sessionEvents.emitExpired()
@@ -63,7 +73,9 @@ if (typeof window !== "undefined") {
 /* -------------------------------------------------------------------------------------------- */
 /* Store access for React                                                                        */
 
-export function useTransfersState<T>(selector: (state: TransfersState) => T): T {
+export function useTransfersState<T>(
+  selector: (state: TransfersState) => T
+): T {
   return useStore(transfersStore, selector)
 }
 

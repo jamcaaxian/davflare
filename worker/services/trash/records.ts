@@ -62,7 +62,11 @@ export function trashIdTime(id: string): number | undefined {
   return Number.isSafeInteger(value) ? value : undefined
 }
 
-export async function writeRecord(env: Env, id: string, record: TrashRecord): Promise<void> {
+export async function writeRecord(
+  env: Env,
+  id: string,
+  record: TrashRecord
+): Promise<void> {
   const customMetadata: Record<string, string> = {
     trash: "1",
     originalKey: encodeURIComponent(record.originalKey),
@@ -87,7 +91,9 @@ function safeDecode(value: string): string | null {
 }
 
 /** The summary stored on v2 record objects, or null for legacy records. */
-export function summaryFromMetadata(meta: Record<string, string> | undefined): TrashSummary | null {
+export function summaryFromMetadata(
+  meta: Record<string, string> | undefined
+): TrashSummary | null {
   if (!meta || meta.trash !== "1") return null
   const originalKey = safeDecode(meta.originalKey ?? "")
   const name = safeDecode(meta.name ?? "")
@@ -106,14 +112,25 @@ export function summaryFromMetadata(meta: Record<string, string> | undefined): T
 export function parseRecord(raw: unknown): TrashRecord | null {
   if (!raw || typeof raw !== "object") return null
   const record = raw as Partial<TrashRecord>
-  if (typeof record.originalKey !== "string" || !record.originalKey || !Array.isArray(record.items)) return null
+  if (
+    typeof record.originalKey !== "string" ||
+    !record.originalKey ||
+    !Array.isArray(record.items)
+  )
+    return null
   const items = record.items.filter(
     (item): item is TrashItem =>
-      !!item && typeof item === "object" && typeof item.source === "string" && typeof item.target === "string"
+      !!item &&
+      typeof item === "object" &&
+      typeof item.source === "string" &&
+      typeof item.target === "string"
   )
   return {
     originalKey: record.originalKey,
-    name: typeof record.name === "string" && record.name ? record.name : record.originalKey.slice(record.originalKey.lastIndexOf("/") + 1),
+    name:
+      typeof record.name === "string" && record.name
+        ? record.name
+        : record.originalKey.slice(record.originalKey.lastIndexOf("/") + 1),
     deletedAt: typeof record.deletedAt === "string" ? record.deletedAt : "",
     size: Number(record.size) || 0,
     virtualDir: record.virtualDir === true,
@@ -136,9 +153,14 @@ export function recordIsDir(record: TrashRecord): boolean | null {
   return record.size === 0 ? null : false
 }
 
-export type ReadRecordResult = { ok: true; record: TrashRecord } | { ok: false; reason: "missing" | "corrupt" }
+export type ReadRecordResult =
+  | { ok: true; record: TrashRecord }
+  | { ok: false; reason: "missing" | "corrupt" }
 
-export async function readRecord(bucket: R2Bucket, id: string): Promise<ReadRecordResult> {
+export async function readRecord(
+  bucket: R2Bucket,
+  id: string
+): Promise<ReadRecordResult> {
   const object = await bucket.get(trashRecordKey(id))
   if (!object) return { ok: false, reason: "missing" }
   let parsed: unknown
@@ -160,7 +182,9 @@ export interface RecordObject {
  * Top level of the trash: record objects (`{id}.json`) and the ids that have a copies folder
  * (`{id}/`). One delimited listing, so trashed files are never enumerated here.
  */
-export async function listTrashTop(bucket: R2Bucket): Promise<{ records: RecordObject[]; folders: Set<string> }> {
+export async function listTrashTop(
+  bucket: R2Bucket
+): Promise<{ records: RecordObject[]; folders: Set<string> }> {
   const records: RecordObject[] = []
   const folders = new Set<string>()
   let cursor: string | undefined
@@ -185,11 +209,19 @@ export async function listTrashTop(bucket: R2Bucket): Promise<{ records: RecordO
 }
 
 /** Every object under a trash prefix (internal keys included), at most `limit`. */
-export async function listTrashObjects(bucket: R2Bucket, prefix: string, limit: number): Promise<R2Object[]> {
+export async function listTrashObjects(
+  bucket: R2Bucket,
+  prefix: string,
+  limit: number
+): Promise<R2Object[]> {
   const objects: R2Object[] = []
   let cursor: string | undefined
   do {
-    const listing = await bucket.list({ prefix, cursor, include: ["customMetadata"] })
+    const listing = await bucket.list({
+      prefix,
+      cursor,
+      include: ["customMetadata"],
+    })
     for (const object of listing.objects) {
       if (objects.length >= limit) return objects
       objects.push(object)

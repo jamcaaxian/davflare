@@ -13,13 +13,17 @@ export function validateName(
   if (!name) return "files.nameEmpty"
   if (name.includes("/")) return "files.nameSlash"
   if (name === "." || name === "..") return "files.nameDots"
-  if (new TextEncoder().encode(name).length > MAX_NAME_BYTES) return "files.nameTooLong"
+  if (new TextEncoder().encode(name).length > MAX_NAME_BYTES)
+    return "files.nameTooLong"
   if (name !== current && taken.has(name)) return "files.nameTaken"
   return null
 }
 
 /** The extension a rename would change (`{ from: ".jpg", to: ".png" }`), or null. */
-export function extensionChange(from: string, to: string): { from: string; to: string } | null {
+export function extensionChange(
+  from: string,
+  to: string
+): { from: string; to: string } | null {
   const before = splitNameExt(from).ext.toLowerCase()
   const after = splitNameExt(to.trim()).ext.toLowerCase()
   if (!before || before === after) return null
@@ -33,7 +37,11 @@ export function stemSelection(name: string, isDir: boolean): [number, number] {
 }
 
 /** "Pasted image 2026-11-07 at 14.03.22.png" */
-export function pastedFileName(base: string, type: string, now = new Date()): string {
+export function pastedFileName(
+  base: string,
+  type: string,
+  now = new Date()
+): string {
   const pad = (value: number) => String(value).padStart(2, "0")
   const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}`
   const ext = type.split("/")[1]?.split("+")[0]?.replace("jpeg", "jpg") || "png"

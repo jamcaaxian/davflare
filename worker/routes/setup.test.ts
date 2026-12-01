@@ -6,8 +6,13 @@ import { DEFAULT_FEATURE_FLAGS } from "@shared/api/config"
 import { checkCredentials, checkHttps, checkSitesHost } from "../services/setup"
 import { call, createToken, ownerBasic, useFreshState } from "../test/helpers"
 
-async function setup(init: { headers?: HeadersInit } = {}, url = "/api/setup"): Promise<SetupResponse> {
-  const res = await call(url, { headers: { Authorization: ownerBasic(), ...init.headers } })
+async function setup(
+  init: { headers?: HeadersInit } = {},
+  url = "/api/setup"
+): Promise<SetupResponse> {
+  const res = await call(url, {
+    headers: { Authorization: ownerBasic(), ...init.headers },
+  })
   expect(res.status).toBe(200)
   expect(res.headers.get("Cache-Control")).toBe("no-store")
   return (await res.json()) as SetupResponse
@@ -18,7 +23,11 @@ function byId(report: SetupResponse) {
 }
 
 async function setFlags(patch: Record<string, boolean>) {
-  const res = await call("/api/config", { method: "PATCH", json: patch, headers: { Authorization: ownerBasic() } })
+  const res = await call("/api/config", {
+    method: "PATCH",
+    json: patch,
+    headers: { Authorization: ownerBasic() },
+  })
   expect(res.status).toBe(200)
 }
 
@@ -28,7 +37,13 @@ describe("GET /api/setup", () => {
   it("is owner only", async () => {
     expect((await call("/api/setup")).status).toBe(401)
     const { key } = await createToken({ name: "ci" })
-    expect((await call("/api/setup", { headers: { Authorization: `Bearer ${key}` } })).status).toBe(401)
+    expect(
+      (
+        await call("/api/setup", {
+          headers: { Authorization: `Bearer ${key}` },
+        })
+      ).status
+    ).toBe(401)
   })
 
   it("reports every check with the legacy envelope plus v2 fields", async () => {
@@ -47,7 +62,10 @@ describe("GET /api/setup", () => {
     expect(checks.credentials.status).toBe("green")
     expect(checks.https.status).toBe("green")
     expect(checks.r2.status).toBe("green")
-    expect(checks.flags).toMatchObject({ status: "green", flags: DEFAULT_FEATURE_FLAGS })
+    expect(checks.flags).toMatchObject({
+      status: "green",
+      flags: DEFAULT_FEATURE_FLAGS,
+    })
     expect(checks.sitesHost.status).toBe("green")
     for (const check of report.checks) {
       expect(check.title.zh && check.title.en).toBeTruthy()
@@ -56,9 +74,13 @@ describe("GET /api/setup", () => {
     expect(report.origin).toBe("https://drive.test")
     expect(report.mcpUrl).toBe("https://drive.test/mcp")
     expect(report.webdavUrl).toBe("https://drive.test/webdav/")
-    expect(JSON.parse(report.mcpJson).mcpServers.davflare.url).toBe("https://drive.test/mcp")
+    expect(JSON.parse(report.mcpJson).mcpServers.davflare.url).toBe(
+      "https://drive.test/mcp"
+    )
     expect(report.sitesHost).toBe("sites.test")
-    expect(report.allApplicableGreen).toBe(report.checks.every((check) => check.status !== "red"))
+    expect(report.allApplicableGreen).toBe(
+      report.checks.every((check) => check.status !== "red")
+    )
   })
 
   it("dispatches WebDAV and MCP probes through the Worker and degrades on missing modules", async () => {
@@ -70,8 +92,12 @@ describe("GET /api/setup", () => {
 
   it("cleans up its probe object and probe token", async () => {
     await setup()
-    expect((await env.BUCKET.list({ prefix: R2_KEYS.setupProbe })).objects).toHaveLength(0)
-    const keys = (await (await call("/api/keys", { headers: { Authorization: ownerBasic() } })).json()) as unknown[]
+    expect(
+      (await env.BUCKET.list({ prefix: R2_KEYS.setupProbe })).objects
+    ).toHaveLength(0)
+    const keys = (await (
+      await call("/api/keys", { headers: { Authorization: ownerBasic() } })
+    ).json()) as unknown[]
     expect(keys).toEqual([])
   })
 
@@ -95,26 +121,67 @@ describe("GET /api/setup", () => {
 
 describe("setup checks", () => {
   it("rates credentials", () => {
-    expect(checkCredentials({ ...env, WEBDAV_USERNAME: "", WEBDAV_PASSWORD: "x" }).status).toBe("red")
-    expect(checkCredentials({ ...env, WEBDAV_USERNAME: "a", WEBDAV_PASSWORD: "short" }).status).toBe("warn")
-    expect(checkCredentials({ ...env, WEBDAV_USERNAME: "a", WEBDAV_PASSWORD: "a-very-long-password" }).status).toBe("green")
+    expect(
+      checkCredentials({ ...env, WEBDAV_USERNAME: "", WEBDAV_PASSWORD: "x" })
+        .status
+    ).toBe("red")
+    expect(
+      checkCredentials({
+        ...env,
+        WEBDAV_USERNAME: "a",
+        WEBDAV_PASSWORD: "short",
+      }).status
+    ).toBe("warn")
+    expect(
+      checkCredentials({
+        ...env,
+        WEBDAV_USERNAME: "a",
+        WEBDAV_PASSWORD: "a-very-long-password",
+      }).status
+    ).toBe("green")
   })
 
   it("rates the transport", () => {
-    expect(checkHttps(new Request("https://drive.example.com/api/setup")).status).toBe("green")
-    expect(checkHttps(new Request("http://127.0.0.1:8787/api/setup")).status).toBe("warn")
-    expect(checkHttps(new Request("http://drive.example.com/api/setup")).status).toBe("red")
+    expect(
+      checkHttps(new Request("https://drive.example.com/api/setup")).status
+    ).toBe("green")
+    expect(
+      checkHttps(new Request("http://127.0.0.1:8787/api/setup")).status
+    ).toBe("warn")
+    expect(
+      checkHttps(new Request("http://drive.example.com/api/setup")).status
+    ).toBe("red")
   })
 
   it("rates SITES_HOST like the legacy check, softer when it is merely missing", () => {
     const request = new Request("https://drive.example.com/api/setup")
     const flags = { ...DEFAULT_FEATURE_FLAGS }
-    expect(checkSitesHost({ ...env, SITES_HOST: "" }, flags, request).status).toBe("warn")
-    expect(checkSitesHost({ ...env, SITES_HOST: "" }, { ...flags, sites: false, imageHost: false }, request).status).toBe(
-      "skipped"
-    )
-    expect(checkSitesHost({ ...env, SITES_HOST: "drive.example.com" }, flags, request).status).toBe("red")
-    expect(checkSitesHost({ ...env, SITES_HOST: "localhost" }, flags, request).status).toBe("red")
-    expect(checkSitesHost({ ...env, SITES_HOST: "sites.example.com" }, flags, request).status).toBe("green")
+    expect(
+      checkSitesHost({ ...env, SITES_HOST: "" }, flags, request).status
+    ).toBe("warn")
+    expect(
+      checkSitesHost(
+        { ...env, SITES_HOST: "" },
+        { ...flags, sites: false, imageHost: false },
+        request
+      ).status
+    ).toBe("skipped")
+    expect(
+      checkSitesHost(
+        { ...env, SITES_HOST: "drive.example.com" },
+        flags,
+        request
+      ).status
+    ).toBe("red")
+    expect(
+      checkSitesHost({ ...env, SITES_HOST: "localhost" }, flags, request).status
+    ).toBe("red")
+    expect(
+      checkSitesHost(
+        { ...env, SITES_HOST: "sites.example.com" },
+        flags,
+        request
+      ).status
+    ).toBe("green")
   })
 })

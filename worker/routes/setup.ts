@@ -16,8 +16,16 @@ setupRoutes.get("/", async (c) => {
   const executionCtx = c.executionCtx as unknown as ExecutionContext
   const dispatch: Dispatch = async (request) => {
     const { default: entry } = await import("../index")
-    return entry.fetch(request as Parameters<typeof entry.fetch>[0], c.env, executionCtx)
+    return entry.fetch(
+      request as Parameters<typeof entry.fetch>[0],
+      c.env,
+      executionCtx
+    )
   }
-  const report = await runSetupChecks({ env: c.env, request: c.req.raw, dispatch })
+  const report = await runSetupChecks({
+    env: c.env,
+    request: c.req.raw,
+    dispatch,
+  })
   return json(report, 200, { "Cache-Control": "no-store" })
 })

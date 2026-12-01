@@ -32,23 +32,36 @@ function distance(height: number, target: number): number {
   return Math.abs(Math.log(height / target))
 }
 
-export function justify(aspects: readonly number[], options: JustifyOptions): JustifiedRow[] {
+export function justify(
+  aspects: readonly number[],
+  options: JustifyOptions
+): JustifiedRow[] {
   const { width, targetHeight, gap } = options
   const minAspect = options.minAspect ?? DEFAULT_MIN_ASPECT
   const maxAspect = options.maxAspect ?? DEFAULT_MAX_ASPECT
   if (width <= 0 || aspects.length === 0) return []
 
   const clamped = aspects.map((aspect) =>
-    Number.isFinite(aspect) && aspect > 0 ? Math.min(maxAspect, Math.max(minAspect, aspect)) : 1
+    Number.isFinite(aspect) && aspect > 0
+      ? Math.min(maxAspect, Math.max(minAspect, aspect))
+      : 1
   )
   const rows: JustifiedRow[] = []
 
-  const pushRow = (start: number, end: number, height: number, fill: boolean) => {
+  const pushRow = (
+    start: number,
+    end: number,
+    height: number,
+    fill: boolean
+  ) => {
     const rowHeight = Math.max(1, Math.round(height))
-    const widths = clamped.slice(start, end).map((aspect) => Math.max(1, Math.round(aspect * height)))
+    const widths = clamped
+      .slice(start, end)
+      .map((aspect) => Math.max(1, Math.round(aspect * height)))
     if (fill) {
       const target = width - gap * (end - start - 1)
-      widths[widths.length - 1]! += target - widths.reduce((total, w) => total + w, 0)
+      widths[widths.length - 1]! +=
+        target - widths.reduce((total, w) => total + w, 0)
     }
     rows.push({ start, end, height: rowHeight, widths })
   }
@@ -65,7 +78,10 @@ export function justify(aspects: readonly number[], options: JustifyOptions): Ju
     }
     if (count > 1) {
       const heightWithout = (width - gap * (count - 2)) / sum
-      if (distance(heightWithout, targetHeight) < distance(heightWith, targetHeight)) {
+      if (
+        distance(heightWithout, targetHeight) <
+        distance(heightWith, targetHeight)
+      ) {
         pushRow(start, i, heightWithout, true)
         start = i
         sum = aspect
@@ -86,7 +102,12 @@ export function justify(aspects: readonly number[], options: JustifyOptions): Ju
 
   if (start < clamped.length) {
     const natural = (width - gap * (clamped.length - start - 1)) / sum
-    pushRow(start, clamped.length, Math.min(targetHeight, natural), natural <= targetHeight)
+    pushRow(
+      start,
+      clamped.length,
+      Math.min(targetHeight, natural),
+      natural <= targetHeight
+    )
   }
   return rows
 }

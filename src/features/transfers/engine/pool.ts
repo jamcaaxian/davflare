@@ -43,7 +43,11 @@ export class RequestPool {
   }
 
   get stats() {
-    return { active: this.active, activeBytes: this.activeBytes, waiting: this.waiters.length }
+    return {
+      active: this.active,
+      activeBytes: this.activeBytes,
+      waiting: this.waiters.length,
+    }
   }
 
   /** Hold admissions (e.g. while offline); in-flight requests are unaffected. */
@@ -56,7 +60,12 @@ export class RequestPool {
   acquire(bytes: number, signal?: AbortSignal): Promise<Release> {
     if (signal?.aborted) return Promise.reject(abortError())
     return new Promise<Release>((resolve, reject) => {
-      const waiter: Waiter = { bytes: Math.max(0, bytes), resolve, reject, signal }
+      const waiter: Waiter = {
+        bytes: Math.max(0, bytes),
+        resolve,
+        reject,
+        signal,
+      }
       if (signal) {
         waiter.onAbort = () => {
           const index = this.waiters.indexOf(waiter)
@@ -79,14 +88,18 @@ export class RequestPool {
   private drain(): void {
     if (this.held) return
     let index = 0
-    while (index < this.waiters.length && this.active < this.limits.maxRequests) {
+    while (
+      index < this.waiters.length &&
+      this.active < this.limits.maxRequests
+    ) {
       const waiter = this.waiters[index]
       if (!this.fits(waiter.bytes)) {
         index++
         continue
       }
       this.waiters.splice(index, 1)
-      if (waiter.signal && waiter.onAbort) waiter.signal.removeEventListener("abort", waiter.onAbort)
+      if (waiter.signal && waiter.onAbort)
+        waiter.signal.removeEventListener("abort", waiter.onAbort)
       this.active++
       this.activeBytes += waiter.bytes
       let released = false

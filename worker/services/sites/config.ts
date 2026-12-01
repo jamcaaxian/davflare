@@ -28,7 +28,10 @@ export function siteConfigKey(slug: string): string {
 
 const configCache = new TtlCache<string, SiteConfig | null>(10_000, 500)
 
-async function readConfig(bucket: R2Bucket, slug: string): Promise<SiteConfig | null> {
+async function readConfig(
+  bucket: R2Bucket,
+  slug: string
+): Promise<SiteConfig | null> {
   const object = await bucket.get(siteConfigKey(slug))
   if (object === null) return null
   try {
@@ -39,7 +42,11 @@ async function readConfig(bucket: R2Bucket, slug: string): Promise<SiteConfig | 
   }
 }
 
-export function loadSiteConfig(bucket: R2Bucket, slug: string, options: { fresh?: boolean } = {}): Promise<SiteConfig | null> {
+export function loadSiteConfig(
+  bucket: R2Bucket,
+  slug: string,
+  options: { fresh?: boolean } = {}
+): Promise<SiteConfig | null> {
   if (options.fresh) {
     return readConfig(bucket, slug).then((config) => {
       configCache.set(slug, config)
@@ -49,14 +56,20 @@ export function loadSiteConfig(bucket: R2Bucket, slug: string, options: { fresh?
   return configCache.getOrLoad(slug, () => readConfig(bucket, slug))
 }
 
-export async function saveSiteConfig(bucket: R2Bucket, config: SiteConfig): Promise<void> {
+export async function saveSiteConfig(
+  bucket: R2Bucket,
+  config: SiteConfig
+): Promise<void> {
   await bucket.put(siteConfigKey(config.slug), JSON.stringify(config), {
     httpMetadata: { contentType: "application/json" },
   })
   configCache.set(config.slug, { ...config })
 }
 
-export async function deleteSiteConfig(bucket: R2Bucket, slug: string): Promise<void> {
+export async function deleteSiteConfig(
+  bucket: R2Bucket,
+  slug: string
+): Promise<void> {
   await bucket.delete(siteConfigKey(slug))
   configCache.set(slug, null)
 }
@@ -66,13 +79,22 @@ export function newCacheEpoch(): string {
 }
 
 /** Versioned assets are edge-cached only for sites with an epoch (rotated on delete/password change). */
-export async function ensureCacheEpoch(bucket: R2Bucket, slug: string): Promise<void> {
+export async function ensureCacheEpoch(
+  bucket: R2Bucket,
+  slug: string
+): Promise<void> {
   const config = await loadSiteConfig(bucket, slug, { fresh: true })
   if (config?.cacheEpoch) return
-  await saveSiteConfig(bucket, { ...(config ?? { slug }), slug, cacheEpoch: newCacheEpoch() })
+  await saveSiteConfig(bucket, {
+    ...(config ?? { slug }),
+    slug,
+    cacheEpoch: newCacheEpoch(),
+  })
 }
 
-export function siteConfigPolicyAt(config: SiteConfig | null | undefined): Date | null {
+export function siteConfigPolicyAt(
+  config: SiteConfig | null | undefined
+): Date | null {
   if (!config?.policyAt) return null
   const time = Date.parse(config.policyAt)
   return Number.isFinite(time) ? new Date(time) : null

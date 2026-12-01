@@ -20,8 +20,14 @@ export default defineConfig({
   // headers), and routes by Host (SITES_HOST, custom site domains). Keep Vite's own CORS middleware
   // out of the way and accept the local test hostnames used by scripts/api-e2e.sh.
   // (`host.docker.internal` is how scripts/litmus.sh reaches the host from its container.)
-  server: { cors: false, allowedHosts: [".test", ".localhost", "host.docker.internal"] },
-  preview: { cors: false, allowedHosts: [".test", ".localhost", "host.docker.internal"] },
+  server: {
+    cors: false,
+    allowedHosts: [".test", ".localhost", "host.docker.internal"],
+  },
+  preview: {
+    cors: false,
+    allowedHosts: [".test", ".localhost", "host.docker.internal"],
+  },
   // Only the SPA is an entry; extension/*.html would otherwise break the dependency scan.
   optimizeDeps: { entries: ["index.html"] },
   environments: {
@@ -37,13 +43,21 @@ export default defineConfig({
             // code, not ~600 kB of React, Base UI and motion — on a slow link that is most of it.
             codeSplitting: {
               groups: [
-                { name: "vendor-react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
+                {
+                  name: "vendor-react",
+                  test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                  priority: 40,
+                },
                 {
                   name: "vendor-motion",
                   test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/,
                   priority: 30,
                 },
-                { name: "vendor-tanstack", test: /[\\/]node_modules[\\/]@tanstack[\\/]/, priority: 30 },
+                {
+                  name: "vendor-tanstack",
+                  test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+                  priority: 30,
+                },
                 {
                   name: "vendor-ui",
                   // Icons stay with the pages that use them (most are only needed by lazy routes).

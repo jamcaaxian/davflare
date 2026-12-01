@@ -8,10 +8,21 @@
  * Every page is captured at desktop 1440×900 and phone 390×844, in light and dark.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright"
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "playwright"
 
 const args = process.argv.slice(2)
 const flag = (name: string) => args.includes(`--${name}`)
@@ -21,7 +32,9 @@ const option = (name: string, fallback: string) => {
 }
 
 const BASE = option("base", "http://localhost:5180")
-const OUT = resolve(option("out", join(process.cwd(), "test-results", "screens")))
+const OUT = resolve(
+  option("out", join(process.cwd(), "test-results", "screens"))
+)
 const ONLY = option("only", "")
   .split(",")
   .map((name) => name.trim())
@@ -34,7 +47,10 @@ function devVars(): Record<string, string> {
         .split("\n")
         .map((line) => line.trim())
         .filter((line) => line && !line.startsWith("#") && line.includes("="))
-        .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)])
+        .map((line) => [
+          line.slice(0, line.indexOf("=")),
+          line.slice(line.indexOf("=") + 1),
+        ])
     )
   } catch {
     return {}
@@ -48,7 +64,11 @@ const PASSWORD = vars.WEBDAV_PASSWORD ?? "password"
 const BUCKET = "davflare-photo"
 
 /** The dev server reloads the Worker when its code changes; retry transient socket errors. */
-async function request(url: string, init?: RequestInit, attempts = 4): Promise<Response> {
+async function request(
+  url: string,
+  init?: RequestInit,
+  attempts = 4
+): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await fetch(url, init)
@@ -70,7 +90,9 @@ async function reachable(url: string) {
 async function ensureServer(): Promise<ChildProcess | null> {
   if (await reachable(`${BASE}/api/health`)) return null
   const port = new URL(BASE).port || "5180"
-  const child = spawn("npx", ["vite", "dev", "--port", port, "--strictPort"], { stdio: "ignore" })
+  const child = spawn("npx", ["vite", "dev", "--port", port, "--strictPort"], {
+    stdio: "ignore",
+  })
   for (let i = 0; i < 120; i++) {
     if (await reachable(`${BASE}/api/health`)) return child
     await new Promise((done) => setTimeout(done, 500))
@@ -85,20 +107,41 @@ async function ensureServer(): Promise<ChildProcess | null> {
 async function login(): Promise<string> {
   const response = await request(`${BASE}/api/auth/login`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json", Origin: BASE },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Origin: BASE,
+    },
     body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
   })
-  if (!response.ok) throw new Error(`login failed: ${response.status} ${await response.text()}`)
+  if (!response.ok)
+    throw new Error(`login failed: ${response.status} ${await response.text()}`)
   const cookie = response.headers.get("set-cookie") ?? ""
   return cookie.split(";")[0]
 }
 
-const DEMO_FOLDERS = ["Photos", "Photos/2024 Kyoto", "Documents", "Projects", "Music", "Videos", "Backups"]
+const DEMO_FOLDERS = [
+  "Photos",
+  "Photos/2024 Kyoto",
+  "Documents",
+  "Projects",
+  "Music",
+  "Videos",
+  "Backups",
+]
 
 const DEMO_FILES: Array<{ path: string; size: number; type: string }> = [
   { path: "Annual report 2025.pdf", size: 2_481_000, type: "application/pdf" },
-  { path: "Budget.xlsx", size: 184_320, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
-  { path: "Pitch deck.pptx", size: 8_730_000, type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+  {
+    path: "Budget.xlsx",
+    size: 184_320,
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  },
+  {
+    path: "Pitch deck.pptx",
+    size: 8_730_000,
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  },
   { path: "Notes.md", size: 6_210, type: "text/markdown" },
   { path: "Sunset over the bay.jpg", size: 4_120_000, type: "image/jpeg" },
   { path: "Weekend trip.mov", size: 48_200_000, type: "video/quicktime" },
@@ -107,8 +150,16 @@ const DEMO_FILES: Array<{ path: string; size: number; type: string }> = [
   { path: "deploy.ts", size: 3_100, type: "text/plain" },
   { path: "Photos/Harbour at dawn.jpg", size: 5_210_000, type: "image/jpeg" },
   { path: "Photos/Portrait.heic", size: 2_900_000, type: "image/heic" },
-  { path: "Documents/Lease agreement.pdf", size: 1_204_000, type: "application/pdf" },
-  { path: "Documents/Resume.docx", size: 96_000, type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  {
+    path: "Documents/Lease agreement.pdf",
+    size: 1_204_000,
+    type: "application/pdf",
+  },
+  {
+    path: "Documents/Resume.docx",
+    size: 96_000,
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  },
 ]
 
 /** Writes straight into the local R2 state shared with `vite dev` (used until /api/upload exists). */
@@ -118,7 +169,18 @@ function putLocal(key: string, size: number, type: string) {
   writeFileSync(file, new Uint8Array(size))
   const result = spawnSync(
     "npx",
-    ["wrangler", "r2", "object", "put", `${BUCKET}/${key}`, "--file", file, "--content-type", type, "--local"],
+    [
+      "wrangler",
+      "r2",
+      "object",
+      "put",
+      `${BUCKET}/${key}`,
+      "--file",
+      file,
+      "--content-type",
+      type,
+      "--local",
+    ],
     { stdio: "pipe", encoding: "utf8" }
   )
   rmSync(dir, { recursive: true, force: true })
@@ -144,14 +206,23 @@ async function seed() {
     const name = slash < 0 ? file.path : file.path.slice(slash + 1)
     if (viaApi) {
       try {
-        const response = await fetch(`${BASE}/api/upload?path=${encodeURIComponent(folder)}&overwrite=1`, {
-          method: "POST",
-          headers: { ...headers, "X-File-Name": encodeURIComponent(name), "Content-Type": file.type },
-          body: new Uint8Array(file.size),
-        })
+        const response = await fetch(
+          `${BASE}/api/upload?path=${encodeURIComponent(folder)}&overwrite=1`,
+          {
+            method: "POST",
+            headers: {
+              ...headers,
+              "X-File-Name": encodeURIComponent(name),
+              "Content-Type": file.type,
+            },
+            body: new Uint8Array(file.size),
+          }
+        )
         if (response.ok) continue
         if (response.status !== 501) {
-          console.warn(`seed ${file.path}: ${response.status} ${await response.text()}`)
+          console.warn(
+            `seed ${file.path}: ${response.status} ${await response.text()}`
+          )
           continue
         }
       } catch {
@@ -165,7 +236,9 @@ async function seed() {
       console.warn(`seed ${file.path}: ${(error as Error).message}`)
     }
   }
-  console.log(`seeded ${DEMO_FOLDERS.length} folders, ${DEMO_FILES.length} files${viaApi ? "" : " (local R2)"}`)
+  console.log(
+    `seeded ${DEMO_FOLDERS.length} folders, ${DEMO_FILES.length} files${viaApi ? "" : " (local R2)"}`
+  )
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -196,7 +269,9 @@ const SHOTS: Shot[] = [
     path: "/files",
     auth: true,
     prepare: async (page) => {
-      await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K")
+      await page.keyboard.press(
+        process.platform === "darwin" ? "Meta+K" : "Control+K"
+      )
       await page.waitForTimeout(250)
     },
   },
@@ -210,7 +285,11 @@ const VIEWPORTS = [
 
 async function signIn(context: BrowserContext) {
   const response = await context.request.post(`${BASE}/api/auth/login`, {
-    headers: { "Content-Type": "application/json", Accept: "application/json", Origin: BASE },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Origin: BASE,
+    },
     data: { username: USERNAME, password: PASSWORD },
   })
   if (!response.ok()) throw new Error(`login failed: ${response.status()}`)
@@ -219,7 +298,9 @@ async function signIn(context: BrowserContext) {
 async function capture(browser: Browser) {
   mkdirSync(OUT, { recursive: true })
   const problems: string[] = []
-  const shots = ONLY.length ? SHOTS.filter((shot) => ONLY.includes(shot.name)) : SHOTS
+  const shots = ONLY.length
+    ? SHOTS.filter((shot) => ONLY.includes(shot.name))
+    : SHOTS
 
   for (const scheme of ["light", "dark"] as const) {
     for (const viewport of VIEWPORTS) {
@@ -243,7 +324,9 @@ async function capture(browser: Browser) {
           if (message.type() === "error" || message.type() === "warning")
             problems.push(`[${where}] ${message.text().split("\n")[0]}`)
         })
-        page.on("pageerror", (error) => problems.push(`[${where}] ${error.message.split("\n")[0]}`))
+        page.on("pageerror", (error) =>
+          problems.push(`[${where}] ${error.message.split("\n")[0]}`)
+        )
         await page.goto(`${BASE}${shot.path}`, { waitUntil: "networkidle" })
         await page.waitForTimeout(400)
         await shot.prepare?.(page)
@@ -260,9 +343,15 @@ async function capture(browser: Browser) {
     const byMessage = new Map<string, string[]>()
     for (const line of problems) {
       const message = line.slice(line.indexOf("] ") + 2)
-      byMessage.set(message, [...(byMessage.get(message) ?? []), line.slice(1, line.indexOf("]"))])
+      byMessage.set(message, [
+        ...(byMessage.get(message) ?? []),
+        line.slice(1, line.indexOf("]")),
+      ])
     }
-    for (const [message, places] of byMessage) console.log(`  ${message}\n    ↳ ${[...new Set(places)].slice(0, 6).join(", ")}`)
+    for (const [message, places] of byMessage)
+      console.log(
+        `  ${message}\n    ↳ ${[...new Set(places)].slice(0, 6).join(", ")}`
+      )
   }
 }
 

@@ -24,16 +24,38 @@ export function maintenanceTasks(): MaintenanceTask[] {
   return [...tasks.values()]
 }
 
-registerMaintenance({ name: "expired-sessions", run: (env) => purgeExpiredSessions(env.BUCKET) })
+registerMaintenance({
+  name: "expired-sessions",
+  run: (env) => purgeExpiredSessions(env.BUCKET),
+})
 
-export async function runScheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+export async function runScheduled(
+  _controller: ScheduledController,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<void> {
   for (const task of maintenanceTasks()) {
     const started = Date.now()
     try {
       const result = await task.run(env, ctx)
-      console.log(JSON.stringify({ level: "info", msg: "maintenance", task: task.name, ms: Date.now() - started, result }))
+      console.log(
+        JSON.stringify({
+          level: "info",
+          msg: "maintenance",
+          task: task.name,
+          ms: Date.now() - started,
+          result,
+        })
+      )
     } catch (error) {
-      console.log(JSON.stringify({ level: "error", msg: "maintenance failed", task: task.name, error: String(error) }))
+      console.log(
+        JSON.stringify({
+          level: "error",
+          msg: "maintenance failed",
+          task: task.name,
+          error: String(error),
+        })
+      )
     }
   }
 }

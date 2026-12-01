@@ -20,8 +20,13 @@ function estimatedColumns(width: number): number {
 
 /** Rows of tiles currently mounted in the photo wall, with their horizontal centres. */
 function mountedPhotoRows(container: HTMLElement): NavRow[] {
-  const rows = new Map<Element, { keys: string[]; centers: number[]; top: number }>()
-  for (const tile of container.querySelectorAll<HTMLElement>("[data-photo-wall] [data-key]")) {
+  const rows = new Map<
+    Element,
+    { keys: string[]; centers: number[]; top: number }
+  >()
+  for (const tile of container.querySelectorAll<HTMLElement>(
+    "[data-photo-wall] [data-key]"
+  )) {
     const parent = tile.parentElement
     if (!parent) continue
     const box = tile.getBoundingClientRect()
@@ -32,23 +37,45 @@ function mountedPhotoRows(container: HTMLElement): NavRow[] {
   }
   return [...rows.values()]
     .sort((a, b) => a.top - b.top)
-    .map((row) => ({ keys: row.keys, centers: row.centers, columns: row.keys.length }))
+    .map((row) => ({
+      keys: row.keys,
+      centers: row.centers,
+      columns: row.keys.length,
+    }))
 }
 
 /**
  * The browser's photo wall: folders as chips on top, then every file in the media feature's
  * justified `PhotoGrid`, wired to the browser's selection, menus, drag and keyboard.
  */
-export function PhotoView({ items, density, selection, focusKey, cut, selecting, navRef, "aria-label": label }: FileViewProps) {
+export function PhotoView({
+  items,
+  density,
+  selection,
+  focusKey,
+  cut,
+  selecting,
+  navRef,
+  "aria-label": label,
+}: FileViewProps) {
   const t = useT()
   const interaction = useItemInteraction()
   const scroller = useScrollContainer()
   const [sizeRef, { width }] = useElementSize<HTMLDivElement>()
   const wallRef = React.useRef<HTMLDivElement | null>(null)
   const pressedKey = React.useRef<string | null>(null)
-  const folders = React.useMemo(() => items.filter((item) => item.isDir), [items])
-  const files = React.useMemo(() => items.filter((item) => !item.isDir), [items])
-  const byKey = React.useMemo(() => new Map(files.map((item) => [item.key, item])), [files])
+  const folders = React.useMemo(
+    () => items.filter((item) => item.isDir),
+    [items]
+  )
+  const files = React.useMemo(
+    () => items.filter((item) => !item.isDir),
+    [items]
+  )
+  const byKey = React.useMemo(
+    () => new Map(files.map((item) => [item.key, item])),
+    [files]
+  )
   const gap = gridMetrics(width, density).columnGap
   const chipColumns = folderColumns(width, density, gap)
 
@@ -62,11 +89,20 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
     navRef.current = {
       get layout() {
         const wall = wallRef.current
-        const photoRows = wall ? mergeMountedRows(fileKeys, mountedPhotoRows(wall), estimatedColumns(width)) : []
+        const photoRows = wall
+          ? mergeMountedRows(
+              fileKeys,
+              mountedPhotoRows(wall),
+              estimatedColumns(width)
+            )
+          : []
         return [...folderRows, ...photoRows]
       },
       scrollToKey(key) {
-        const element = wallRef.current?.parentElement?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
+        const element =
+          wallRef.current?.parentElement?.querySelector<HTMLElement>(
+            `[data-key="${CSS.escape(key)}"]`
+          )
         if (element) {
           element.scrollIntoView({ block: "nearest" })
           return
@@ -75,11 +111,19 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
         const index = fileKeys.indexOf(key)
         const wall = wallRef.current
         if (index < 0 || !wall || !scroller) return
-        const wallTop = wall.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
-        scroller.scrollTop = wallTop + (index / Math.max(1, fileKeys.length)) * wall.offsetHeight - scroller.clientHeight / 2
+        const wallTop =
+          wall.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop
+        scroller.scrollTop =
+          wallTop +
+          (index / Math.max(1, fileKeys.length)) * wall.offsetHeight -
+          scroller.clientHeight / 2
         requestAnimationFrame(() =>
           requestAnimationFrame(() =>
-            wall.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" })
+            wall
+              .querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
+              ?.scrollIntoView({ block: "nearest" })
           )
         )
       },
@@ -106,23 +150,41 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
     return () => observer.disconnect()
   }, [focusKey, files])
 
-  const itemFrom = (target: EventTarget | null): [ListItem, HTMLElement] | null => {
-    const element = (target as HTMLElement | null)?.closest<HTMLElement>("[data-key]")
+  const itemFrom = (
+    target: EventTarget | null
+  ): [ListItem, HTMLElement] | null => {
+    const element = (target as HTMLElement | null)?.closest<HTMLElement>(
+      "[data-key]"
+    )
     const item = element ? byKey.get(element.dataset.key!) : undefined
     return item && element ? [item, element] : null
   }
 
-  const isSelected = React.useCallback((key: string) => selection.has(key), [selection])
+  const isSelected = React.useCallback(
+    (key: string) => selection.has(key),
+    [selection]
+  )
 
   return (
-    <div ref={sizeRef} role="listbox" aria-multiselectable aria-label={label} className="w-full">
+    <div
+      ref={sizeRef}
+      role="listbox"
+      aria-multiselectable
+      aria-label={label}
+      className="w-full"
+    >
       {folders.length ? (
         <section className="mb-6">
-          {files.length ? <SectionHeader>{t("files.sectionFolders")}</SectionHeader> : null}
+          {files.length ? (
+            <SectionHeader>{t("files.sectionFolders")}</SectionHeader>
+          ) : null}
           <div
             role="presentation"
             className="grid"
-            style={{ gridTemplateColumns: `repeat(${chipColumns}, minmax(0, 1fr))`, gap }}
+            style={{
+              gridTemplateColumns: `repeat(${chipColumns}, minmax(0, 1fr))`,
+              gap,
+            }}
           >
             {folders.map((item) => (
               <FolderCard
@@ -139,7 +201,9 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
       ) : null}
       {files.length ? (
         <section>
-          {folders.length ? <SectionHeader>{t("files.sectionPhotos")}</SectionHeader> : null}
+          {folders.length ? (
+            <SectionHeader>{t("files.sectionPhotos")}</SectionHeader>
+          ) : null}
           <div
             ref={wallRef}
             data-photo-wall
@@ -148,12 +212,21 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
               const hit = itemFrom(event.target)
               pressedKey.current = hit ? hit[0].key : null
               // Only a press on a tile may start a drag (empty gaps start a marquee instead).
-              event.currentTarget.draggable = Boolean(hit && interaction?.canDrag)
+              event.currentTarget.draggable = Boolean(
+                hit && interaction?.canDrag
+              )
             }}
             onDoubleClick={(event) => {
               const hit = itemFrom(event.target)
               // Touch opens on a single tap already.
-              if (!hit || !interaction?.canDrag || event.metaKey || event.ctrlKey || event.shiftKey) return
+              if (
+                !hit ||
+                !interaction?.canDrag ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey
+              )
+                return
               interaction.open(hit[0], hit[1])
             }}
             onFocusCapture={(event) => {
@@ -161,7 +234,9 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
               if (hit) interaction?.onFocus(hit[0])
             }}
             onDragStart={(event) => {
-              const item = pressedKey.current ? byKey.get(pressedKey.current) : undefined
+              const item = pressedKey.current
+                ? byKey.get(pressedKey.current)
+                : undefined
               if (!item || !interaction) {
                 event.preventDefault()
                 return
@@ -194,7 +269,11 @@ export function PhotoView({ items, density, selection, focusKey, cut, selecting,
 }
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
-  return <h3 className="px-1 pb-2.5 text-[0.8125rem] font-medium text-muted-foreground">{children}</h3>
+  return (
+    <h3 className="px-1 pb-2.5 text-[0.8125rem] font-medium text-muted-foreground">
+      {children}
+    </h3>
+  )
 }
 
 /** Selection check drawn over a photo tile (a span: tiles are buttons and cannot nest one). */
@@ -211,7 +290,12 @@ function PhotoCheck({
 }) {
   return (
     <>
-      {cut ? <span aria-hidden className="pointer-events-none absolute inset-0 bg-background/55" /> : null}
+      {cut ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-background/55"
+        />
+      ) : null}
       <span
         aria-hidden
         data-no-long-press

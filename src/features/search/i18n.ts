@@ -3,7 +3,10 @@ import { defineMessages } from "@/lib/i18n/core"
 export const searchMessages = defineMessages({
   files: { zh: "文件", en: "Files" },
   groupFiles: { zh: "文件", en: "Files" },
-  seeAll: { zh: "查看「{query}」的全部结果", en: "See all results for “{query}”" },
+  seeAll: {
+    zh: "查看「{query}」的全部结果",
+    en: "See all results for “{query}”",
+  },
   title: { zh: "搜索", en: "Search" },
   resultsFor: { zh: "“{query}” 的搜索结果", en: "Results for “{query}”" },
   placeholder: { zh: "搜索文件名", en: "Search file names" },
@@ -25,11 +28,17 @@ export const searchMessages = defineMessages({
     zh: "换个关键词试试，或者在全部文件中搜索。",
     en: "Try another word, or search all files.",
   },
-  noFilteredResults: { zh: "这个类别里没有结果。", en: "Nothing in this category." },
+  noFilteredResults: {
+    zh: "这个类别里没有结果。",
+    en: "Nothing in this category.",
+  },
   searching: { zh: "正在搜索…", en: "Searching…" },
   searchEverywhere: { zh: "在全部文件中搜索", en: "Search all files" },
   errorTitle: { zh: "搜索没有完成", en: "Search didn't finish" },
-  errorDescription: { zh: "连接出了点问题，再试一次。", en: "Something went wrong — try again." },
+  errorDescription: {
+    zh: "连接出了点问题，再试一次。",
+    en: "Something went wrong — try again.",
+  },
   folder: { zh: "文件夹", en: "Folder" },
   loadingMore: { zh: "正在加载更多结果…", en: "Loading more results…" },
   endOfResults: { zh: "已经是全部结果了", en: "That's everything" },
@@ -38,6 +47,7 @@ export const searchMessages = defineMessages({
   inRoot: { zh: "全部文件", en: "All files" },
   resultCount: {
     zh: ({ count, more }) => `${count}${more ? "+" : ""} 个结果`,
-    en: ({ count, more }) => `${count}${more ? "+" : ""} ${Number(count) === 1 && !more ? "result" : "results"}`,
+    en: ({ count, more }) =>
+      `${count}${more ? "+" : ""} ${Number(count) === 1 && !more ? "result" : "results"}`,
   },
 })

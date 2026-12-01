@@ -13,7 +13,10 @@ export type NameDialogPayload =
   | { mode: "rename"; item: ListItem; nonce: number }
 
 export const nameDialog = createDialogStore<NameDialogPayload>()
-export const textFileDialog = createDialogStore<{ folder: string; nonce: number }>()
+export const textFileDialog = createDialogStore<{
+  folder: string
+  nonce: number
+}>()
 export const folderPickerDialog = createDialogStore<{
   mode: "move" | "copy"
   items: readonly ListItem[]
@@ -21,7 +24,10 @@ export const folderPickerDialog = createDialogStore<{
   from: string
   nonce: number
 }>()
-export const deleteDialog = createDialogStore<{ items: readonly ListItem[]; nonce: number }>()
+export const deleteDialog = createDialogStore<{
+  items: readonly ListItem[]
+  nonce: number
+}>()
 
 export function openNewFolderDialog(folder: string) {
   nameDialog.open({ mode: "new-folder", folder, nonce: next() })

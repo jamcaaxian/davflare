@@ -36,7 +36,10 @@ export function formatGps(lat: number, lng: number): string {
 }
 
 /** 12_192_768 px → "12.2 MP"; small images get no megapixel label. */
-export function formatMegapixels(width: number, height: number): string | undefined {
+export function formatMegapixels(
+  width: number,
+  height: number
+): string | undefined {
   const mp = (width * height) / 1_000_000
   if (mp < 0.1) return undefined
   return `${mp >= 10 ? Math.round(mp) : trimNumber(mp)} MP`
@@ -47,7 +50,11 @@ export function formatMegapixels(width: number, height: number): string | undefi
  * into display values. The index fills gaps (it is what the grid already knows); the file header
  * wins when both have a value because it is the source of truth.
  */
-export function photoDetails(raw: RawExif | null, header: PixelSize | null, indexed?: MediaInfo): PhotoDetails {
+export function photoDetails(
+  raw: RawExif | null,
+  header: PixelSize | null,
+  indexed?: MediaInfo
+): PhotoDetails {
   const meta = exifToMeta(raw)
   const details: PhotoDetails = {}
   if (meta.camera) details.camera = meta.camera
@@ -68,18 +75,30 @@ export function photoDetails(raw: RawExif | null, header: PixelSize | null, inde
     const offset = /([+-]\d{2}:\d{2}|Z)$/.exec(taken)?.[1]
     if (offset && offset !== "Z") details.offset = offset
   }
-  const size = header ? orientedSize(header, raw?.Orientation) : indexed && indexed.w > 0 ? { width: indexed.w, height: indexed.h } : null
+  const size = header
+    ? orientedSize(header, raw?.Orientation)
+    : indexed && indexed.w > 0
+      ? { width: indexed.w, height: indexed.h }
+      : null
   if (size) {
     details.width = size.width
     details.height = size.height
     const mp = formatMegapixels(size.width, size.height)
     if (mp) details.megapixels = mp
   }
-  if (meta.gps) details.gps = { ...meta.gps, text: formatGps(meta.gps.lat, meta.gps.lng) }
+  if (meta.gps)
+    details.gps = { ...meta.gps, text: formatGps(meta.gps.lat, meta.gps.lng) }
   return details
 }
 
 /** Whether there is anything worth a "camera" section. */
 export function hasCameraDetails(details: PhotoDetails): boolean {
-  return Boolean(details.camera || details.lens || details.aperture || details.shutter || details.iso || details.focalLength)
+  return Boolean(
+    details.camera ||
+    details.lens ||
+    details.aperture ||
+    details.shutter ||
+    details.iso ||
+    details.focalLength
+  )
 }

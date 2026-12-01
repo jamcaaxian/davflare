@@ -29,13 +29,26 @@ export function gridMetrics(width: number, density: Density): GridMetrics {
   const min = density === "compact" ? 124 : 164
   const columnGap = density === "compact" ? 6 : 12
   const rowGap = density === "compact" ? 6 : 14
-  const columns = Math.max(2, Math.floor((width + columnGap) / (min + columnGap)))
+  const columns = Math.max(
+    2,
+    Math.floor((width + columnGap) / (min + columnGap))
+  )
   const cell = width > 0 ? (width - columnGap * (columns - 1)) / columns : min
-  return { columns, cell, columnGap, rowGap, rowHeight: Math.round(cell + CARD_CHROME + rowGap) }
+  return {
+    columns,
+    cell,
+    columnGap,
+    rowGap,
+    rowHeight: Math.round(cell + CARD_CHROME + rowGap),
+  }
 }
 
 /** Folder chips are wider and short: names matter more than pictures. */
-export function folderColumns(width: number, density: Density, gap: number): number {
+export function folderColumns(
+  width: number,
+  density: Density,
+  gap: number
+): number {
   const min = density === "compact" ? 176 : 212
   return Math.max(2, Math.floor((width + gap) / (min + gap)))
 }
@@ -47,12 +60,17 @@ type GridRow =
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const rows: T[][] = []
-  for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size))
+  for (let i = 0; i < items.length; i += size)
+    rows.push(items.slice(i, i + size))
   return rows
 }
 
 /** Folders first as compact chips, then files as tiles; headers only when both are present. */
-export function buildGridRows(items: readonly ListItem[], width: number, density: Density): GridRow[] {
+export function buildGridRows(
+  items: readonly ListItem[],
+  width: number,
+  density: Density
+): GridRow[] {
   const metrics = gridMetrics(width, density)
   const folders = items.filter((item) => item.isDir)
   const files = items.filter((item) => !item.isDir)
@@ -60,26 +78,43 @@ export function buildGridRows(items: readonly ListItem[], width: number, density
   const rows: GridRow[] = []
   if (folders.length) {
     const columns = folderColumns(width, density, metrics.columnGap)
-    if (both) rows.push({ kind: "header", label: "folders", height: HEADER_HEIGHT })
+    if (both)
+      rows.push({ kind: "header", label: "folders", height: HEADER_HEIGHT })
     for (const group of chunk(folders, columns))
-      rows.push({ kind: "folders", items: group, height: FOLDER_HEIGHT + metrics.columnGap, columns })
+      rows.push({
+        kind: "folders",
+        items: group,
+        height: FOLDER_HEIGHT + metrics.columnGap,
+        columns,
+      })
   }
   if (files.length) {
-    if (both) rows.push({ kind: "header", label: "files", height: HEADER_HEIGHT + 8 })
+    if (both)
+      rows.push({ kind: "header", label: "files", height: HEADER_HEIGHT + 8 })
     for (const group of chunk(files, metrics.columns))
-      rows.push({ kind: "files", items: group, height: metrics.rowHeight, columns: metrics.columns })
+      rows.push({
+        kind: "files",
+        items: group,
+        height: metrics.rowHeight,
+        columns: metrics.columns,
+      })
   }
   return rows
 }
 
 /** Offset of `element` from the top of the scroll container's content. */
-export function useScrollMargin(element: HTMLElement | null, scroller: HTMLElement | null) {
+export function useScrollMargin(
+  element: HTMLElement | null,
+  scroller: HTMLElement | null
+) {
   const [margin, setMargin] = React.useState(0)
   React.useLayoutEffect(() => {
     if (!element || !scroller) return
     const measure = () => {
       const next = Math.round(
-        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+        element.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop
       )
       setMargin((previous) => (previous === next ? previous : next))
     }
@@ -107,7 +142,16 @@ export interface FileViewProps {
 }
 
 /** Virtualised, responsive grid: only visible rows are mounted, at any folder size. */
-export function FileGrid({ items, density, selection, focusKey, cut, selecting, navRef, "aria-label": label }: FileViewProps) {
+export function FileGrid({
+  items,
+  density,
+  selection,
+  focusKey,
+  cut,
+  selecting,
+  navRef,
+  "aria-label": label,
+}: FileViewProps) {
   const t = useT()
   const scroller = useScrollContainer()
   const [sizeRef, { width }] = useElementSize<HTMLDivElement>()
@@ -120,7 +164,10 @@ export function FileGrid({ items, density, selection, focusKey, cut, selecting, 
     [sizeRef]
   )
   const metrics = gridMetrics(width, density)
-  const rows = React.useMemo(() => buildGridRows(items, width, density), [items, width, density])
+  const rows = React.useMemo(
+    () => buildGridRows(items, width, density),
+    [items, width, density]
+  )
   const scrollMargin = useScrollMargin(element, scroller)
 
   const virtualizer = useVirtualizer({
@@ -138,13 +185,21 @@ export function FileGrid({ items, density, selection, focusKey, cut, selecting, 
   React.useEffect(() => {
     navRef.current = {
       layout: rows.flatMap((row) =>
-        row.kind === "header" ? [] : [{ keys: row.items.map((item) => item.key), columns: row.columns }]
+        row.kind === "header"
+          ? []
+          : [{ keys: row.items.map((item) => item.key), columns: row.columns }]
       ),
       scrollToKey: (key) => {
-        const index = rows.findIndex((row) => row.kind !== "header" && row.items.some((item) => item.key === key))
+        const index = rows.findIndex(
+          (row) =>
+            row.kind !== "header" && row.items.some((item) => item.key === key)
+        )
         if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
       },
-      pageRows: Math.max(1, Math.floor((scroller?.clientHeight ?? 600) / metrics.rowHeight)),
+      pageRows: Math.max(
+        1,
+        Math.floor((scroller?.clientHeight ?? 600) / metrics.rowHeight)
+      ),
     }
   }, [navRef, rows, virtualizer, scroller, metrics.rowHeight])
 
@@ -171,7 +226,9 @@ export function FileGrid({ items, density, selection, focusKey, cut, selecting, 
                   className="absolute inset-x-0 top-0 flex items-end px-1 pb-2.5 text-[0.8125rem] font-medium text-muted-foreground"
                   style={{ ...style, height: row.height }}
                 >
-                  {row.label === "folders" ? t("files.sectionFolders") : t("files.sectionFiles")}
+                  {row.label === "folders"
+                    ? t("files.sectionFolders")
+                    : t("files.sectionFiles")}
                 </div>
               )
             }

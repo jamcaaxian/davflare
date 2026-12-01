@@ -13,7 +13,12 @@ export interface CollectedFiles {
 }
 
 /** Operating-system clutter that never belongs in a drive. */
-const IGNORED_NAMES = new Set([".DS_Store", "Thumbs.db", "desktop.ini", ".localized"])
+const IGNORED_NAMES = new Set([
+  ".DS_Store",
+  "Thumbs.db",
+  "desktop.ini",
+  ".localized",
+])
 
 export function isIgnoredName(name: string): boolean {
   return IGNORED_NAMES.has(name) || name.startsWith("._")
@@ -24,9 +29,15 @@ export interface DropEntry {
   name: string
   isFile: boolean
   isDirectory: boolean
-  file?: (success: (file: File) => void, failure?: (error: unknown) => void) => void
+  file?: (
+    success: (file: File) => void,
+    failure?: (error: unknown) => void
+  ) => void
   createReader?: () => {
-    readEntries: (success: (entries: DropEntry[]) => void, failure?: (error: unknown) => void) => void
+    readEntries: (
+      success: (entries: DropEntry[]) => void,
+      failure?: (error: unknown) => void
+    ) => void
   }
 }
 
@@ -36,7 +47,9 @@ export function isExternalFileDrag(dataTransfer: DataTransfer | null): boolean {
   return Array.from(dataTransfer.types).includes("Files")
 }
 
-export function snapshotDrop(dataTransfer: DataTransfer): () => Promise<CollectedFiles> {
+export function snapshotDrop(
+  dataTransfer: DataTransfer
+): () => Promise<CollectedFiles> {
   const entries: DropEntry[] = []
   const loose: File[] = []
   for (const item of Array.from(dataTransfer.items ?? [])) {
@@ -49,7 +62,8 @@ export function snapshotDrop(dataTransfer: DataTransfer): () => Promise<Collecte
       if (file) loose.push(file)
     }
   }
-  if (entries.length === 0 && loose.length === 0) loose.push(...Array.from(dataTransfer.files ?? []))
+  if (entries.length === 0 && loose.length === 0)
+    loose.push(...Array.from(dataTransfer.files ?? []))
   return () => collectEntries(entries, loose)
 }
 
@@ -66,7 +80,9 @@ async function readDirectory(entry: DropEntry): Promise<DropEntry[]> {
   const all: DropEntry[] = []
   // readEntries returns batches (≈100 in Chrome) until an empty one.
   for (;;) {
-    const batch = await new Promise<DropEntry[]>((resolve, reject) => reader.readEntries(resolve, reject))
+    const batch = await new Promise<DropEntry[]>((resolve, reject) =>
+      reader.readEntries(resolve, reject)
+    )
     if (batch.length === 0) return all
     all.push(...batch)
   }
@@ -76,7 +92,11 @@ export async function collectEntries(
   entries: readonly DropEntry[],
   loose: readonly File[] = []
 ): Promise<CollectedFiles> {
-  const result: CollectedFiles = { files: [], relativePaths: [], directories: [] }
+  const result: CollectedFiles = {
+    files: [],
+    relativePaths: [],
+    directories: [],
+  }
   for (const file of loose) {
     if (isIgnoredName(file.name)) continue
     result.files.push(file)
@@ -98,7 +118,8 @@ export async function collectEntries(
     if (entry.isDirectory) {
       const path = `${prefix}${entry.name}`
       result.directories.push(path)
-      for (const child of await readDirectory(entry)) await walk(child, `${path}/`)
+      for (const child of await readDirectory(entry))
+        await walk(child, `${path}/`)
     }
   }
 
@@ -111,7 +132,8 @@ export function emptyDirectories(collected: CollectedFiles): string[] {
   const filled = new Set<string>()
   for (const path of collected.relativePaths) {
     const parts = path.split("/")
-    for (let i = 1; i < parts.length; i++) filled.add(parts.slice(0, i).join("/"))
+    for (let i = 1; i < parts.length; i++)
+      filled.add(parts.slice(0, i).join("/"))
   }
   return collected.directories.filter((directory) => !filled.has(directory))
 }

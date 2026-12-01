@@ -26,7 +26,12 @@ export const SUPPORTED_METHODS = [
 ] as const
 
 /** Methods a read-only principal (public read, read-only token) may use. OPTIONS never needs auth. */
-export const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "PROPFIND", "OPTIONS"])
+export const READ_METHODS: ReadonlySet<string> = new Set([
+  "GET",
+  "HEAD",
+  "PROPFIND",
+  "OPTIONS",
+])
 
 /** Realm kept from the legacy server so clients do not re-prompt for saved credentials. */
 export const BASIC_REALM = 'Basic realm="WebDAV"'
@@ -56,10 +61,15 @@ export function resourceHref(key: string, isCollection: boolean): string {
 }
 
 /** `/webdav/…` path → raw key, or null when the path is not under the mount or has `..` segments. */
-export function keyFromDavPath(pathname: string): { key: string; trailingSlash: boolean } | null {
+export function keyFromDavPath(
+  pathname: string
+): { key: string; trailingSlash: boolean } | null {
   const parsed = keyFromUrlPath(pathname, DAV_MOUNT)
   if (!parsed) return null
-  if (parsed.key.split("/").some((segment) => segment === "." || segment === "..")) return null
+  if (
+    parsed.key.split("/").some((segment) => segment === "." || segment === "..")
+  )
+    return null
   return parsed
 }
 
@@ -67,7 +77,10 @@ export function keyFromDavPath(pathname: string): { key: string; trailingSlash: 
  * Destination header → key. It must point at this server (same origin) under `/webdav`.
  * Returns null for anything else (legacy answered 400).
  */
-export function parseDestination(header: string, requestUrl: URL): string | null {
+export function parseDestination(
+  header: string,
+  requestUrl: URL
+): string | null {
   try {
     const destination = new URL(header, requestUrl)
     if (destination.origin !== requestUrl.origin) return null
@@ -77,13 +90,21 @@ export function parseDestination(header: string, requestUrl: URL): string | null
   }
 }
 
-export function createdResponse(key: string, isCollection: boolean, headers?: HeadersInit): Response {
+export function createdResponse(
+  key: string,
+  isCollection: boolean,
+  headers?: HeadersInit
+): Response {
   const h = new Headers(headers)
   h.set("Location", resourceHref(key, isCollection))
   return new Response("", { status: 201, headers: h })
 }
 
-export function xmlResponse(body: string, status: number, headers?: HeadersInit): Response {
+export function xmlResponse(
+  body: string,
+  status: number,
+  headers?: HeadersInit
+): Response {
   const h = new Headers(headers)
   h.set("Content-Type", "application/xml; charset=utf-8")
   return new Response(body, { status, headers: h })
@@ -96,7 +117,11 @@ export function methodNotAllowed(): HttpError {
 }
 
 /** Legacy plain-text status bodies ("Not Found", "Conflict", …). */
-export function davError(status: number, message: string, headers?: HeadersInit): HttpError {
+export function davError(
+  status: number,
+  message: string,
+  headers?: HeadersInit
+): HttpError {
   return new HttpError(status, `webdav_${status}`, message, { headers })
 }
 

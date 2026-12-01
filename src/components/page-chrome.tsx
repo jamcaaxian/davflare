@@ -19,14 +19,22 @@ interface PageChromeState {
 
 const PageChromeContext = React.createContext<PageChromeState | null>(null)
 
-export function PageChromeProvider({ children }: { children: React.ReactNode }) {
+export function PageChromeProvider({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   const [breadcrumb, setBreadcrumb] = React.useState<HTMLElement | null>(null)
   const [actions, setActions] = React.useState<HTMLElement | null>(null)
   const value = React.useMemo(
     () => ({ breadcrumb, actions, setBreadcrumb, setActions }),
     [breadcrumb, actions]
   )
-  return <PageChromeContext.Provider value={value}>{children}</PageChromeContext.Provider>
+  return (
+    <PageChromeContext.Provider value={value}>
+      {children}
+    </PageChromeContext.Provider>
+  )
 }
 
 function useChrome() {

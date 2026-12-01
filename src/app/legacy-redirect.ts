@@ -25,7 +25,9 @@ function folderPath(rawPath: string, decode: boolean): string {
   const segments = rawPath
     .split("/")
     .filter(Boolean)
-    .map((segment) => encodeURIComponent(decode ? safeDecode(segment) : segment))
+    .map((segment) =>
+      encodeURIComponent(decode ? safeDecode(segment) : segment)
+    )
   return segments.length ? `/files/${segments.join("/")}` : "/files"
 }
 
@@ -51,7 +53,8 @@ export function legacyRedirectTarget(location: {
     const page = LEGACY_PAGES[raw]
     return withQuery(page ?? folderPath(raw, true))
   }
-  if (queryPath) return withQuery(folderPath(queryPath.replace(/^\/+/, ""), false))
+  if (queryPath)
+    return withQuery(folderPath(queryPath.replace(/^\/+/, ""), false))
   return null
 }
 

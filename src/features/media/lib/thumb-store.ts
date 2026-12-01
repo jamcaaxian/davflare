@@ -10,7 +10,8 @@ import type { MediaInfo } from "@shared/api/photos"
  *   failed      a transient error; retried after a pause
  * Plus aspect ratios learned from loaded thumbnails, so layouts settle before the index has them.
  */
-export type ThumbStatus = "unknown" | "pending" | "ready" | "unsupported" | "failed"
+export type ThumbStatus =
+  "unknown" | "pending" | "ready" | "unsupported" | "failed"
 
 export interface ThumbEntry {
   status: ThumbStatus
@@ -45,7 +46,10 @@ const noop = () => () => undefined
 
 export function useThumb(etag: string | null): ThumbEntry {
   return React.useSyncExternalStore(
-    React.useCallback((listener: () => void) => (etag ? subscribe(etag, listener) : noop()), [etag]),
+    React.useCallback(
+      (listener: () => void) => (etag ? subscribe(etag, listener) : noop()),
+      [etag]
+    ),
     () => (etag ? getThumb(etag) : UNKNOWN),
     () => UNKNOWN
   )
@@ -92,7 +96,8 @@ export function learnAspect(etag: string, width: number, height: number): void {
   if (notifyScheduled) return
   notifyScheduled = true
   // Batch a burst of loads into one relayout.
-  if (typeof requestAnimationFrame === "function") requestAnimationFrame(notifyAspects)
+  if (typeof requestAnimationFrame === "function")
+    requestAnimationFrame(notifyAspects)
   else setTimeout(notifyAspects, 16)
 }
 
@@ -110,7 +115,8 @@ export function learnMedia(etag: string, info: MediaInfo): void {
   learnAspect(etag, info.w, info.h)
   if (notifyScheduled) return
   notifyScheduled = true
-  if (typeof requestAnimationFrame === "function") requestAnimationFrame(notifyAspects)
+  if (typeof requestAnimationFrame === "function")
+    requestAnimationFrame(notifyAspects)
   else setTimeout(notifyAspects, 16)
 }
 

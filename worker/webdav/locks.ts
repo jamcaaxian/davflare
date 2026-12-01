@@ -53,9 +53,13 @@ export const SUPPORTED_LOCK_XML = [
 
 // —— lock records ———————————————————————————————————————————————————————————
 
-function normalizeLock(raw: Partial<LockDetails> & { token: string }, now = Date.now()): LockDetails | null {
+function normalizeLock(
+  raw: Partial<LockDetails> & { token: string },
+  now = Date.now()
+): LockDetails | null {
   let expiresAt = Number(raw.expiresAt ?? 0)
-  if (!Number.isFinite(expiresAt) || expiresAt <= 0) expiresAt = now + DEFAULT_LOCK_TIMEOUT * 1000
+  if (!Number.isFinite(expiresAt) || expiresAt <= 0)
+    expiresAt = now + DEFAULT_LOCK_TIMEOUT * 1000
   if (expiresAt <= now) return null
   return {
     token: raw.token,
@@ -69,7 +73,9 @@ function normalizeLock(raw: Partial<LockDetails> & { token: string }, now = Date
 }
 
 /** Active locks stored on an object (records first, legacy single-lock fields as fallback). */
-export function readLocks(meta: Record<string, string> | undefined): LockDetails[] {
+export function readLocks(
+  meta: Record<string, string> | undefined
+): LockDetails[] {
   const records = meta?.[LOCK_RECORDS_KEY]
   if (records !== undefined) {
     try {
@@ -79,7 +85,9 @@ export function readLocks(meta: Record<string, string> | undefined): LockDetails
           if (!entry || typeof entry !== "object") return []
           const candidate = entry as Partial<LockDetails>
           if (typeof candidate.token !== "string") return []
-          const lock = normalizeLock(candidate as Partial<LockDetails> & { token: string })
+          const lock = normalizeLock(
+            candidate as Partial<LockDetails> & { token: string }
+          )
           return lock ? [lock] : []
         })
       }
@@ -101,20 +109,27 @@ export function readLocks(meta: Record<string, string> | undefined): LockDetails
   return lock ? [lock] : []
 }
 
-export function stripLocks(meta: Record<string, string> | undefined): Record<string, string> {
+export function stripLocks(
+  meta: Record<string, string> | undefined
+): Record<string, string> {
   const result = { ...meta }
   for (const key of LOCK_METADATA_KEYS) delete result[key]
   return result
 }
 
-export function withLocks(meta: Record<string, string> | undefined, locks: readonly LockDetails[]): Record<string, string> {
+export function withLocks(
+  meta: Record<string, string> | undefined,
+  locks: readonly LockDetails[]
+): Record<string, string> {
   const result = stripLocks(meta)
   if (locks.length > 0) result[LOCK_RECORDS_KEY] = JSON.stringify(locks)
   return result
 }
 
 /** Metadata to carry across a body rewrite: everything, with active locks normalised and expired ones dropped. */
-export function preservedMetadata(meta: Record<string, string> | undefined): Record<string, string> {
+export function preservedMetadata(
+  meta: Record<string, string> | undefined
+): Record<string, string> {
   return withLocks(meta, readLocks(meta))
 }
 
@@ -127,7 +142,10 @@ export function lockDiscoveryXml(locks: readonly LockDetails[]): string {
     .join("")
 }
 
-export function parseTimeout(header: string | null, now = Date.now()): { timeout: string; expiresAt: number } {
+export function parseTimeout(
+  header: string | null,
+  now = Date.now()
+): { timeout: string; expiresAt: number } {
   if (header !== null) {
     for (const item of header.split(",").map((value) => value.trim())) {
       if (item.toLowerCase() === "infinite") {
@@ -140,10 +158,16 @@ export function parseTimeout(header: string | null, now = Date.now()): { timeout
       }
     }
   }
-  return { timeout: `Second-${DEFAULT_LOCK_TIMEOUT}`, expiresAt: now + DEFAULT_LOCK_TIMEOUT * 1000 }
+  return {
+    timeout: `Second-${DEFAULT_LOCK_TIMEOUT}`,
+    expiresAt: now + DEFAULT_LOCK_TIMEOUT * 1000,
+  }
 }
 
-export function determineLockDepth(isCollection: boolean, depthHeader: LockDepth | null): LockDepth {
+export function determineLockDepth(
+  isCollection: boolean,
+  depthHeader: LockDepth | null
+): LockDepth {
   if (isCollection) return depthHeader ?? "infinity"
   return depthHeader === "infinity" ? "infinity" : "0"
 }
@@ -156,7 +180,10 @@ export function normalizeLockToken(raw: string): string {
 }
 
 export function extractLockOwner(body: string): string | undefined {
-  const owner = /<(?:[A-Za-z_][\w.-]*:)?owner(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?owner>/i.exec(body)?.[1]
+  const owner =
+    /<(?:[A-Za-z_][\w.-]*:)?owner(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?owner>/i.exec(
+      body
+    )?.[1]
   const trimmed = owner?.trim()
   return trimmed ? trimmed : undefined
 }
@@ -172,7 +199,9 @@ export function isProtectedProperty(localName: string): boolean {
 
 // —— If header ——————————————————————————————————————————————————————————————
 
-export type IfCondition = { not: boolean; kind: "token"; value: string } | { not: boolean; kind: "etag"; value: string }
+export type IfCondition =
+  | { not: boolean; kind: "token"; value: string }
+  | { not: boolean; kind: "etag"; value: string }
 
 export interface IfList {
   /** Resource tag (absolute URL or path), or null for an untagged list. */
@@ -194,7 +223,9 @@ export function parseIfHeader(value: string): ParsedIf | null {
   const input = value.trim()
   if (input === "") return { lists: [], bareTokens: [] }
   if (!input.includes("(")) {
-    const tokens = [...input.matchAll(/<([^>]*)>/g)].map((match) => match[1]!.trim())
+    const tokens = [...input.matchAll(/<([^>]*)>/g)].map((match) =>
+      match[1]!.trim()
+    )
     const rest = input.replace(/<[^>]*>/g, "").trim()
     if (tokens.length === 0 || rest !== "") return null
     return { lists: [], bareTokens: tokens }
@@ -270,7 +301,10 @@ export function parseIfHeader(value: string): ParsedIf | null {
 }
 
 /** Lock tokens the client presented (If header state tokens + Lock-Token), normalised. */
-export function submittedTokens(request: Request, parsed: ParsedIf | null): Set<string> {
+export function submittedTokens(
+  request: Request,
+  parsed: ParsedIf | null
+): Set<string> {
   const tokens = new Set<string>()
   const direct = request.headers.get("Lock-Token")
   if (direct) tokens.add(normalizeLockToken(direct))
@@ -278,7 +312,8 @@ export function submittedTokens(request: Request, parsed: ParsedIf | null): Set<
     for (const token of parsed.bareTokens) tokens.add(normalizeLockToken(token))
     for (const list of parsed.lists) {
       for (const condition of list.conditions) {
-        if (condition.kind === "token") tokens.add(normalizeLockToken(condition.value))
+        if (condition.kind === "token")
+          tokens.add(normalizeLockToken(condition.value))
       }
     }
   }
@@ -300,13 +335,20 @@ export interface LockState {
   inherited: Array<{ key: string; locks: LockDetails[] }>
 }
 
-export async function loadLockState(storage: Storage, key: string): Promise<LockState> {
+export async function loadLockState(
+  storage: Storage,
+  key: string
+): Promise<LockState> {
   if (key === "") return { key, object: null, own: [], inherited: [] }
   const ancestors = ancestorKeys(key)
-  const objects = await mapLimit([...ancestors, key], 6, (candidate) => storage.head(candidate))
+  const objects = await mapLimit([...ancestors, key], 6, (candidate) =>
+    storage.head(candidate)
+  )
   const object = objects[objects.length - 1] ?? null
   const inherited = ancestors.flatMap((ancestor, index) => {
-    const locks = readLocks(objects[index]?.customMetadata).filter((lock) => lock.depth === "infinity")
+    const locks = readLocks(objects[index]?.customMetadata).filter(
+      (lock) => lock.depth === "infinity"
+    )
     return locks.length > 0 ? [{ key: ancestor, locks }] : []
   })
   return { key, object, own: readLocks(object?.customMetadata), inherited }
@@ -325,23 +367,45 @@ function tagMatches(tag: string, key: string, requestUrl: URL): boolean {
  * Evaluate the parsed header for one resource. Untagged lists apply to the Request-URI only;
  * tagged lists apply to the resource they name. No applicable list ⇒ true.
  */
-export function evaluateIf(parsed: ParsedIf, state: LockState, isRequestUri: boolean, requestUrl: URL): boolean {
+export function evaluateIf(
+  parsed: ParsedIf,
+  state: LockState,
+  isRequestUri: boolean,
+  requestUrl: URL
+): boolean {
   if (parsed.bareTokens.length > 0) {
-    return !(isRequestUri && parsed.bareTokens.some((token) => token === NO_LOCK))
+    return !(
+      isRequestUri && parsed.bareTokens.some((token) => token === NO_LOCK)
+    )
   }
   const applicable = parsed.lists.filter((list) =>
-    list.resource === null ? isRequestUri : tagMatches(list.resource, state.key, requestUrl)
+    list.resource === null
+      ? isRequestUri
+      : tagMatches(list.resource, state.key, requestUrl)
   )
   if (applicable.length === 0) return true
-  const covering = new Set([...state.own, ...state.inherited.flatMap((group) => group.locks)].map((lock) => lock.token))
-  const etags = state.object ? [normalizeEtag(state.object.httpEtag ?? state.object.etag), state.object.etag] : []
+  const covering = new Set(
+    [...state.own, ...state.inherited.flatMap((group) => group.locks)].map(
+      (lock) => lock.token
+    )
+  )
+  const etags = state.object
+    ? [
+        normalizeEtag(state.object.httpEtag ?? state.object.etag),
+        state.object.etag,
+      ]
+    : []
   return applicable.some((list) =>
     list.conditions.every((condition) => {
       let result: boolean
       if (condition.kind === "token") {
-        result = condition.value !== NO_LOCK && covering.has(normalizeLockToken(condition.value))
+        result =
+          condition.value !== NO_LOCK &&
+          covering.has(normalizeLockToken(condition.value))
       } else {
-        result = state.object !== null && etags.includes(normalizeEtag(condition.value))
+        result =
+          state.object !== null &&
+          etags.includes(normalizeEtag(condition.value))
       }
       return condition.not ? !result : result
     })
@@ -377,21 +441,32 @@ export interface WriteCheckOptions {
  * resource — its own, depth-infinity locks on ancestors and locks on given descendants — must be
  * matched by a submitted token (else 423). Returns the loaded lock state.
  */
-export async function assertCanWrite(ctx: DavContext, key: string, options: WriteCheckOptions = {}): Promise<LockState> {
+export async function assertCanWrite(
+  ctx: DavContext,
+  key: string,
+  options: WriteCheckOptions = {}
+): Promise<LockState> {
   const state = await loadLockState(ctx.storage, key)
   const parsed = requestIf(ctx.request)
-  if (parsed && !evaluateIf(parsed, state, options.isRequestUri ?? true, ctx.url)) {
+  if (
+    parsed &&
+    !evaluateIf(parsed, state, options.isRequestUri ?? true, ctx.url)
+  ) {
     throw davError(412, "Precondition Failed")
   }
   const tokens = submittedTokens(ctx.request, parsed)
-  const satisfied = (locks: readonly LockDetails[]) => locks.length === 0 || locks.some((lock) => tokens.has(lock.token))
-  const own = options.ignoreSharedLocksOnTarget ? state.own.filter((lock) => lock.scope !== "shared") : state.own
+  const satisfied = (locks: readonly LockDetails[]) =>
+    locks.length === 0 || locks.some((lock) => tokens.has(lock.token))
+  const own = options.ignoreSharedLocksOnTarget
+    ? state.own.filter((lock) => lock.scope !== "shared")
+    : state.own
   if (!satisfied(own)) throw davError(423, "Locked")
   for (const group of state.inherited) {
     if (!satisfied(group.locks)) throw davError(423, "Locked")
   }
   for (const object of options.descendants ?? []) {
-    if (!satisfied(readLocks(object.customMetadata))) throw davError(423, "Locked")
+    if (!satisfied(readLocks(object.customMetadata)))
+      throw davError(423, "Locked")
   }
   return state
 }

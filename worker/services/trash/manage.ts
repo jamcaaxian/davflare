@@ -13,11 +13,19 @@
  * Every pass is bounded: deleting a trashed object costs about two subrequests (delete batch +
  * v1 thumbnail GC) and the paid plan allows 10,000 per invocation.
  */
-import type { TrashItem as TrashListItem, TrashRestoreResult } from "@shared/api/trash"
+import type {
+  TrashItem as TrashListItem,
+  TrashRestoreResult,
+} from "@shared/api/trash"
 import { R2_KEYS } from "@shared/constants"
 import { isWithinRoot } from "@shared/paths"
 import { mapLimit } from "../../core/concurrency"
-import { isDirectoryMarker, isValidThumbnailDigest, Storage, thumbnailRefKey } from "../../core/storage"
+import {
+  isDirectoryMarker,
+  isValidThumbnailDigest,
+  Storage,
+  thumbnailRefKey,
+} from "../../core/storage"
 import type { Env } from "../../env"
 import { registerMaintenance } from "../../scheduled"
 import {
@@ -61,21 +69,33 @@ export function retentionDays(env: Env): number {
  * Remove objects whose content now lives elsewhere (moved into or restored out of the trash): their
  * v1 thumbnail refs are dropped directly — the other copy holds its own ref, so no GC check is needed.
  */
-export async function deleteMovedObjects(storage: Storage, objects: readonly R2Object[]): Promise<void> {
+export async function deleteMovedObjects(
+  storage: Storage,
+  objects: readonly R2Object[]
+): Promise<void> {
   if (objects.length === 0) return
   const refs: string[] = []
   for (const object of objects) {
     const digest = object.customMetadata?.thumbnail
-    if (isValidThumbnailDigest(digest)) refs.push(thumbnailRefKey(digest, object.key))
+    if (isValidThumbnailDigest(digest))
+      refs.push(thumbnailRefKey(digest, object.key))
   }
   await storage.deleteKeys([...objects.map((object) => object.key), ...refs])
 }
 
 /** Permanently delete trashed objects under `prefix` (v1 thumbnails are collected), within budget. */
-async function purgeObjects(storage: Storage, prefix: string, budget: Budget): Promise<boolean> {
+async function purgeObjects(
+  storage: Storage,
+  prefix: string,
+  budget: Budget
+): Promise<boolean> {
   for (;;) {
     if (budget.remaining <= 0) return false
-    const batch = await listTrashObjects(storage.bucket, prefix, Math.min(1000, budget.remaining))
+    const batch = await listTrashObjects(
+      storage.bucket,
+      prefix,
+      Math.min(1000, budget.remaining)
+    )
     if (batch.length === 0) return true
     await storage.deleteObjects(batch)
     budget.remaining -= batch.length
@@ -87,7 +107,12 @@ async function purgeObjects(storage: Storage, prefix: string, budget: Budget): P
  * leftover copies become orphans for the cron; otherwise the record goes last so an interrupted
  * purge is simply retried.
  */
-async function purgeEntry(storage: Storage, id: string, budget: Budget, recordFirst: boolean): Promise<boolean> {
+async function purgeEntry(
+  storage: Storage,
+  id: string,
+  budget: Budget,
+  recordFirst: boolean
+): Promise<boolean> {
   if (recordFirst) await storage.bucket.delete(trashRecordKey(id))
   const done = await purgeObjects(storage, trashObjectPrefix(id), budget)
   if (done && !recordFirst) await storage.bucket.delete(trashRecordKey(id))
@@ -95,14 +120,21 @@ async function purgeEntry(storage: Storage, id: string, budget: Budget, recordFi
 }
 
 /** Older records do not say whether they are a folder; one lone zero-byte copy may be a folder marker. */
-async function resolveIsDir(bucket: R2Bucket, record: TrashRecord): Promise<boolean> {
+async function resolveIsDir(
+  bucket: R2Bucket,
+  record: TrashRecord
+): Promise<boolean> {
   const known = recordIsDir(record)
   if (known !== null) return known
   const copy = await bucket.head(record.items[0]!.target)
   return copy !== null && isDirectoryMarker(copy)
 }
 
-async function summarize(bucket: R2Bucket, id: string, meta: Record<string, string> | undefined): Promise<TrashSummary | null> {
+async function summarize(
+  bucket: R2Bucket,
+  id: string,
+  meta: Record<string, string> | undefined
+): Promise<TrashSummary | null> {
   const summary = summaryFromMetadata(meta)
   if (summary && summary.isDir !== null) return summary
   const read = await readRecord(bucket, id)
@@ -120,7 +152,7 @@ async function summarize(bucket: R2Bucket, id: string, meta: Record<string, stri
 
 function deletionTime(id: string, summary: TrashSummary): number {
   const parsed = Date.parse(summary.deletedAt)
-  return Number.isFinite(parsed) ? parsed : trashIdTime(id) ?? Number.NaN
+  return Number.isFinite(parsed) ? parsed : (trashIdTime(id) ?? Number.NaN)
 }
 
 export interface TrashListing {
@@ -130,10 +162,16 @@ export interface TrashListing {
 }
 
 /** The trash, oldest first. Corrupt records are skipped, never a 500. */
-export async function listTrash(env: Env, options: { root?: string | null; now?: number } = {}): Promise<TrashListing> {
+export async function listTrash(
+  env: Env,
+  options: { root?: string | null; now?: number } = {}
+): Promise<TrashListing> {
   const { records } = await listTrashTop(env.BUCKET)
   const days = retentionDays(env)
-  const cutoff = days < 0 ? Number.NEGATIVE_INFINITY : (options.now ?? Date.now()) - days * DAY_MS
+  const cutoff =
+    days < 0
+      ? Number.NEGATIVE_INFINITY
+      : (options.now ?? Date.now()) - days * DAY_MS
   const expired: string[] = []
   const rows = await mapLimit(records, 6, async ({ id, object }) => {
     const summary = await summarize(env.BUCKET, id, object.customMetadata)
@@ -142,7 +180,8 @@ export async function listTrash(env: Env, options: { root?: string | null; now?:
       expired.push(id)
       return null
     }
-    if (options.root && !isWithinRoot(summary.originalKey, options.root)) return null
+    if (options.root && !isWithinRoot(summary.originalKey, options.root))
+      return null
     const item: TrashListItem = {
       trashKey: id,
       originalKey: summary.originalKey,
@@ -154,11 +193,18 @@ export async function listTrash(env: Env, options: { root?: string | null; now?:
     if (summary.isDir) item.isDir = true
     return item
   })
-  return { items: rows.filter((row): row is TrashListItem => row !== null), expired }
+  return {
+    items: rows.filter((row): row is TrashListItem => row !== null),
+    expired,
+  }
 }
 
 /** Permanently delete the given (expired) entries, record last, within one request's budget. */
-export async function purgeTrashEntries(env: Env, ids: readonly string[], maxObjects = REQUEST_OBJECT_BUDGET): Promise<number> {
+export async function purgeTrashEntries(
+  env: Env,
+  ids: readonly string[],
+  maxObjects = REQUEST_OBJECT_BUDGET
+): Promise<number> {
   const storage = new Storage(env.BUCKET)
   const budget: Budget = { remaining: maxObjects }
   let purged = 0
@@ -171,17 +217,34 @@ export async function purgeTrashEntries(env: Env, ids: readonly string[], maxObj
 }
 
 /** Retention pass (lazy from GET /api/trash, and the cron). Returns the number of entries purged. */
-export async function purgeExpiredTrash(env: Env, options: { now?: number; maxObjects?: number } = {}): Promise<number> {
+export async function purgeExpiredTrash(
+  env: Env,
+  options: { now?: number; maxObjects?: number } = {}
+): Promise<number> {
   if (retentionDays(env) < 0) return 0
   const { expired } = await listTrash(env, { now: options.now })
-  return purgeTrashEntries(env, expired, options.maxObjects ?? REQUEST_OBJECT_BUDGET)
+  return purgeTrashEntries(
+    env,
+    expired,
+    options.maxObjects ?? REQUEST_OBJECT_BUDGET
+  )
 }
 
-async function restoreOne(storage: Storage, trashKey: string, root: string | null): Promise<TrashRestoreResult> {
-  if (!TRASH_ID_RE.test(trashKey)) return { trashKey, status: "error", message: "回收站项目不存在" }
+async function restoreOne(
+  storage: Storage,
+  trashKey: string,
+  root: string | null
+): Promise<TrashRestoreResult> {
+  if (!TRASH_ID_RE.test(trashKey))
+    return { trashKey, status: "error", message: "回收站项目不存在" }
   const read = await readRecord(storage.bucket, trashKey)
   if (!read.ok) {
-    return { trashKey, status: "error", message: read.reason === "missing" ? "回收站项目不存在" : "回收站项目损坏" }
+    return {
+      trashKey,
+      status: "error",
+      message:
+        read.reason === "missing" ? "回收站项目不存在" : "回收站项目损坏",
+    }
   }
   const { record } = read
   if (root && !isWithinRoot(record.originalKey, root)) {
@@ -189,7 +252,11 @@ async function restoreOne(storage: Storage, trashKey: string, root: string | nul
   }
   const pending = record.state === "moving"
   if (!pending && (await storage.stat(record.originalKey))) {
-    return { trashKey, status: "conflict", message: `目标位置已存在：${record.originalKey}` }
+    return {
+      trashKey,
+      status: "conflict",
+      message: `目标位置已存在：${record.originalKey}`,
+    }
   }
 
   await mapLimit(record.items, 6, async (item) => {
@@ -202,7 +269,11 @@ async function restoreOne(storage: Storage, trashKey: string, root: string | nul
     await storage.putDirectoryMarker(record.originalKey)
   }
 
-  const copies = await listTrashObjects(storage.bucket, trashObjectPrefix(trashKey), Number.POSITIVE_INFINITY)
+  const copies = await listTrashObjects(
+    storage.bucket,
+    trashObjectPrefix(trashKey),
+    Number.POSITIVE_INFINITY
+  )
   await deleteMovedObjects(storage, copies)
   await storage.bucket.delete(trashRecordKey(trashKey))
   return { trashKey, status: "restored" }
@@ -216,11 +287,18 @@ export async function restoreTrash(
 ): Promise<TrashRestoreResult[]> {
   const storage = new Storage(env.BUCKET)
   const results: TrashRestoreResult[] = []
-  for (const trashKey of trashKeys) results.push(await restoreOne(storage, String(trashKey), options.root ?? null))
+  for (const trashKey of trashKeys)
+    results.push(
+      await restoreOne(storage, String(trashKey), options.root ?? null)
+    )
   return results
 }
 
-async function entryWithinRoot(bucket: R2Bucket, id: string, root: string | null): Promise<boolean> {
+async function entryWithinRoot(
+  bucket: R2Bucket,
+  id: string,
+  root: string | null
+): Promise<boolean> {
   if (!root) return true
   const head = await bucket.head(trashRecordKey(id))
   const summary = head ? await summarize(bucket, id, head.customMetadata) : null
@@ -244,20 +322,34 @@ export async function deleteTrashEntries(
 }
 
 /** `DELETE /api/trash {all:true}` — everything (a rooted token: everything inside its root). */
-export async function emptyTrash(env: Env, options: { root?: string | null } = {}): Promise<void> {
+export async function emptyTrash(
+  env: Env,
+  options: { root?: string | null } = {}
+): Promise<void> {
   const storage = new Storage(env.BUCKET)
   if (options.root) {
     const { items } = await listTrash(env, { root: options.root })
-    await deleteTrashEntries(env, items.map((item) => item.trashKey), options)
+    await deleteTrashEntries(
+      env,
+      items.map((item) => item.trashKey),
+      options
+    )
     return
   }
   const { records } = await listTrashTop(env.BUCKET)
   await storage.deleteKeys(records.map((record) => record.object.key))
-  await purgeObjects(storage, R2_KEYS.trash, { remaining: REQUEST_OBJECT_BUDGET })
+  await purgeObjects(storage, R2_KEYS.trash, {
+    remaining: REQUEST_OBJECT_BUDGET,
+  })
 }
 
 /** Finish a move that stopped half-way: every source gets a copy, then the sources go. */
-async function finishMove(env: Env, storage: Storage, id: string, budget: Budget): Promise<void> {
+async function finishMove(
+  env: Env,
+  storage: Storage,
+  id: string,
+  budget: Budget
+): Promise<void> {
   const read = await readRecord(storage.bucket, id)
   if (!read.ok || read.record.state !== "moving") return
   const { record } = read
@@ -265,7 +357,8 @@ async function finishMove(env: Env, storage: Storage, id: string, budget: Budget
   await mapLimit(record.items, 6, async (item) => {
     const source = await storage.head(item.source)
     if (!source) return
-    if (!(await storage.head(item.target))) await storage.copyObject(item.source, item.target)
+    if (!(await storage.head(item.target)))
+      await storage.copyObject(item.source, item.target)
     sources.push(source)
   })
   await deleteMovedObjects(storage, sources)

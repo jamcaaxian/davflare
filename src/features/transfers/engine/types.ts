@@ -4,15 +4,16 @@ export type TransferKind = "upload" | "download"
 
 export type TransferStatus =
   /** Waiting for a free slot. */
-  | "queued"
-  | "running"
-  | "paused"
-  | "completed"
-  | "failed"
-  | "canceled"
+  "queued" | "running" | "paused" | "completed" | "failed" | "canceled"
 
-export const ACTIVE_STATUSES: ReadonlySet<TransferStatus> = new Set(["queued", "running"])
-export const FINISHED_STATUSES: ReadonlySet<TransferStatus> = new Set(["completed", "canceled"])
+export const ACTIVE_STATUSES: ReadonlySet<TransferStatus> = new Set([
+  "queued",
+  "running",
+])
+export const FINISHED_STATUSES: ReadonlySet<TransferStatus> = new Set([
+  "completed",
+  "canceled",
+])
 
 /**
  * - `single`    one request (uploads below the multipart threshold)
@@ -97,4 +98,6 @@ export interface TransportResponse {
   header: (name: string) => string | null
 }
 
-export type Transport = (request: TransportRequest) => Promise<TransportResponse>
+export type Transport = (
+  request: TransportRequest
+) => Promise<TransportResponse>

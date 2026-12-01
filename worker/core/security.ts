@@ -8,7 +8,9 @@ export function toHex(bytes: Uint8Array): string {
   return out
 }
 
-export async function sha256Hex(input: string | ArrayBuffer | ArrayBufferView): Promise<string> {
+export async function sha256Hex(
+  input: string | ArrayBuffer | ArrayBufferView
+): Promise<string> {
   const data = typeof input === "string" ? encoder.encode(input) : input
   const digest = await crypto.subtle.digest("SHA-256", data as BufferSource)
   return toHex(new Uint8Array(digest))
@@ -30,9 +32,13 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
 export function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.byteLength !== b.byteLength) return false
   const subtle = crypto.subtle as SubtleCrypto & {
-    timingSafeEqual?: (x: ArrayBufferView | ArrayBuffer, y: ArrayBufferView | ArrayBuffer) => boolean
+    timingSafeEqual?: (
+      x: ArrayBufferView | ArrayBuffer,
+      y: ArrayBufferView | ArrayBuffer
+    ) => boolean
   }
-  if (typeof subtle.timingSafeEqual === "function") return subtle.timingSafeEqual(a, b)
+  if (typeof subtle.timingSafeEqual === "function")
+    return subtle.timingSafeEqual(a, b)
   let diff = 0
   for (let i = 0; i < a.byteLength; i++) diff |= a[i]! ^ b[i]!
   return diff === 0
@@ -41,7 +47,10 @@ export function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
 /** Constant-time comparison of two hex digests of the same algorithm. */
 export function timingSafeEqualHex(a: string, b: string): boolean {
   if (a.length !== b.length) return false
-  return timingSafeEqualBytes(encoder.encode(a.toLowerCase()), encoder.encode(b.toLowerCase()))
+  return timingSafeEqualBytes(
+    encoder.encode(a.toLowerCase()),
+    encoder.encode(b.toLowerCase())
+  )
 }
 
 export function randomBytes(length: number): Uint8Array {

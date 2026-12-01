@@ -12,7 +12,8 @@ import { useT } from "@/lib/i18n"
 
 import { AccountMenu } from "./AccountMenu"
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+const isMac =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
 /** Hairline under the bar only once content scrolls beneath it (scroll edge effect). */
 function useScrolled(scroller: HTMLElement | null) {
@@ -36,8 +37,14 @@ export function Topbar({ scroller }: { scroller: HTMLElement | null }) {
       data-scrolled={scrolled || undefined}
       className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 transition-shadow duration-200 data-scrolled:shadow-[0_1px_0_var(--border)] md:h-[3.75rem] md:px-4"
     >
-      <SidebarTrigger className="-ml-0.5 hidden text-muted-foreground md:inline-flex" aria-label={t("shell.toggleSidebar")} />
-      <Separator orientation="vertical" className="mx-1 hidden h-4 data-vertical:self-center md:block" />
+      <SidebarTrigger
+        className="-ml-0.5 hidden text-muted-foreground md:inline-flex"
+        aria-label={t("shell.toggleSidebar")}
+      />
+      <Separator
+        orientation="vertical"
+        className="mx-1 hidden h-4 md:block data-vertical:self-center"
+      />
       <BreadcrumbSlot className="flex min-w-0 flex-1 items-center" />
 
       <div className="flex shrink-0 items-center gap-1.5">

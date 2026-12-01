@@ -16,10 +16,19 @@ const CACHE_TTL_MS = 60 * 60 * 1000
 export const usageRoutes = createRouter()
 
 export async function computeUsage(bucket: R2Bucket): Promise<UsageResponse> {
-  const usage: UsageResponse = { objects: 0, bytes: 0, internalObjects: 0, internalBytes: 0, updatedAt: "" }
+  const usage: UsageResponse = {
+    objects: 0,
+    bytes: 0,
+    internalObjects: 0,
+    internalBytes: 0,
+    updatedAt: "",
+  }
   let cursor: string | undefined
   do {
-    const listing = await bucket.list({ cursor, include: ["httpMetadata", "customMetadata"] })
+    const listing = await bucket.list({
+      cursor,
+      include: ["httpMetadata", "customMetadata"],
+    })
     for (const object of listing.objects) {
       if (isInternalKey(object.key)) {
         usage.internalObjects++
@@ -43,7 +52,8 @@ usageRoutes.get("/", async (c) => {
     if (cached) {
       try {
         const parsed = (await cached.json()) as UsageResponse
-        if (Date.now() - Date.parse(parsed.updatedAt) < CACHE_TTL_MS) return json(parsed)
+        if (Date.now() - Date.parse(parsed.updatedAt) < CACHE_TTL_MS)
+          return json(parsed)
       } catch {
         // recompute
       }

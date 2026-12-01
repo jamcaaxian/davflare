@@ -37,12 +37,17 @@ export function enqueueUpload(request: UploadRequest): void {
       }
     })
     .catch((error: unknown) => {
-      toast.error(isApiError(error) ? error.message : translate("transfers.errorUnknown"))
+      toast.error(
+        isApiError(error) ? error.message : translate("transfers.errorUnknown")
+      )
     })
 }
 
 /** Opens the native picker (files, or a whole folder) and enqueues the choice. */
-export function openUploadPicker(options: { folder: string; directory?: boolean }): void {
+export function openUploadPicker(options: {
+  folder: string
+  directory?: boolean
+}): void {
   const input = document.createElement("input")
   input.type = "file"
   input.multiple = true
@@ -52,7 +57,9 @@ export function openUploadPicker(options: { folder: string; directory?: boolean 
     enqueueUpload({
       folder: options.folder,
       files,
-      relativePaths: options.directory ? files.map((file) => file.webkitRelativePath) : undefined,
+      relativePaths: options.directory
+        ? files.map((file) => file.webkitRelativePath)
+        : undefined,
     })
   })
   input.click()

@@ -65,11 +65,15 @@ function parseRecord(raw: unknown): ShareRecord | null {
     isDir: data.isDir === true,
     expiresAt: typeof data.expiresAt === "string" ? data.expiresAt : null,
     createdAt: typeof data.createdAt === "string" ? data.createdAt : null,
-    extractCode: typeof data.extractCode === "string" ? data.extractCode : undefined,
+    extractCode:
+      typeof data.extractCode === "string" ? data.extractCode : undefined,
   }
 }
 
-export async function loadShare(bucket: R2Bucket, token: string): Promise<ShareRecord | null> {
+export async function loadShare(
+  bucket: R2Bucket,
+  token: string
+): Promise<ShareRecord | null> {
   if (!isShareToken(token)) return null
   const object = await bucket.get(shareRecordKey(token))
   if (object === null) return null
@@ -80,7 +84,10 @@ export async function loadShare(bucket: R2Bucket, token: string): Promise<ShareR
   }
 }
 
-export function isShareExpired(record: Pick<ShareRecord, "expiresAt">, now = Date.now()): boolean {
+export function isShareExpired(
+  record: Pick<ShareRecord, "expiresAt">,
+  now = Date.now()
+): boolean {
   if (!record.expiresAt) return false
   const at = Date.parse(record.expiresAt)
   return Number.isFinite(at) && at <= now
@@ -98,7 +105,11 @@ export function shareUrl(origin: string, token: string): string {
   return `${origin}/share/${token}`
 }
 
-export function toShareSummary(token: string, record: ShareRecord, origin: string): ShareSummary {
+export function toShareSummary(
+  token: string,
+  record: ShareRecord,
+  origin: string
+): ShareSummary {
   const code = requiredCode(record)
   return {
     token,
@@ -114,13 +125,18 @@ export function toShareSummary(token: string, record: ShareRecord, origin: strin
 }
 
 /** Every share, newest first. Broken records are skipped (one bad file must not 500 the list). */
-export async function listShares(bucket: R2Bucket, origin: string): Promise<ShareSummary[]> {
+export async function listShares(
+  bucket: R2Bucket,
+  origin: string
+): Promise<ShareSummary[]> {
   const shares: ShareSummary[] = []
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix: R2_KEYS.shares, cursor })
     for (const object of listing.objects) {
-      const token = object.key.slice(R2_KEYS.shares.length).replace(/\.json$/, "")
+      const token = object.key
+        .slice(R2_KEYS.shares.length)
+        .replace(/\.json$/, "")
       if (!object.key.endsWith(".json") || !isShareToken(token)) continue
       const record = await loadShare(bucket, token)
       if (record) shares.push(toShareSummary(token, record, origin))
@@ -138,7 +154,12 @@ export async function listShares(bucket: R2Bucket, origin: string): Promise<Shar
  */
 export function parseExpiresAt(raw: unknown, now = Date.now()): string | null {
   if (raw === undefined || raw === null || raw === "" || raw === 0) return null
-  const hours = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN
+  const hours =
+    typeof raw === "number"
+      ? raw
+      : typeof raw === "string"
+        ? Number(raw.trim())
+        : NaN
   if (!Number.isFinite(hours) || hours < 0 || hours > SHARE_MAX_EXPIRY_HOURS) {
     throw badRequest("有效期不合法", "invalid_expiry")
   }
@@ -148,14 +169,22 @@ export function parseExpiresAt(raw: unknown, now = Date.now()): string | null {
 
 /** Legacy: trimmed, cut to 32 characters, and at least 4 when present. */
 export function parseExtractCode(raw: unknown): string {
-  const code = String(raw ?? "").trim().slice(0, SHARE_CODE_MAX)
-  if (code && code.length < SHARE_CODE_MIN) throw badRequest("提取码需为 4–32 位", "invalid_code")
+  const code = String(raw ?? "")
+    .trim()
+    .slice(0, SHARE_CODE_MAX)
+  if (code && code.length < SHARE_CODE_MIN)
+    throw badRequest("提取码需为 4–32 位", "invalid_code")
   return code
 }
 
 export async function createShare(
   bucket: R2Bucket,
-  input: { key: string; isDir: boolean; expiresAt: string | null; extractCode: string },
+  input: {
+    key: string
+    isDir: boolean
+    expiresAt: string | null
+    extractCode: string
+  },
   origin: string
 ): Promise<ShareSummary> {
   const token = newShareToken()
@@ -186,10 +215,17 @@ export async function createShareForKey(
   const extractCode = parseExtractCode(input.extractCode)
   const stat = await new Storage(env.BUCKET).stat(input.key)
   if (!stat) throw notFound("File not found")
-  return createShare(env.BUCKET, { key: input.key, isDir: stat.kind === "dir", expiresAt, extractCode }, origin)
+  return createShare(
+    env.BUCKET,
+    { key: input.key, isDir: stat.kind === "dir", expiresAt, extractCode },
+    origin
+  )
 }
 
-export async function revokeShare(bucket: R2Bucket, token: string): Promise<void> {
+export async function revokeShare(
+  bucket: R2Bucket,
+  token: string
+): Promise<void> {
   if (!isShareToken(token)) return
   await bucket.delete(shareRecordKey(token))
 }
@@ -207,14 +243,28 @@ async function cookieKey(env: Env): Promise<CryptoKey> {
   const material = `davflare/share-cookie/v2\n${env.WEBDAV_USERNAME ?? ""}\n${env.WEBDAV_PASSWORD ?? ""}`
   const cached = keyCache.get(material)
   if (cached) return cached
-  const key = await crypto.subtle.importKey("raw", encoder.encode(material), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(material),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  )
   keyCache.clear()
   keyCache.set(material, key)
   return key
 }
 
-export async function shareCookieValue(env: Env, token: string, code: string): Promise<string> {
-  const signature = await crypto.subtle.sign("HMAC", await cookieKey(env), encoder.encode(`${token}\n${code}`))
+export async function shareCookieValue(
+  env: Env,
+  token: string,
+  code: string
+): Promise<string> {
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    await cookieKey(env),
+    encoder.encode(`${token}\n${code}`)
+  )
   return `v2.${toHex(new Uint8Array(signature))}`
 }
 
@@ -222,14 +272,22 @@ export function shareCookiePath(token: string): string {
   return `/share/${encodeURIComponent(token)}`
 }
 
-export async function buildShareCookie(env: Env, url: URL, token: string, code: string): Promise<string> {
+export async function buildShareCookie(
+  env: Env,
+  url: URL,
+  token: string,
+  code: string
+): Promise<string> {
   const secure = url.protocol === "https:" ? "; Secure" : ""
   const value = await shareCookieValue(env, token, code)
   return `${SHARE_CODE_COOKIE}=${value}; Path=${shareCookiePath(token)}; HttpOnly; SameSite=Lax${secure}`
 }
 
 export type ShareGate =
-  | { ok: true; /** A correct `?code=` was presented (the caller sets the cookie). */ codeFromQuery: boolean }
+  | {
+      ok: true
+      /** A correct `?code=` was presented (the caller sets the cookie). */ codeFromQuery: boolean
+    }
   | { ok: false; status: 200 | 403 | 429 }
 
 /**
@@ -248,12 +306,19 @@ export async function checkShareAccess(
   const cookie = readCookie(request, SHARE_CODE_COOKIE)
   if (cookie && cookie.startsWith("v2.")) {
     const expected = await shareCookieValue(env, token, required)
-    if (timingSafeEqualHex(cookie, expected)) return { ok: true, codeFromQuery: false }
+    if (timingSafeEqualHex(cookie, expected))
+      return { ok: true, codeFromQuery: false }
   }
 
   const provided = new URL(request.url).searchParams.get("code")
   if (provided) {
-    const verdict = await verifyCodeAttempt(env, request, token, required, provided)
+    const verdict = await verifyCodeAttempt(
+      env,
+      request,
+      token,
+      required,
+      provided
+    )
     if (verdict === "ok") return { ok: true, codeFromQuery: true }
     return { ok: false, status: verdict === "limited" ? 429 : 403 }
   }
@@ -269,6 +334,12 @@ export async function verifyCodeAttempt(
   required: string,
   provided: string
 ): Promise<"ok" | "wrong" | "limited"> {
-  if (!(await allowRequest(env.AUTH_LIMITER, `share-code:${token}:${clientIp(request)}`))) return "limited"
+  if (
+    !(await allowRequest(
+      env.AUTH_LIMITER,
+      `share-code:${token}:${clientIp(request)}`
+    ))
+  )
+    return "limited"
   return (await safeEqual(provided.trim(), required)) ? "ok" : "wrong"
 }

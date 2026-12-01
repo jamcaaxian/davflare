@@ -71,7 +71,11 @@ function clickLink(href: string, filename?: string): void {
  * POST a form into a hidden iframe: an attachment response becomes a download and the page stays
  * put; an error response loads into the iframe instead, where we can read it.
  */
-function postForm(action: string, fields: Record<string, string>, onError: (message: string) => void): void {
+function postForm(
+  action: string,
+  fields: Record<string, string>,
+  onError: (message: string) => void
+): void {
   const name = `davflare-download-${Math.random().toString(36).slice(2)}`
   const frame = document.createElement("iframe")
   frame.name = name
@@ -133,9 +137,16 @@ async function streamDownload(options: {
     contentType: options.contentType,
   })
   try {
-    const response = await apiFetch(options.path, { ...options.init, signal: handle.signal })
-    const total = Number(response.headers.get("Content-Length")) || options.size || 0
-    const type = response.headers.get("Content-Type") ?? options.contentType ?? "application/octet-stream"
+    const response = await apiFetch(options.path, {
+      ...options.init,
+      signal: handle.signal,
+    })
+    const total =
+      Number(response.headers.get("Content-Length")) || options.size || 0
+    const type =
+      response.headers.get("Content-Type") ??
+      options.contentType ??
+      "application/octet-stream"
     const chunks: Uint8Array<ArrayBuffer>[] = []
     let received = 0
     const reader = response.body?.getReader()
@@ -204,7 +215,13 @@ export function downloadFolder(item: DownloadTarget): void {
     })
     return
   }
-  const handle = transferEngine.trackDownload({ name, key, folder: parentKey(key), mode: "browser", contentType: "application/zip" })
+  const handle = transferEngine.trackDownload({
+    name,
+    key,
+    folder: parentKey(key),
+    mode: "browser",
+    contentType: "application/zip",
+  })
   runInLane(() => {
     clickLink(apiUrl("/api/archive", { path: key }), name)
     handle.complete()
@@ -213,7 +230,9 @@ export function downloadFolder(item: DownloadTarget): void {
 
 /** A multi-selection as one zip (`POST /api/archive`, legacy semantics for `keys` + `base`). */
 export function downloadArchive(request: ArchiveDownload): void {
-  const keys = request.keys.map((key) => key.replace(/\/+$/, "")).filter(Boolean)
+  const keys = request.keys
+    .map((key) => key.replace(/\/+$/, ""))
+    .filter(Boolean)
   if (keys.length === 0) return
   const base = (request.base ?? "").replace(/^\/+|\/+$/g, "")
   const name = `${base ? basename(base) : "archive"}.zip`
@@ -223,23 +242,38 @@ export function downloadArchive(request: ArchiveDownload): void {
       key: "",
       folder: base,
       path: "/api/archive",
-      init: { method: "POST", json: base ? { keys, base } : { keys }, headers: { Accept: "application/zip" } },
+      init: {
+        method: "POST",
+        json: base ? { keys, base } : { keys },
+        headers: { Accept: "application/zip" },
+      },
       contentType: "application/zip",
     })
     return
   }
-  const handle = transferEngine.trackDownload({ name, key: "", folder: base, mode: "browser", contentType: "application/zip" })
+  const handle = transferEngine.trackDownload({
+    name,
+    key: "",
+    folder: base,
+    mode: "browser",
+    contentType: "application/zip",
+  })
   const fields: Record<string, string> = { keys: JSON.stringify(keys) }
   if (base) fields.base = base
   runInLane(() => {
-    postForm(apiUrl("/api/archive"), fields, (message) => handle.fail(new Error(message)))
+    postForm(apiUrl("/api/archive"), fields, (message) =>
+      handle.fail(new Error(message))
+    )
     // An error page shows up within moments; after that the zip belongs to the browser.
     setTimeout(() => handle.complete(), ARCHIVE_ERROR_WINDOW_MS)
   })
 }
 
 /** What "Download" does for a selection: a file directly, a folder or several items as a zip. */
-export function downloadItems(items: readonly DownloadTarget[], folder: string): void {
+export function downloadItems(
+  items: readonly DownloadTarget[],
+  folder: string
+): void {
   if (items.length === 0) return
   if (items.length === 1) {
     const [item] = items

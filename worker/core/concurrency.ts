@@ -14,18 +14,21 @@ export async function mapLimit<T, R>(
   const results = new Array<R>(items.length)
   let next = 0
   let failed = false
-  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
-    while (!failed) {
-      const index = next++
-      if (index >= items.length) return
-      try {
-        results[index] = await fn(items[index]!, index)
-      } catch (error) {
-        failed = true
-        throw error
+  const workers = Array.from(
+    { length: Math.max(1, Math.min(limit, items.length)) },
+    async () => {
+      while (!failed) {
+        const index = next++
+        if (index >= items.length) return
+        try {
+          results[index] = await fn(items[index]!, index)
+        } catch (error) {
+          failed = true
+          throw error
+        }
       }
     }
-  })
+  )
   await Promise.all(workers)
   return results
 }
@@ -41,6 +44,7 @@ export async function forEachLimit<T>(
 
 export function chunk<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = []
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  for (let i = 0; i < items.length; i += size)
+    out.push(items.slice(i, i + size))
   return out
 }

@@ -41,21 +41,33 @@ export function refreshStaleExif(source: ExifRefreshSource): void {
  * camera) through the same one-at-a-time Range reader. Embed mode cannot authenticate that reader,
  * so its entry is written without `v` — the web app reads the EXIF later.
  */
-export function recordServerThumbnail(source: { key: string; etag: string; display: PixelDimensions }): void {
+export function recordServerThumbnail(source: {
+  key: string
+  etag: string
+  display: PixelDimensions
+}): void {
   const media = { w: source.display.width, h: source.display.height }
   learnMedia(source.etag, media)
   if (getApiConfig().mode !== "web") {
-    queuePhotoMeta(parentKey(source.key), basename(source.key), { etag: source.etag, ...media })
+    queuePhotoMeta(parentKey(source.key), basename(source.key), {
+      etag: source.etag,
+      ...media,
+    })
     return
   }
-  refreshStaleExif({ key: source.key, etag: source.etag, media: { ...media, exifStale: true } })
+  refreshStaleExif({
+    key: source.key,
+    etag: source.etag,
+    media: { ...media, exifStale: true },
+  })
 }
 
 async function pump(): Promise<void> {
   if (running) return
   running = true
   try {
-    for (let next = waiting.shift(); next; next = waiting.shift()) await refresh(next)
+    for (let next = waiting.shift(); next; next = waiting.shift())
+      await refresh(next)
   } finally {
     running = false
   }
@@ -64,8 +76,18 @@ async function pump(): Promise<void> {
 async function refresh({ key, etag, media }: ExifRefreshSource): Promise<void> {
   const exif = await readExif(fileUrl(key))
   const facts = exifToMeta(exif)
-  queuePhotoMeta(parentKey(key), basename(key), { etag, w: media.w, h: media.h, ...facts, v: PHOTO_META_VERSION })
-  learnMedia(etag, { w: media.w, h: media.h, ...(facts.taken ? { taken: facts.taken } : {}) })
+  queuePhotoMeta(parentKey(key), basename(key), {
+    etag,
+    w: media.w,
+    h: media.h,
+    ...facts,
+    v: PHOTO_META_VERSION,
+  })
+  learnMedia(etag, {
+    w: media.w,
+    h: media.h,
+    ...(facts.taken ? { taken: facts.taken } : {}),
+  })
 }
 
 /** Test helper. */

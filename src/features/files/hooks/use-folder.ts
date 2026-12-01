@@ -13,7 +13,13 @@ export function folderQueryOptions(folder: string) {
   return infiniteQueryOptions({
     queryKey: folderQueryKey(folder),
     queryFn: ({ pageParam, signal }) =>
-      filesApi.list({ path: folder, limit: PAGE_SIZE, cursor: pageParam, media: true, signal }),
+      filesApi.list({
+        path: folder,
+        limit: PAGE_SIZE,
+        cursor: pageParam,
+        media: true,
+        signal,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 30_000,
@@ -21,12 +27,19 @@ export function folderQueryOptions(folder: string) {
 }
 
 /** Merge pages; a delimited prefix can show up next to its own directory marker. */
-export function mergeListPages(pages: readonly { items: readonly ListItem[] }[]): ListItem[] {
+export function mergeListPages(
+  pages: readonly { items: readonly ListItem[] }[]
+): ListItem[] {
   const byKey = new Map<string, ListItem>()
   for (const page of pages) {
     for (const item of page.items) {
       const existing = byKey.get(item.key)
-      byKey.set(item.key, existing ? { ...existing, ...item, isDir: existing.isDir || item.isDir } : item)
+      byKey.set(
+        item.key,
+        existing
+          ? { ...existing, ...item, isDir: existing.isDir || item.isDir }
+          : item
+      )
     }
   }
   return Array.from(byKey.values())
@@ -44,7 +57,10 @@ export function useFolder(folder: string) {
     if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage])
 
-  const items = React.useMemo(() => mergeListPages(query.data?.pages ?? []), [query.data])
+  const items = React.useMemo(
+    () => mergeListPages(query.data?.pages ?? []),
+    [query.data]
+  )
 
   return {
     items,

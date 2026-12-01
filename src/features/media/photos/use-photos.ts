@@ -1,5 +1,9 @@
 import * as React from "react"
-import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import type { ListItem } from "@shared/api"
 import { PHOTOS_PAGE_MAX } from "@shared/api/photos"
 import { unquoteEtag } from "@shared/api/thumbs"
@@ -14,7 +18,13 @@ export const photosQueryKey = (prefix: string) => ["photos", prefix] as const
 export function photosQueryOptions(prefix = "") {
   return infiniteQueryOptions({
     queryKey: photosQueryKey(prefix),
-    queryFn: ({ pageParam, signal }) => mediaApi.photos({ prefix: prefix || undefined, cursor: pageParam, limit: PHOTOS_PAGE_MAX, signal }),
+    queryFn: ({ pageParam, signal }) =>
+      mediaApi.photos({
+        prefix: prefix || undefined,
+        cursor: pageParam,
+        limit: PHOTOS_PAGE_MAX,
+        signal,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 60_000,
@@ -45,7 +55,13 @@ export function usePhotos(prefix = "") {
       if (event.type !== "updated" || event.action.type !== "invalidate") return
       if (event.query.queryKey[0] !== "folder") return
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: photosQueryKey(prefix) }), 400)
+      timer = setTimeout(
+        () =>
+          void queryClient.invalidateQueries({
+            queryKey: photosQueryKey(prefix),
+          }),
+        400
+      )
     })
     return () => {
       unsubscribe()

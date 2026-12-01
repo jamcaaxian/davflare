@@ -6,7 +6,8 @@ import * as zlib from "node:zlib"
 
 type Crc32 = (data: Uint8Array, value?: number) => number
 
-const native: Crc32 | undefined = typeof zlib.crc32 === "function" ? zlib.crc32 : undefined
+const native: Crc32 | undefined =
+  typeof zlib.crc32 === "function" ? zlib.crc32 : undefined
 
 let table: Uint32Array | undefined
 
@@ -23,7 +24,8 @@ function buildTable(): Uint32Array {
 export function crc32Js(data: Uint8Array, value = 0): number {
   table ??= buildTable()
   let crc = ~value >>> 0
-  for (let i = 0; i < data.length; i++) crc = table[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8)
+  for (let i = 0; i < data.length; i++)
+    crc = table[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8)
   return ~crc >>> 0
 }
 

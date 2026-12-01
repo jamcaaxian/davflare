@@ -35,7 +35,12 @@ font-weight:650;text-decoration:none;letter-spacing:-.01em}
 @media (max-width:820px){.docs{grid-template-columns:1fr}.toc{position:static;max-height:none}}
 `
 
-function toc(lang: SiteLang, siteTitle: string, nav: DocsNavItem[], current: string | null): string {
+function toc(
+  lang: SiteLang,
+  siteTitle: string,
+  nav: DocsNavItem[],
+  current: string | null
+): string {
   const items = nav
     .map((item) => {
       const currentAttr = item.href === current ? ' aria-current="page"' : ""
@@ -68,12 +73,19 @@ ${toc(options.lang, options.siteTitle, options.nav, options.current)}
   })
 }
 
-export function renderDocsIndex(options: { lang: SiteLang; siteTitle: string; nav: DocsNavItem[] }): string {
+export function renderDocsIndex(options: {
+  lang: SiteLang
+  siteTitle: string
+  nav: DocsNavItem[]
+}): string {
   const { lang } = options
   const list = options.nav.length
     ? `<ol class="doc-list">${options.nav
         .map((item) => {
-          const file = item.file && item.file !== item.title ? `<small>${escapeHtml(item.file)}</small>` : ""
+          const file =
+            item.file && item.file !== item.title
+              ? `<small>${escapeHtml(item.file)}</small>`
+              : ""
           return `<li><a href="${escapeHtml(encodeURIComponent(item.href))}"><strong>${escapeHtml(item.title)}</strong>${file}</a></li>`
         })
         .join("")}</ol>`
@@ -86,5 +98,12 @@ ${toc(lang, options.siteTitle, options.nav, null)}
     meta: escapeHtml(label(lang, "docsCount", { count: options.nav.length })),
   })}${list}</section>
 </div>`
-  return siteShell({ lang, title: options.siteTitle, body, css: DOCS_CSS, wide: true, footer: label(lang, "footer") })
+  return siteShell({
+    lang,
+    title: options.siteTitle,
+    body,
+    css: DOCS_CSS,
+    wide: true,
+    footer: label(lang, "footer"),
+  })
 }

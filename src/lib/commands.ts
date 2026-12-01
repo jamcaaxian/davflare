@@ -53,14 +53,18 @@ export interface CommandProvider {
   group: string
   /** Minimum query length before `search` runs (default 2). */
   minQuery?: number
-  search: (query: string, options: { signal: AbortSignal }) => Promise<CommandResult[]>
+  search: (
+    query: string,
+    options: { signal: AbortSignal }
+  ) => Promise<CommandResult[]>
 }
 
 const groups = createRegistry<CommandGroup>()
 const commands = createRegistry<Command>()
 const providers = createRegistry<CommandProvider>()
 
-export const registerCommandGroup = (group: CommandGroup) => groups.register(group)
+export const registerCommandGroup = (group: CommandGroup) =>
+  groups.register(group)
 export const registerCommand = (command: Command) => commands.register(command)
 export const registerCommandProvider = (provider: CommandProvider) =>
   providers.register(provider)
@@ -70,12 +74,13 @@ export const useCommands = () => commands.useAll()
 export const useCommandProviders = () => providers.useAll()
 
 export function commandLabel(command: Command, t: Translate): string {
-  return typeof command.label === "function" ? command.label(t) : t(command.label)
+  return typeof command.label === "function"
+    ? command.label(t)
+    : t(command.label)
 }
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Palette visibility (opened by ⌘K, "/", the search button, or programmatically).                */
-
 
 interface CommandPaletteState {
   open: boolean

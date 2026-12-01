@@ -9,8 +9,17 @@ import type { FeatureFlags } from "@shared/api/config"
 import type { TokenScope } from "@shared/api/tokens"
 import type { Env } from "../../env"
 import { extractBearerToken, isOwnerCredentials, parseBasicAuth } from "./basic"
-import { readSessionCookie, validateSession, type SessionRecord } from "./sessions"
-import { effectiveScopes, findToken, isTokenExpired, type LoadedToken } from "./tokens"
+import {
+  readSessionCookie,
+  validateSession,
+  type SessionRecord,
+} from "./sessions"
+import {
+  effectiveScopes,
+  findToken,
+  isTokenExpired,
+  type LoadedToken,
+} from "./tokens"
 
 export interface OwnerSessionPrincipal {
   kind: "owner"
@@ -79,13 +88,19 @@ async function tokenPrincipal(
       tokenId: token.record.id,
       scopes: effectiveScopes(token.record),
       readOnly: token.record.readOnly === true,
-      root: token.record.root ? token.record.root.replace(/^\/+|\/+$/g, "") || null : null,
+      root: token.record.root
+        ? token.record.root.replace(/^\/+|\/+$/g, "") || null
+        : null,
     },
     token,
   }
 }
 
-export async function resolvePrincipal(request: Request, env: Env, flags: FeatureFlags): Promise<ResolvedAuth> {
+export async function resolvePrincipal(
+  request: Request,
+  env: Env,
+  flags: FeatureFlags
+): Promise<ResolvedAuth> {
   let clearSessionCookie = false
 
   const cookie = readSessionCookie(request)
@@ -93,7 +108,11 @@ export async function resolvePrincipal(request: Request, env: Env, flags: Featur
     const session = await validateSession(env.BUCKET, cookie)
     if (session) {
       return {
-        principal: { kind: "owner", via: "session", sessionId: session.record.id },
+        principal: {
+          kind: "owner",
+          via: "session",
+          sessionId: session.record.id,
+        },
         session: session.record,
         sessionCookieValue: cookie,
         refreshSession: session.shouldRefresh,
@@ -113,21 +132,32 @@ export async function resolvePrincipal(request: Request, env: Env, flags: Featur
       const resolved = await tokenPrincipal(env, flags, basic.password)
       if ("principal" in resolved) return { ...resolved, clearSessionCookie }
       if (resolved.failure !== "token_invalid") {
-        return { principal: { kind: "public", failure: resolved.failure }, clearSessionCookie }
+        return {
+          principal: { kind: "public", failure: resolved.failure },
+          clearSessionCookie,
+        }
       }
     }
-    return { principal: { kind: "public", failure: "bad_credentials" }, clearSessionCookie }
+    return {
+      principal: { kind: "public", failure: "bad_credentials" },
+      clearSessionCookie,
+    }
   }
 
   const rawKey = extractBearerToken(request)
   if (rawKey) {
     const resolved = await tokenPrincipal(env, flags, rawKey)
     if ("principal" in resolved) return { ...resolved, clearSessionCookie }
-    return { principal: { kind: "public", failure: resolved.failure }, clearSessionCookie }
+    return {
+      principal: { kind: "public", failure: resolved.failure },
+      clearSessionCookie,
+    }
   }
 
   return {
-    principal: clearSessionCookie ? { kind: "public", failure: "session_invalid" } : { kind: "public" },
+    principal: clearSessionCookie
+      ? { kind: "public", failure: "session_invalid" }
+      : { kind: "public" },
     clearSessionCookie,
   }
 }
@@ -136,6 +166,8 @@ export function isOwner(principal: Principal): principal is OwnerPrincipal {
   return principal.kind === "owner"
 }
 
-export function isSessionOwner(principal: Principal): principal is OwnerSessionPrincipal {
+export function isSessionOwner(
+  principal: Principal
+): principal is OwnerSessionPrincipal {
   return principal.kind === "owner" && principal.via === "session"
 }

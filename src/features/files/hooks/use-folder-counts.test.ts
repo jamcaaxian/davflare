@@ -13,9 +13,15 @@ describe("folder counts batcher", () => {
       return Object.fromEntries(paths.map((path) => [path, path.length]))
     })
     const keys = Array.from({ length: 250 }, (_, index) => `folder-${index}`)
-    const results = Promise.all([...keys, "folder-1"].map((key) => batcher.load(key)))
+    const results = Promise.all(
+      [...keys, "folder-1"].map((key) => batcher.load(key))
+    )
     await vi.runAllTimersAsync()
-    expect(calls.map((call) => call.length)).toEqual([COUNTS_BATCH, COUNTS_BATCH, 50])
+    expect(calls.map((call) => call.length)).toEqual([
+      COUNTS_BATCH,
+      COUNTS_BATCH,
+      50,
+    ])
     // Duplicates share one request and one answer.
     expect(calls.flat().filter((key) => key === "folder-1")).toHaveLength(1)
     const values = await results

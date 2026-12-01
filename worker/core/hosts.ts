@@ -12,7 +12,10 @@ export function normalizeSitesHost(raw: string | undefined | null): string {
   return (raw || "").trim().toLowerCase().replace(/\.$/, "")
 }
 
-export function isSitesHost(host: string, sitesHost: string | undefined | null): boolean {
+export function isSitesHost(
+  host: string,
+  sitesHost: string | undefined | null
+): boolean {
   const want = normalizeSitesHost(sitesHost)
   if (!want) return false
   return normalizeSitesHost(host.split(":")[0]) === want
@@ -53,7 +56,10 @@ export function siteHostnameKey(hostname: string): string {
 /** Custom-domain → site slug, cached per isolate for 60 s including negative results. */
 const hostnameCache = new TtlCache<string, string | null>(60_000, 500)
 
-export async function lookupCustomSiteSlug(bucket: R2Bucket, host: string): Promise<string | null> {
+export async function lookupCustomSiteSlug(
+  bucket: R2Bucket,
+  host: string
+): Promise<string | null> {
   const hostname = normalizeHostname(host)
   if (!hostname || !isValidHostname(hostname)) return null
   return hostnameCache.getOrLoad(hostname, async () => {

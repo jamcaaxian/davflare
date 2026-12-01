@@ -79,10 +79,16 @@ const CORS_EXPOSE_HEADERS = [
 ].join(", ")
 
 export const webdavRoutes = createRouter()
-webdavRoutes.all("*", (c) => handleWebdavRequest(c.req.raw, c.env, c.get("principal")))
+webdavRoutes.all("*", (c) =>
+  handleWebdavRequest(c.req.raw, c.env, c.get("principal"))
+)
 
 /** The whole WebDAV surface for one request (exported for tests that need a custom env). */
-export async function handleWebdavRequest(request: Request, env: Env, principal: Principal): Promise<Response> {
+export async function handleWebdavRequest(
+  request: Request,
+  env: Env,
+  principal: Principal
+): Promise<Response> {
   let response: Response
   try {
     response = await dispatch(request, env, principal)
@@ -95,11 +101,20 @@ export async function handleWebdavRequest(request: Request, env: Env, principal:
 function optionsResponse(): Response {
   return new Response(null, {
     status: 200,
-    headers: { Allow: SUPPORTED_METHODS.join(", "), DAV: DAV_CLASS, "MS-Author-Via": "DAV" },
+    headers: {
+      Allow: SUPPORTED_METHODS.join(", "),
+      DAV: DAV_CLASS,
+      "MS-Author-Via": "DAV",
+    },
   })
 }
 
-function authorize(method: string, key: string, env: Env, principal: Principal): void {
+function authorize(
+  method: string,
+  key: string,
+  env: Env,
+  principal: Principal
+): void {
   if (!env.WEBDAV_USERNAME || !env.WEBDAV_PASSWORD) {
     throw new HttpError(403, "not_enabled", "WebDAV protocol is not enabled")
   }
@@ -108,22 +123,37 @@ function authorize(method: string, key: string, env: Env, principal: Principal):
   if (principal.kind === "owner") return
   if (principal.kind === "token" && principal.scopes.includes("webdav")) {
     if (read) {
-      if (!canSee(principal, key)) throw new HttpError(403, "outside_root", "This token is limited to another folder")
+      if (!canSee(principal, key))
+        throw new HttpError(
+          403,
+          "outside_root",
+          "This token is limited to another folder"
+        )
       return
     }
-    if (principal.readOnly) throw new HttpError(403, "read_only", "This token is read-only")
+    if (principal.readOnly)
+      throw new HttpError(403, "read_only", "This token is read-only")
     assertWithinRoot(principal, key)
     return
   }
-  throw new HttpError(401, "unauthorized", "Unauthorized", { headers: { "WWW-Authenticate": BASIC_REALM } })
+  throw new HttpError(401, "unauthorized", "Unauthorized", {
+    headers: { "WWW-Authenticate": BASIC_REALM },
+  })
 }
 
-async function dispatch(request: Request, env: Env, principal: Principal): Promise<Response> {
+async function dispatch(
+  request: Request,
+  env: Env,
+  principal: Principal
+): Promise<Response> {
   const url = new URL(request.url)
   if (url.pathname === DAV_MOUNT) {
     const location = new URL(url)
     location.pathname = `${DAV_MOUNT}/`
-    return new Response(null, { status: 307, headers: { Location: location.toString() } })
+    return new Response(null, {
+      status: 307,
+      headers: { Location: location.toString() },
+    })
   }
   const parsed = keyFromDavPath(url.pathname)
   if (!parsed) throw davError(400, "Bad Request")
@@ -131,11 +161,24 @@ async function dispatch(request: Request, env: Env, principal: Principal): Promi
   const { key, trailingSlash } = parsed
 
   const thumbnail = isV1ThumbnailKey(key)
-  if (isInternalKey(key) && !(thumbnail && ["GET", "HEAD", "PUT"].includes(method))) throw davError(404, "Not Found")
+  if (
+    isInternalKey(key) &&
+    !(thumbnail && ["GET", "HEAD", "PUT"].includes(method))
+  )
+    throw davError(404, "Not Found")
   if (method === "OPTIONS") return optionsResponse()
-  if (!(thumbnail && (method === "GET" || method === "HEAD"))) authorize(method, key, env, principal)
+  if (!(thumbnail && (method === "GET" || method === "HEAD")))
+    authorize(method, key, env, principal)
 
-  const ctx: DavContext = { request, env, url, key, trailingSlash, principal, storage: new Storage(env.BUCKET) }
+  const ctx: DavContext = {
+    request,
+    env,
+    url,
+    key,
+    trailingSlash,
+    principal,
+    storage: new Storage(env.BUCKET),
+  }
   switch (method) {
     case "GET":
       return handleGet(ctx)
@@ -170,18 +213,25 @@ function errorResponse(error: unknown): Response {
   if (error instanceof HttpError) {
     const headers = new Headers(error.headers)
     headers.set("Content-Type", "text/plain; charset=utf-8")
-    if (error.status === 401 && !headers.has("WWW-Authenticate")) headers.set("WWW-Authenticate", BASIC_REALM)
+    if (error.status === 401 && !headers.has("WWW-Authenticate"))
+      headers.set("WWW-Authenticate", BASIC_REALM)
     return new Response(error.message, { status: error.status, headers })
   }
   console.log(
     JSON.stringify({
       level: "error",
       msg: "webdav request failed",
-      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+      error:
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error),
       stack: error instanceof Error ? error.stack : undefined,
     })
   )
-  return new Response("Internal Server Error", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } })
+  return new Response("Internal Server Error", {
+    status: 500,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  })
 }
 
 function withCors(response: Response, request: Request): Response {

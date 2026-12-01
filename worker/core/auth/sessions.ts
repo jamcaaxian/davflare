@@ -4,11 +4,20 @@
  * Validation is cached per isolate for 60 s, so a revoked session may linger that long in other
  * isolates; the revoking isolate forgets it immediately.
  */
-import { R2_KEYS, SESSION_COOKIE_INSECURE, SESSION_COOKIE_SECURE } from "@shared/constants"
+import {
+  R2_KEYS,
+  SESSION_COOKIE_INSECURE,
+  SESSION_COOKIE_SECURE,
+} from "@shared/constants"
 import { TtlCache } from "../cache"
 import { DEFAULT_CONCURRENCY, mapLimit } from "../concurrency"
 import { clientIp } from "../ratelimit"
-import { randomHex, randomToken, sha256Hex, timingSafeEqualHex } from "../security"
+import {
+  randomHex,
+  randomToken,
+  sha256Hex,
+  timingSafeEqualHex,
+} from "../security"
 
 export interface SessionRecord {
   id: string
@@ -51,10 +60,17 @@ export function readCookie(request: Request, name: string): string | null {
 
 /** The session cookie value, whichever name the browser sent. */
 export function readSessionCookie(request: Request): string | null {
-  return readCookie(request, SESSION_COOKIE_SECURE) ?? readCookie(request, SESSION_COOKIE_INSECURE)
+  return (
+    readCookie(request, SESSION_COOKIE_SECURE) ??
+    readCookie(request, SESSION_COOKIE_INSECURE)
+  )
 }
 
-export function buildSessionCookie(url: URL, value: string, maxAgeSeconds: number): string {
+export function buildSessionCookie(
+  url: URL,
+  value: string,
+  maxAgeSeconds: number
+): string {
   const secure = isSecure(url)
   return [
     `${secure ? SESSION_COOKIE_SECURE : SESSION_COOKIE_INSECURE}=${value}`,
@@ -68,8 +84,13 @@ export function buildSessionCookie(url: URL, value: string, maxAgeSeconds: numbe
 
 /** Expire both cookie names (the browser ignores the one it never stored). */
 export function clearSessionCookies(url: URL): string[] {
-  const cookies = [`${SESSION_COOKIE_INSECURE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`]
-  if (isSecure(url)) cookies.push(`${SESSION_COOKIE_SECURE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure`)
+  const cookies = [
+    `${SESSION_COOKIE_INSECURE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
+  ]
+  if (isSecure(url))
+    cookies.push(
+      `${SESSION_COOKIE_SECURE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure`
+    )
   return cookies
 }
 
@@ -93,10 +114,17 @@ export async function createSession(
     httpMetadata: { contentType: "application/json" },
   })
   sessionCache.set(id, record)
-  return { record, value: `${id}.${secret}`, maxAgeSeconds: SESSION_TTL_MS / 1000 }
+  return {
+    record,
+    value: `${id}.${secret}`,
+    maxAgeSeconds: SESSION_TTL_MS / 1000,
+  }
 }
 
-async function loadRecord(bucket: R2Bucket, id: string): Promise<SessionRecord | null> {
+async function loadRecord(
+  bucket: R2Bucket,
+  id: string
+): Promise<SessionRecord | null> {
   return sessionCache.getOrLoad(id, async () => {
     const object = await bucket.get(recordKey(id))
     if (object === null) return null
@@ -125,15 +153,23 @@ export async function validateSession(
   if (!SID_RE.test(id) || secret.length < 20) return null
   const record = await loadRecord(bucket, id)
   if (!record) return null
-  if (!timingSafeEqualHex(record.secretHash, await sha256Hex(secret))) return null
+  if (!timingSafeEqualHex(record.secretHash, await sha256Hex(secret)))
+    return null
   const now = Date.now()
   if (isExpired(record, now)) return null
   const lastSeen = Date.parse(record.lastSeenAt)
-  return { record, shouldRefresh: !Number.isFinite(lastSeen) || now - lastSeen > REFRESH_AFTER_MS }
+  return {
+    record,
+    shouldRefresh:
+      !Number.isFinite(lastSeen) || now - lastSeen > REFRESH_AFTER_MS,
+  }
 }
 
 /** Slide the expiry forward and persist it. */
-export async function refreshSession(bucket: R2Bucket, record: SessionRecord): Promise<SessionRecord> {
+export async function refreshSession(
+  bucket: R2Bucket,
+  record: SessionRecord
+): Promise<SessionRecord> {
   const now = Date.now()
   const next: SessionRecord = {
     ...record,
@@ -147,7 +183,10 @@ export async function refreshSession(bucket: R2Bucket, record: SessionRecord): P
   return next
 }
 
-export async function revokeSession(bucket: R2Bucket, id: string): Promise<boolean> {
+export async function revokeSession(
+  bucket: R2Bucket,
+  id: string
+): Promise<boolean> {
   if (!SID_RE.test(id)) return false
   const existed = (await bucket.head(recordKey(id))) !== null
   await bucket.delete(recordKey(id))
@@ -161,7 +200,8 @@ export async function listSessions(bucket: R2Bucket): Promise<SessionRecord[]> {
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix: R2_KEYS.sessions, cursor })
-    for (const object of listing.objects) if (object.key.endsWith(".json")) keys.push(object.key)
+    for (const object of listing.objects)
+      if (object.key.endsWith(".json")) keys.push(object.key)
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
   const records = await mapLimit(keys, DEFAULT_CONCURRENCY, async (key) => {
@@ -175,14 +215,22 @@ export async function listSessions(bucket: R2Bucket): Promise<SessionRecord[]> {
   })
   const now = Date.now()
   return records
-    .filter((record): record is SessionRecord => record !== null && !isExpired(record, now))
+    .filter(
+      (record): record is SessionRecord =>
+        record !== null && !isExpired(record, now)
+    )
     .sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt))
 }
 
-export async function revokeOtherSessions(bucket: R2Bucket, keepId: string | null): Promise<number> {
+export async function revokeOtherSessions(
+  bucket: R2Bucket,
+  keepId: string | null
+): Promise<number> {
   const sessions = await listSessions(bucket)
   const doomed = sessions.filter((session) => session.id !== keepId)
-  await mapLimit(doomed, DEFAULT_CONCURRENCY, (session) => revokeSession(bucket, session.id))
+  await mapLimit(doomed, DEFAULT_CONCURRENCY, (session) =>
+    revokeSession(bucket, session.id)
+  )
   return doomed.length
 }
 

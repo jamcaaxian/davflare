@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest"
-import type { LoginResponse, MeResponse, SessionsResponse } from "@shared/api/auth"
+import type {
+  LoginResponse,
+  MeResponse,
+  SessionsResponse,
+} from "@shared/api/auth"
 import { R2_KEYS } from "@shared/constants"
-import { bucket, call, freshIp, login, ORIGIN, OWNER, ownerBasic, seedLegacyToken, useFreshState } from "../test/helpers"
+import {
+  bucket,
+  call,
+  freshIp,
+  login,
+  ORIGIN,
+  OWNER,
+  ownerBasic,
+  seedLegacyToken,
+  useFreshState,
+} from "../test/helpers"
 
 const JSON_HEADERS = { Accept: "application/json", Origin: ORIGIN }
 
@@ -9,16 +23,26 @@ describe("POST /api/auth/login", () => {
   useFreshState()
 
   it("sets an HttpOnly session cookie and persists a hashed record", async () => {
-    const res = await call("/api/auth/login", { method: "POST", json: OWNER, headers: JSON_HEADERS })
+    const res = await call("/api/auth/login", {
+      method: "POST",
+      json: OWNER,
+      headers: JSON_HEADERS,
+    })
     expect(res.status).toBe(200)
     const body = (await res.json()) as LoginResponse
     expect(body.username).toBe("admin")
     expect(body.session.current).toBe(true)
     const cookie = res.headers.get("Set-Cookie")!
-    expect(cookie).toMatch(/^__Host-df_session=[a-f0-9]{32}\.[A-Za-z0-9_-]{40,}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/)
-    const stored = await (await bucket().get(`${R2_KEYS.sessions}${body.session.id}.json`))!.json<Record<string, unknown>>()
+    expect(cookie).toMatch(
+      /^__Host-df_session=[a-f0-9]{32}\.[A-Za-z0-9_-]{40,}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/
+    )
+    const stored = await (await bucket().get(
+      `${R2_KEYS.sessions}${body.session.id}.json`
+    ))!.json<Record<string, unknown>>()
     expect(stored.secretHash).toMatch(/^[a-f0-9]{64}$/)
-    expect(JSON.stringify(stored)).not.toContain(cookie.split(".")[1]!.split(";")[0])
+    expect(JSON.stringify(stored)).not.toContain(
+      cookie.split(".")[1]!.split(";")[0]
+    )
   })
 
   it("uses the bare cookie name on plain HTTP", async () => {
@@ -27,7 +51,9 @@ describe("POST /api/auth/login", () => {
       json: OWNER,
       headers: { Origin: "http://localhost:5173" },
     })
-    expect(res.headers.get("Set-Cookie")).toMatch(/^df_session=.*; Max-Age=2592000$/)
+    expect(res.headers.get("Set-Cookie")).toMatch(
+      /^df_session=.*; Max-Age=2592000$/
+    )
   })
 
   it("rejects wrong credentials with a JSON error", async () => {
@@ -37,7 +63,12 @@ describe("POST /api/auth/login", () => {
       headers: JSON_HEADERS,
     })
     expect(res.status).toBe(401)
-    expect(await res.json()).toEqual({ error: { code: "invalid_credentials", message: "Invalid username or password" } })
+    expect(await res.json()).toEqual({
+      error: {
+        code: "invalid_credentials",
+        message: "Invalid username or password",
+      },
+    })
     expect(res.headers.get("WWW-Authenticate")).toBeNull()
   })
 
@@ -68,10 +99,16 @@ describe("session lifecycle", () => {
     expect(meBody).toMatchObject({ username: "admin", via: "session" })
     expect(meBody.session?.current).toBe(true)
 
-    const sessions = (await (await call("/api/auth/sessions", { cookie })).json()) as SessionsResponse
+    const sessions = (await (
+      await call("/api/auth/sessions", { cookie })
+    ).json()) as SessionsResponse
     expect(sessions.sessions).toHaveLength(1)
 
-    const logout = await call("/api/auth/logout", { method: "POST", cookie, headers: { Origin: ORIGIN } })
+    const logout = await call("/api/auth/logout", {
+      method: "POST",
+      cookie,
+      headers: { Origin: ORIGIN },
+    })
     expect(logout.status).toBe(204)
     expect(logout.headers.get("Set-Cookie")).toContain("Max-Age=0")
 
@@ -82,13 +119,17 @@ describe("session lifecycle", () => {
   })
 
   it("Basic owners can call me without a session", async () => {
-    const res = await call("/api/auth/me", { headers: { Authorization: ownerBasic() } })
+    const res = await call("/api/auth/me", {
+      headers: { Authorization: ownerBasic() },
+    })
     expect(await res.json()).toMatchObject({ via: "basic", session: null })
   })
 
   it("tokens are not owners", async () => {
     await seedLegacyToken("fd_token_for_me_00001")
-    const res = await call("/api/auth/me", { headers: { Authorization: "Bearer fd_token_for_me_00001" } })
+    const res = await call("/api/auth/me", {
+      headers: { Authorization: "Bearer fd_token_for_me_00001" },
+    })
     expect(res.status).toBe(401)
   })
 
@@ -96,16 +137,34 @@ describe("session lifecycle", () => {
     const a = await login()
     const b = await login()
     const c = await login()
-    const list = (await (await call("/api/auth/sessions", { cookie: a })).json()) as SessionsResponse
+    const list = (await (
+      await call("/api/auth/sessions", { cookie: a })
+    ).json()) as SessionsResponse
     expect(list.sessions).toHaveLength(3)
     const bId = list.sessions.find((session) => b.includes(session.id))!.id
 
-    const revokeB = await call(`/api/auth/sessions/${bId}`, { method: "DELETE", cookie: a, headers: { Origin: ORIGIN } })
+    const revokeB = await call(`/api/auth/sessions/${bId}`, {
+      method: "DELETE",
+      cookie: a,
+      headers: { Origin: ORIGIN },
+    })
     expect(revokeB.status).toBe(204)
     expect((await call("/api/auth/me", { cookie: b })).status).toBe(401)
-    expect((await call(`/api/auth/sessions/${bId}`, { method: "DELETE", cookie: a, headers: { Origin: ORIGIN } })).status).toBe(404)
+    expect(
+      (
+        await call(`/api/auth/sessions/${bId}`, {
+          method: "DELETE",
+          cookie: a,
+          headers: { Origin: ORIGIN },
+        })
+      ).status
+    ).toBe(404)
 
-    const others = await call("/api/auth/sessions", { method: "DELETE", cookie: a, headers: { Origin: ORIGIN } })
+    const others = await call("/api/auth/sessions", {
+      method: "DELETE",
+      cookie: a,
+      headers: { Origin: ORIGIN },
+    })
     expect(await others.json()).toEqual({ revoked: 1 })
     expect((await call("/api/auth/me", { cookie: c })).status).toBe(401)
     expect((await call("/api/auth/me", { cookie: a })).status).toBe(200)
@@ -115,7 +174,9 @@ describe("session lifecycle", () => {
     const cookie = await login()
     const id = cookie.split("=")[1]!.split(".")[0]!
     const key = `${R2_KEYS.sessions}${id}.json`
-    const record = await (await bucket().get(key))!.json<Record<string, string>>()
+    const record = await (await bucket().get(key))!.json<
+      Record<string, string>
+    >()
     const old = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString()
     await bucket().put(key, JSON.stringify({ ...record, lastSeenAt: old }))
     const { clearAllCaches } = await import("../core/cache")
@@ -142,13 +203,24 @@ describe("CSRF", () => {
     const noOrigin = await call("/api/auth/logout", { method: "POST", cookie })
     expect(noOrigin.status).toBe(403)
 
-    const viaReferer = await call("/api/auth/logout", { method: "POST", cookie, headers: { Referer: `${ORIGIN}/files/` } })
+    const viaReferer = await call("/api/auth/logout", {
+      method: "POST",
+      cookie,
+      headers: { Referer: `${ORIGIN}/files/` },
+    })
     expect(viaReferer.status).toBe(204)
   })
 
   it("does not apply to safe methods or non-cookie credentials", async () => {
     const cookie = await login()
-    expect((await call("/api/auth/me", { cookie, headers: { Origin: "https://evil.example" } })).status).toBe(200)
+    expect(
+      (
+        await call("/api/auth/me", {
+          cookie,
+          headers: { Origin: "https://evil.example" },
+        })
+      ).status
+    ).toBe(200)
     const basic = await call("/api/keys", {
       method: "POST",
       json: { name: "script" },

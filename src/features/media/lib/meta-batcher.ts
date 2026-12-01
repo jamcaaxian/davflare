@@ -12,7 +12,11 @@ const FLUSH_DELAY_MS = 800
 const pending = new Map<string, Record<string, PhotoMetaEntry>>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
-export function queuePhotoMeta(dir: string, name: string, entry: PhotoMetaEntry): void {
+export function queuePhotoMeta(
+  dir: string,
+  name: string,
+  entry: PhotoMetaEntry
+): void {
   let entries = pending.get(dir)
   if (!entries) pending.set(dir, (entries = {}))
   entries[name] = entry
@@ -27,7 +31,11 @@ export async function flushPhotoMeta(): Promise<void> {
   for (const [dir, entries] of batches) {
     const names = Object.keys(entries)
     for (let i = 0; i < names.length; i += PHOTO_META_MAX_ENTRIES) {
-      const chunk = Object.fromEntries(names.slice(i, i + PHOTO_META_MAX_ENTRIES).map((name) => [name, entries[name]!]))
+      const chunk = Object.fromEntries(
+        names
+          .slice(i, i + PHOTO_META_MAX_ENTRIES)
+          .map((name) => [name, entries[name]!])
+      )
       try {
         await mediaApi.postMeta({ dir, entries: chunk })
       } catch {

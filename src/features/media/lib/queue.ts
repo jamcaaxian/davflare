@@ -4,8 +4,18 @@ import { isApiError } from "@/lib/api"
 
 import { mediaApi } from "./api"
 import { recordServerThumbnail } from "./exif-refresh"
-import { generateThumbnails, storeThumbnails, UnsupportedMediaError, type ThumbSource } from "./pipeline"
-import { getThumb, learnAspect, rememberLocalUrl, setThumb } from "./thumb-store"
+import {
+  generateThumbnails,
+  storeThumbnails,
+  UnsupportedMediaError,
+  type ThumbSource,
+} from "./pipeline"
+import {
+  getThumb,
+  learnAspect,
+  rememberLocalUrl,
+  setThumb,
+} from "./thumb-store"
 
 /**
  * The thumbnail work queue: one job per ETag, visible tiles first.
@@ -29,7 +39,10 @@ let serverThumbnails = true
 let browserGenerating = 0
 const browserWaiters: Array<() => void> = []
 
-async function withBrowserSlot<T>(task: () => Promise<T>, signal: AbortSignal): Promise<T> {
+async function withBrowserSlot<T>(
+  task: () => Promise<T>,
+  signal: AbortSignal
+): Promise<T> {
   while (browserGenerating >= MAX_BROWSER_GENERATING) {
     await new Promise<void>((resolve) => browserWaiters.push(resolve))
     signal.throwIfAborted()
@@ -49,12 +62,28 @@ async function withBrowserSlot<T>(task: () => Promise<T>, signal: AbortSignal): 
  * - `absent`: the server answered that it will not build them, after checking they do not exist.
  * - `unknown`: not asked (videos, server off for the session) or no answer (network error).
  */
-async function generateOnServer(source: ThumbSource, signal: AbortSignal): Promise<"ready" | "absent" | "unknown"> {
-  if (!serverThumbnails || mediaKindOf(source.key, source.contentType) !== "image") return "unknown"
+async function generateOnServer(
+  source: ThumbSource,
+  signal: AbortSignal
+): Promise<"ready" | "absent" | "unknown"> {
+  if (
+    !serverThumbnails ||
+    mediaKindOf(source.key, source.contentType) !== "image"
+  )
+    return "unknown"
   try {
-    const result = await mediaApi.generateThumbs(source.key, source.etag, signal)
+    const result = await mediaApi.generateThumbs(
+      source.key,
+      source.etag,
+      signal
+    )
     learnAspect(source.etag, result.grid.width, result.grid.height)
-    if (result.generated) recordServerThumbnail({ key: source.key, etag: source.etag, display: result.display })
+    if (result.generated)
+      recordServerThumbnail({
+        key: source.key,
+        etag: source.etag,
+        display: result.display,
+      })
     return "ready"
   } catch (error) {
     if (signal.aborted || (error as Error)?.name === "AbortError") throw error
@@ -93,7 +122,12 @@ function nextJob(): Job | undefined {
   let best: Job | undefined
   for (const job of jobs.values()) {
     if (job.running) continue
-    if (!best || job.priority > best.priority || (job.priority === best.priority && job.seq < best.seq)) best = job
+    if (
+      !best ||
+      job.priority > best.priority ||
+      (job.priority === best.priority && job.seq < best.seq)
+    )
+      best = job
   }
   return best
 }
@@ -112,15 +146,28 @@ async function run(job: Job) {
   running++
   const { signal } = job.controller
   try {
-    const server = job.local ? "unknown" : await generateOnServer(job.source, signal)
-    if (server === "ready" || (server === "unknown" && job.probe && (await mediaApi.thumbExists(etag, "grid", signal)))) {
+    const server = job.local
+      ? "unknown"
+      : await generateOnServer(job.source, signal)
+    if (
+      server === "ready" ||
+      (server === "unknown" &&
+        job.probe &&
+        (await mediaApi.thumbExists(etag, "grid", signal)))
+    ) {
       setThumb(etag, { status: "ready" })
       return
     }
-    const generated = await withBrowserSlot(() => generateThumbnails(job.source, signal), signal)
+    const generated = await withBrowserSlot(
+      () => generateThumbnails(job.source, signal),
+      signal
+    )
     await storeThumbnails(job.source, generated, signal)
     learnAspect(etag, generated.grid.width, generated.grid.height)
-    setThumb(etag, { status: "ready", localUrl: rememberLocalUrl(etag, generated.grid.blob) })
+    setThumb(etag, {
+      status: "ready",
+      localUrl: rememberLocalUrl(etag, generated.grid.blob),
+    })
   } catch (error) {
     if (signal.aborted || (error as Error)?.name === "AbortError") {
       setThumb(etag, { status: "unknown" })
@@ -142,12 +189,19 @@ async function run(job: Job) {
 function canStart(etag: string): boolean {
   const entry = getThumb(etag)
   if (entry.status === "ready" || entry.status === "unsupported") return false
-  if (entry.status === "failed" && Date.now() - (entry.failedAt ?? 0) < RETRY_AFTER_MS) return false
+  if (
+    entry.status === "failed" &&
+    Date.now() - (entry.failedAt ?? 0) < RETRY_AFTER_MS
+  )
+    return false
   return true
 }
 
 /** Ask for a thumbnail while a tile is on screen; call the returned function when it leaves. */
-export function requestThumbnail(source: ThumbSource, options: { probe: boolean }): () => void {
+export function requestThumbnail(
+  source: ThumbSource,
+  options: { probe: boolean }
+): () => void {
   let job = jobs.get(source.etag)
   if (!job) {
     if (!canStart(source.etag)) return () => undefined
@@ -185,7 +239,9 @@ export function requestThumbnail(source: ThumbSource, options: { probe: boolean 
 }
 
 /** Thumbnails for a file the user just uploaded, from the bytes still in memory. */
-export function enqueueLocalThumbnail(source: ThumbSource & { file: Blob }): void {
+export function enqueueLocalThumbnail(
+  source: ThumbSource & { file: Blob }
+): void {
   const existing = jobs.get(source.etag)
   if (existing) {
     // Prefer the local bytes over downloading them again.
@@ -215,5 +271,10 @@ export function resetServerThumbnails(): void {
 
 /** Test helper. */
 export function queueSnapshot() {
-  return { running, queued: [...jobs.values()].filter((job) => !job.running).map((job) => job.source.etag) }
+  return {
+    running,
+    queued: [...jobs.values()]
+      .filter((job) => !job.running)
+      .map((job) => job.source.etag),
+  }
 }

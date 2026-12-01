@@ -44,14 +44,20 @@ export function writeThumb(
   contentType: string,
   meta: ThumbMeta
 ): Promise<R2Object> {
-  const customMetadata: Record<string, string> = { w: String(meta.w), h: String(meta.h) }
+  const customMetadata: Record<string, string> = {
+    w: String(meta.w),
+    h: String(meta.h),
+  }
   if (meta.src) customMetadata.src = meta.src
   if (meta.ow && meta.oh) {
     customMetadata.ow = String(meta.ow)
     customMetadata.oh = String(meta.oh)
   }
   return bucket.put(thumbKey(etag, size), body, {
-    httpMetadata: { contentType, cacheControl: "private, max-age=31536000, immutable" },
+    httpMetadata: {
+      contentType,
+      cacheControl: "private, max-age=31536000, immutable",
+    },
     customMetadata,
   })
 }
@@ -119,10 +125,17 @@ export async function sweepReplacedThumbs(
   if (stale.length > 0) await bucket.delete(stale)
 
   const done = !listing.truncated
-  await bucket.put(GC_STATE_KEY, JSON.stringify(done ? {} : { cursor: listing.cursor } satisfies GcState), {
-    httpMetadata: { contentType: "application/json" },
-  })
+  await bucket.put(
+    GC_STATE_KEY,
+    JSON.stringify(done ? {} : ({ cursor: listing.cursor } satisfies GcState)),
+    {
+      httpMetadata: { contentType: "application/json" },
+    }
+  )
   return { scanned: listing.objects.length, deleted: stale.length, done }
 }
 
-registerMaintenance({ name: "thumbs-v2-replaced", run: (env: Env) => sweepReplacedThumbs(env.BUCKET) })
+registerMaintenance({
+  name: "thumbs-v2-replaced",
+  run: (env: Env) => sweepReplacedThumbs(env.BUCKET),
+})

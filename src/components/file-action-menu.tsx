@@ -22,12 +22,17 @@ import {
 import { translate, useT } from "@/lib/i18n"
 
 /** Runs an action and turns failures into a toast (actions may still handle their own errors). */
-export async function runFileAction(action: FileAction, ctx: FileActionContext) {
+export async function runFileAction(
+  action: FileAction,
+  ctx: FileActionContext
+) {
   try {
     await action.run(ctx)
   } catch (error) {
     if ((error as Error)?.name === "AbortError") return
-    toast.error(isApiError(error) ? error.message : translate("common.unknownError"))
+    toast.error(
+      isApiError(error) ? error.message : translate("common.unknownError")
+    )
   }
 }
 
@@ -46,11 +51,15 @@ export function FileActionMenuItems({
   exclude?: readonly string[]
 }) {
   const t = useT()
-  const actions = useFileActions(ctx).filter((action) => !exclude?.includes(action.id))
+  const actions = useFileActions(ctx).filter(
+    (action) => !exclude?.includes(action.id)
+  )
   const groups = groupFileActions(actions)
   const Item = kind === "dropdown" ? DropdownMenuItem : ContextMenuItem
-  const Separator = kind === "dropdown" ? DropdownMenuSeparator : ContextMenuSeparator
-  const Shortcut = kind === "dropdown" ? DropdownMenuShortcut : ContextMenuShortcut
+  const Separator =
+    kind === "dropdown" ? DropdownMenuSeparator : ContextMenuSeparator
+  const Shortcut =
+    kind === "dropdown" ? DropdownMenuShortcut : ContextMenuShortcut
 
   return groups.map((group, index) => (
     <React.Fragment key={group[0].group}>

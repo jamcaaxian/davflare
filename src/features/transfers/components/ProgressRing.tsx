@@ -28,7 +28,10 @@ export function ProgressRing({
   const clamped = value === null ? 0.28 : Math.min(1, Math.max(0, value))
   return (
     <span
-      className={cn("relative inline-flex shrink-0 items-center justify-center", className)}
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center",
+        className
+      )}
       style={{ width: size, height: size }}
     >
       <svg
@@ -38,9 +41,19 @@ export function ProgressRing({
         aria-hidden="true"
         // `size-full`: buttons force un-sized SVGs to `size-4`, which shrank the ring into the
         // top-left corner, off centre from the icon inside it.
-        className={cn("absolute inset-0 size-full -rotate-90", value === null && "animate-spin motion-reduce:animate-none")}
+        className={cn(
+          "absolute inset-0 size-full -rotate-90",
+          value === null && "animate-spin motion-reduce:animate-none"
+        )}
       >
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-foreground/10" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          className="stroke-foreground/10"
+        />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -65,7 +78,13 @@ export function ProgressRing({
  * Upload progress around a round button (e.g. the phone tab bar's "+"): renders nothing while
  * idle. Place it inside a `relative` wrapper of the button; it draws just outside its edge.
  */
-export function TransfersProgressRing({ size = 56, className }: { size?: number; className?: string }) {
+export function TransfersProgressRing({
+  size = 56,
+  className,
+}: {
+  size?: number
+  className?: string
+}) {
   const summary = useTransfersState((state) => state.summary)
   if (summary.pending === 0) return null
   return (
@@ -73,7 +92,10 @@ export function TransfersProgressRing({ size = 56, className }: { size?: number;
       value={summary.progress}
       size={size}
       stroke={3}
-      className={cn("pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", className)}
+      className={cn(
+        "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        className
+      )}
     />
   )
 }

@@ -16,7 +16,11 @@ export interface Transform {
 export const IDENTITY: Transform = { scale: 1, x: 0, y: 0 }
 
 /** Largest translation that keeps the scaled content covering the stage (0 on an axis that fits). */
-export function panBounds(content: Size, viewport: Size, scale: number): { x: number; y: number } {
+export function panBounds(
+  content: Size,
+  viewport: Size,
+  scale: number
+): { x: number; y: number } {
   return {
     x: Math.max(0, (content.width * scale - viewport.width) / 2),
     y: Math.max(0, (content.height * scale - viewport.height) / 2),
@@ -24,7 +28,11 @@ export function panBounds(content: Size, viewport: Size, scale: number): { x: nu
 }
 
 /** Keeps the content inside its pan bounds. */
-export function clampTransform(t: Transform, content: Size, viewport: Size): Transform {
+export function clampTransform(
+  t: Transform,
+  content: Size,
+  viewport: Size
+): Transform {
   const b = panBounds(content, viewport, t.scale)
   return {
     scale: t.scale,
@@ -46,14 +54,22 @@ export function zoomAtPoint(
   const next = Math.min(limits.maxScale, Math.max(1, scale))
   const ratio = next / t.scale
   return clampTransform(
-    { scale: next, x: point.x - (point.x - t.x) * ratio, y: point.y - (point.y - t.y) * ratio },
+    {
+      scale: next,
+      x: point.x - (point.x - t.x) * ratio,
+      y: point.y - (point.y - t.y) * ratio,
+    },
     limits.content,
     limits.viewport
   )
 }
 
 /** Past an edge the content follows the finger at a third of the speed (rubber band). */
-export function rubberBand(value: number, limit: number, factor = 0.35): number {
+export function rubberBand(
+  value: number,
+  limit: number,
+  factor = 0.35
+): number {
   if (Math.abs(value) <= limit) return value
   const excess = Math.abs(value) - limit
   return Math.sign(value) * (limit + excess * factor)
@@ -74,13 +90,21 @@ export function maxZoomScale(fit: Size, natural: Size | null): number {
 }
 
 /** Double-tap target: actual size when that is a meaningful step up, else 2.5×. */
-export function doubleTapScale(fit: Size, natural: Size | null, maxScale: number): number {
+export function doubleTapScale(
+  fit: Size,
+  natural: Size | null,
+  maxScale: number
+): number {
   const actual = actualSizeScale(fit, natural)
   const target = actual >= 1.6 && actual <= 4 ? actual : 2.5
   return Math.min(maxScale, target)
 }
 
 /** Projects a release velocity (px/ms) into a resting point, like a decelerating fling. */
-export function fling(position: number, velocity: number, decelerationMs = 220): number {
+export function fling(
+  position: number,
+  velocity: number,
+  decelerationMs = 220
+): number {
   return position + velocity * decelerationMs
 }

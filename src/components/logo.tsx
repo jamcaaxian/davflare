@@ -12,12 +12,26 @@ export function LogoMark({ className, ...props }: React.ComponentProps<"svg">) {
       {...props}
     >
       <defs>
-        <linearGradient id={`${id}-fill`} x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id={`${id}-fill`}
+          x1="4"
+          y1="2"
+          x2="28"
+          y2="30"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset="0" stopColor="oklch(0.79 0.16 66)" />
           <stop offset="0.55" stopColor="oklch(0.69 0.19 48)" />
           <stop offset="1" stopColor="oklch(0.6 0.2 36)" />
         </linearGradient>
-        <linearGradient id={`${id}-shine`} x1="16" y1="0" x2="16" y2="16" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id={`${id}-shine`}
+          x1="16"
+          y1="0"
+          x2="16"
+          y2="16"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset="0" stopColor="white" stopOpacity="0.35" />
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>
@@ -37,12 +51,20 @@ export function LogoMark({ className, ...props }: React.ComponentProps<"svg">) {
   )
 }
 
-export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function Logo({
+  className,
+  compact = false,
+}: {
+  className?: string
+  compact?: boolean
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark className="size-7 drop-shadow-[0_1px_1px_oklch(0.4_0.12_45/0.25)]" />
       {compact ? null : (
-        <span className="text-[0.9375rem] font-semibold tracking-tight">Davflare</span>
+        <span className="text-[0.9375rem] font-semibold tracking-tight">
+          Davflare
+        </span>
       )}
     </span>
   )

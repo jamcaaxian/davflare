@@ -11,7 +11,14 @@ import { justify, rowOffsets } from "../lib/layout"
  * exact sizes and scrubbed by month.
  */
 export type TimelineRow =
-  | { kind: "month"; key: string; date: Date; count: number; top: number; height: number }
+  | {
+      kind: "month"
+      key: string
+      date: Date
+      count: number
+      top: number
+      height: number
+    }
   | {
       kind: "day"
       key: string
@@ -64,7 +71,9 @@ export interface TimelineOptions {
 }
 
 /** Responsive sizes: tighter headings on phones. */
-export function timelineMetrics(width: number): Omit<TimelineOptions, "width" | "gap" | "targetHeight"> {
+export function timelineMetrics(
+  width: number
+): Omit<TimelineOptions, "width" | "gap" | "targetHeight"> {
   const phone = width < 640
   return phone
     ? { monthHeight: 52, monthGapHeight: 76, dayHeight: 40 }
@@ -77,7 +86,8 @@ export function buildTimeline<T>(
   dateOf: (item: T) => Date,
   options: TimelineOptions
 ): TimelineLayout<T> {
-  const { width, gap, targetHeight, monthHeight, monthGapHeight, dayHeight } = options
+  const { width, gap, targetHeight, monthHeight, monthGapHeight, dayHeight } =
+    options
   const rows: TimelineRow[] = []
   const items: T[] = []
   const months: TimelineMonth[] = []
@@ -87,17 +97,36 @@ export function buildTimeline<T>(
   let top = 0
   for (const month of groupByMonthAndDay(input, dateOf)) {
     const height = months.length === 0 ? monthHeight : monthGapHeight
-    rows.push({ kind: "month", key: `m:${month.key}`, date: month.date, count: month.count, top, height })
+    rows.push({
+      kind: "month",
+      key: `m:${month.key}`,
+      date: month.date,
+      count: month.count,
+      top,
+      height,
+    })
     months.push({ key: month.key, date: month.date, count: month.count, top })
     top += height
     for (const day of month.days) {
       const start = items.length
       items.push(...day.items)
-      const dayRow = { kind: "day" as const, key: `d:${day.key}`, date: day.date, start, end: items.length, top, height: dayHeight }
+      const dayRow = {
+        kind: "day" as const,
+        key: `d:${day.key}`,
+        date: day.date,
+        start,
+        end: items.length,
+        top,
+        height: dayHeight,
+      }
       rows.push(dayRow)
       days.push(dayRow)
       top += dayHeight
-      const justified = justify(day.items.map(aspectOf), { width, targetHeight, gap })
+      const justified = justify(day.items.map(aspectOf), {
+        width,
+        targetHeight,
+        gap,
+      })
       for (const row of justified) {
         rows.push({
           kind: "photos",
@@ -118,7 +147,10 @@ export function buildTimeline<T>(
 }
 
 /** Index of the last entry whose `top` is at or above `y` (-1 when `y` is above the first). */
-export function lastAtOrAbove<R extends { top: number }>(entries: readonly R[], y: number): number {
+export function lastAtOrAbove<R extends { top: number }>(
+  entries: readonly R[],
+  y: number
+): number {
   let low = 0
   let high = entries.length - 1
   let found = -1
@@ -151,7 +183,10 @@ export interface ScrubberMark {
  * Months on a linear track: the track maps the timeline's scroll range, so a month's mark sits
  * where scrolling would take it. `scrollable` = content height − viewport height.
  */
-export function scrubberMarks(months: readonly TimelineMonth[], scrollable: number): ScrubberMark[] {
+export function scrubberMarks(
+  months: readonly TimelineMonth[],
+  scrollable: number
+): ScrubberMark[] {
   const range = Math.max(1, scrollable)
   let year = Number.NaN
   return months.map((month) => {
@@ -169,12 +204,17 @@ export function scrubberMarks(months: readonly TimelineMonth[], scrollable: numb
 }
 
 /** Year labels that fit: drops a label closer than `minGap` px to the previous one shown. */
-export function visibleYearLabels(marks: readonly ScrubberMark[], trackHeight: number, minGap = 22): ScrubberMark[] {
+export function visibleYearLabels(
+  marks: readonly ScrubberMark[],
+  trackHeight: number,
+  minGap = 22
+): ScrubberMark[] {
   const shown: ScrubberMark[] = []
   for (const mark of marks) {
     if (!mark.yearStart) continue
     const previous = shown[shown.length - 1]
-    if (previous && (mark.position - previous.position) * trackHeight < minGap) continue
+    if (previous && (mark.position - previous.position) * trackHeight < minGap)
+      continue
     shown.push(mark)
   }
   return shown
@@ -184,7 +224,11 @@ export function visibleYearLabels(marks: readonly ScrubberMark[], trackHeight: n
  * The month a track position (0–1) points at: the last one at or above it. `tolerance` (also
  * 0–1) lets a pointer just above a mark — a click on its label — still pick that mark.
  */
-export function markAt(marks: readonly ScrubberMark[], position: number, tolerance = 0): ScrubberMark | undefined {
+export function markAt(
+  marks: readonly ScrubberMark[],
+  position: number,
+  tolerance = 0
+): ScrubberMark | undefined {
   if (marks.length === 0) return undefined
   let found = marks[0]!
   for (const mark of marks) {

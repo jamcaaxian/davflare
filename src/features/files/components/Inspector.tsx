@@ -4,13 +4,28 @@ import { CheckIcon, CopyIcon, EllipsisIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { ListItem } from "@shared/api"
 
-import { FileActionMenuItems, runFileAction } from "@/components/file-action-menu"
+import {
+  FileActionMenuItems,
+  runFileAction,
+} from "@/components/file-action-menu"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { FileThumbnail } from "@/features/media"
-import { fileActionLabel, useFileActions, type FileActionContext } from "@/lib/file-actions"
+import {
+  fileActionLabel,
+  useFileActions,
+  type FileActionContext,
+} from "@/lib/file-actions"
 import { fileKind } from "@/lib/file-kind"
 import { formatBytes, formatDateTime } from "@/lib/format"
 import { useLocale, useT } from "@/lib/i18n"
@@ -37,9 +52,16 @@ export function InspectorContent({
   return (
     <div className={cn("flex h-full min-h-0 flex-col", className)}>
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-4">
-        <h2 className="text-[0.8125rem] font-semibold tracking-tight text-muted-foreground">{t("files.details")}</h2>
+        <h2 className="text-[0.8125rem] font-semibold tracking-tight text-muted-foreground">
+          {t("files.details")}
+        </h2>
         {onClose ? (
-          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t("files.closeDetails")}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label={t("files.closeDetails")}
+          >
             <XIcon />
           </Button>
         ) : null}
@@ -63,7 +85,9 @@ function NothingSelected() {
     <div className="flex flex-col items-center px-4 pt-16 text-center">
       <FolderGlyph className="w-14 opacity-80" />
       <p className="mt-4 text-sm font-medium">{t("files.noSelectionTitle")}</p>
-      <p className="mt-1 text-[0.8125rem] text-pretty text-muted-foreground">{t("files.noSelectionHint")}</p>
+      <p className="mt-1 text-[0.8125rem] text-pretty text-muted-foreground">
+        {t("files.noSelectionHint")}
+      </p>
     </div>
   )
 }
@@ -94,8 +118,12 @@ function SingleItem({ item }: { item: ListItem }) {
       </div>
 
       <div className="space-y-1">
-        <p className="text-[0.9375rem] leading-snug font-semibold tracking-tight break-words">{item.name}</p>
-        <p className="text-[0.8125rem] text-muted-foreground">{t(KIND_LABELS[kind])}</p>
+        <p className="text-[0.9375rem] leading-snug font-semibold tracking-tight break-words">
+          {item.name}
+        </p>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t(KIND_LABELS[kind])}
+        </p>
       </div>
 
       <InspectorActions item={item} />
@@ -108,15 +136,29 @@ function SingleItem({ item }: { item: ListItem }) {
         ) : (
           <Row label={t("files.size")}>{formatBytes(item.size, locale)}</Row>
         )}
-        {modified ? <Row label={t("files.modified")}>{formatDateTime(modified, locale)}</Row> : null}
-        {item.uploaded && item.mtime ? <Row label={t("files.uploaded")}>{formatDateTime(item.uploaded, locale)}</Row> : null}
+        {modified ? (
+          <Row label={t("files.modified")}>
+            {formatDateTime(modified, locale)}
+          </Row>
+        ) : null}
+        {item.uploaded && item.mtime ? (
+          <Row label={t("files.uploaded")}>
+            {formatDateTime(item.uploaded, locale)}
+          </Row>
+        ) : null}
         <Row label={t("files.where")} copy={item.key}>
-          <span className="break-all">{where ? `/${where}` : t("files.root")}</span>
+          <span className="break-all">
+            {where ? `/${where}` : t("files.root")}
+          </span>
         </Row>
-        {item.contentType && !item.isDir ? <Row label={t("files.contentType")}>{item.contentType}</Row> : null}
+        {item.contentType && !item.isDir ? (
+          <Row label={t("files.contentType")}>{item.contentType}</Row>
+        ) : null}
         {item.etag ? (
           <Row label={t("files.etag")} copy={item.etag.replace(/"/g, "")}>
-            <span className="font-mono text-xs break-all">{item.etag.replace(/"/g, "")}</span>
+            <span className="font-mono text-xs break-all">
+              {item.etag.replace(/"/g, "")}
+            </span>
           </Row>
         ) : null}
       </dl>
@@ -127,7 +169,10 @@ function SingleItem({ item }: { item: ListItem }) {
 function ManyItems({ items }: { items: readonly ListItem[] }) {
   const t = useT()
   const locale = useLocale()
-  const total = items.reduce((sum, item) => sum + (item.isDir ? 0 : item.size), 0)
+  const total = items.reduce(
+    (sum, item) => sum + (item.isDir ? 0 : item.size),
+    0
+  )
   const folders = items.filter((item) => item.isDir).length
   const stack = items.slice(0, 3)
   return (
@@ -142,12 +187,19 @@ function ManyItems({ items }: { items: readonly ListItem[] }) {
               zIndex: index,
             }}
           >
-            <FileThumbnail item={item} size="grid" className="size-full object-cover" fallback={<FileIcon item={item} variant="tile" />} />
+            <FileThumbnail
+              item={item}
+              size="grid"
+              className="size-full object-cover"
+              fallback={<FileIcon item={item} variant="tile" />}
+            />
           </div>
         ))}
       </div>
       <div className="space-y-1">
-        <p className="text-[0.9375rem] font-semibold tracking-tight">{t("files.selectedCount", { count: items.length })}</p>
+        <p className="text-[0.9375rem] font-semibold tracking-tight">
+          {t("files.selectedCount", { count: items.length })}
+        </p>
         <p className="numeric text-[0.8125rem] text-muted-foreground">
           {t("files.summary", { folders, files: items.length - folders })}
         </p>
@@ -159,13 +211,21 @@ function ManyItems({ items }: { items: readonly ListItem[] }) {
   )
 }
 
-function Row({ label, copy, children }: { label: string; copy?: string; children: React.ReactNode }) {
+function Row({
+  label,
+  copy,
+  children,
+}: {
+  label: string
+  copy?: string
+  children: React.ReactNode
+}) {
   const t = useT()
   const [copied, setCopied] = React.useState(false)
   return (
     <div className="group/row flex items-start gap-3 py-2.5">
       <dt className="w-[5.5rem] shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="numeric min-w-0 flex-1">{children}</dd>
+      <dd className="min-w-0 flex-1 numeric">{children}</dd>
       {copy ? (
         <button
           type="button"
@@ -179,7 +239,11 @@ function Row({ label, copy, children }: { label: string; copy?: string; children
           }}
           className="-my-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-opacity outline-none group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40 max-md:opacity-100"
         >
-          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+          {copied ? (
+            <CheckIcon className="size-3.5" />
+          ) : (
+            <CopyIcon className="size-3.5" />
+          )}
         </button>
       ) : null}
     </div>
@@ -193,7 +257,9 @@ function InspectorActions({ item }: { item: ListItem }) {
     () => ({ folder: parentKey(item.key), items: [item], surface: "context" }),
     [item]
   )
-  const actions = useFileActions(ctx).filter((action) => action.id !== "files.info" && action.icon)
+  const actions = useFileActions(ctx).filter(
+    (action) => action.id !== "files.info" && action.icon
+  )
   const visible = actions.slice(0, 4)
   return (
     <div className="flex items-center gap-2">
@@ -205,7 +271,11 @@ function InspectorActions({ item }: { item: ListItem }) {
             <TooltipTrigger
               render={
                 <Button
-                  variant={action.variant === "destructive" ? "destructive" : "secondary"}
+                  variant={
+                    action.variant === "destructive"
+                      ? "destructive"
+                      : "secondary"
+                  }
                   size="icon"
                   aria-label={label}
                   onClick={() => void runFileAction(action, ctx)}
@@ -221,12 +291,22 @@ function InspectorActions({ item }: { item: ListItem }) {
       {actions.length > visible.length ? (
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="secondary" size="icon" aria-label={t("files.itemActions")} />}
+            render={
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label={t("files.itemActions")}
+              />
+            }
           >
             <EllipsisIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <FileActionMenuItems ctx={ctx} kind="dropdown" exclude={["files.info", ...visible.map((action) => action.id)]} />
+            <FileActionMenuItems
+              ctx={ctx}
+              kind="dropdown"
+              exclude={["files.info", ...visible.map((action) => action.id)]}
+            />
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -246,7 +326,11 @@ export function InspectorDrawerHost() {
     <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
       <DrawerContent className="max-h-[88svh]">
         <DrawerTitle className="sr-only">{t("files.details")}</DrawerTitle>
-        <InspectorContent items={[item]} onClose={() => setOpen(false)} className="max-h-[80svh]" />
+        <InspectorContent
+          items={[item]}
+          onClose={() => setOpen(false)}
+          className="max-h-[80svh]"
+        />
       </DrawerContent>
     </Drawer>
   )

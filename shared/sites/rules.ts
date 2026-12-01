@@ -74,7 +74,16 @@ export function siteExtension(name: string): string {
 const RASTER = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif"])
 /** Photos that browsers cannot show directly; publishable only through a web rendition. */
 const RENDITION_ONLY = new Set(["heic", "heif"])
-const AUDIO = new Set(["mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac"])
+const AUDIO = new Set([
+  "mp3",
+  "m4a",
+  "aac",
+  "ogg",
+  "oga",
+  "opus",
+  "wav",
+  "flac",
+])
 const VIDEO = new Set(["mp4", "m4v", "webm", "mov", "mkv"])
 const BOOKS = new Set(["pdf", "epub"])
 const MARKDOWN = new Set(["md", "markdown"])
@@ -187,7 +196,20 @@ export function siteMimeType(name: string): string {
 }
 
 /** Extensions a browser may execute when opened directly (served as attachments on generated sites). */
-const ACTIVE = new Set(["html", "htm", "xhtml", "xht", "shtml", "svg", "svgz", "xml", "xsl", "xslt", "js", "mjs"])
+const ACTIVE = new Set([
+  "html",
+  "htm",
+  "xhtml",
+  "xht",
+  "shtml",
+  "svg",
+  "svgz",
+  "xml",
+  "xsl",
+  "xslt",
+  "js",
+  "mjs",
+])
 
 export function isActiveSiteFile(rel: string): boolean {
   return ACTIVE.has(siteExtension(rel))
@@ -203,17 +225,26 @@ export function formatSiteBytes(bytes: number): string {
     value /= 1024
     unit += 1
   }
-  const text = unit === 0 ? String(Math.round(value)) : value.toFixed(value >= 100 ? 0 : 1)
+  const text =
+    unit === 0 ? String(Math.round(value)) : value.toFixed(value >= 100 ? 0 : 1)
   return `${text} ${units[unit]}`
 }
 
 /** Public URL of a site (`https://<SITES_HOST>/<slug>/`), or of a custom domain. */
-export function siteUrl(sitesHost: string | null | undefined, slug: string): string | null {
-  const host = (sitesHost ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "")
+export function siteUrl(
+  sitesHost: string | null | undefined,
+  slug: string
+): string | null {
+  const host = (sitesHost ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "")
   return host && slug ? `https://${host}/${slug}/` : null
 }
 
-export function siteHostnameUrl(hostname: string | null | undefined): string | null {
+export function siteHostnameUrl(
+  hostname: string | null | undefined
+): string | null {
   const host = (hostname ?? "").trim()
   return host ? `https://${host}/` : null
 }

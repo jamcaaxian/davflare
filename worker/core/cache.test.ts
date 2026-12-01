@@ -5,7 +5,10 @@ describe("TtlCache.getOrLoad", () => {
   it("does not share a pending load between callers", async () => {
     const cache = new TtlCache<string, number>(60_000)
     const load = vi.fn(async () => 7)
-    const [a, b] = await Promise.all([cache.getOrLoad("k", load), cache.getOrLoad("k", load)])
+    const [a, b] = await Promise.all([
+      cache.getOrLoad("k", load),
+      cache.getOrLoad("k", load),
+    ])
     expect([a, b]).toEqual([7, 7])
     // Each caller loads with its own I/O: a load owned by a cancelled request must not fail the other.
     expect(load).toHaveBeenCalledTimes(2)

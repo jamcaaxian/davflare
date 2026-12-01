@@ -1,4 +1,8 @@
-import type { CreateTokenRequest, CreateTokenResponse, TokenSummary } from "@shared/api"
+import type {
+  CreateTokenRequest,
+  CreateTokenResponse,
+  TokenSummary,
+} from "@shared/api"
 
 import { apiJson } from "./client"
 
@@ -9,7 +13,10 @@ export const tokensApi = {
   },
 
   create(body: CreateTokenRequest) {
-    return apiJson<CreateTokenResponse>("/api/keys", { method: "POST", json: body })
+    return apiJson<CreateTokenResponse>("/api/keys", {
+      method: "POST",
+      json: body,
+    })
   },
 
   revoke(id: string) {

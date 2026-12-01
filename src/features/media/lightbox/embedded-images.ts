@@ -5,7 +5,9 @@ import { getApiConfig } from "@/lib/api"
  * (`{baseUrl}/webdav/…`) are fetched with it and swapped for object URLs. No-op in web mode (the
  * session cookie authenticates plain image loads). Returns the cleanup (abort + revoke).
  */
-export function hydrateEmbeddedImages(root: HTMLElement): (() => void) | undefined {
+export function hydrateEmbeddedImages(
+  root: HTMLElement
+): (() => void) | undefined {
   const { mode, baseUrl, headers } = getApiConfig()
   if (mode !== "embed" || !baseUrl) return undefined
   const prefix = `${baseUrl}/webdav/`
@@ -14,8 +16,16 @@ export function hydrateEmbeddedImages(root: HTMLElement): (() => void) | undefin
   for (const image of root.querySelectorAll<HTMLImageElement>("img")) {
     const src = image.getAttribute("src")
     if (!src?.startsWith(prefix)) continue
-    fetch(src, { headers: headers(), credentials: "omit", signal: controller.signal })
-      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
+    fetch(src, {
+      headers: headers(),
+      credentials: "omit",
+      signal: controller.signal,
+    })
+      .then((response) =>
+        response.ok
+          ? response.blob()
+          : Promise.reject(new Error(String(response.status)))
+      )
       .then((blob) => {
         if (controller.signal.aborted) return
         const url = URL.createObjectURL(blob)

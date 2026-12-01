@@ -25,7 +25,11 @@ export interface InAppClipboard {
   directories: readonly string[]
 }
 
-export function clipboardPayload(op: ClipboardOp, items: readonly ListItem[], origin: string): ClipboardPayload {
+export function clipboardPayload(
+  op: ClipboardOp,
+  items: readonly ListItem[],
+  origin: string
+): ClipboardPayload {
   return {
     op,
     keys: items.map((item) => item.key),
@@ -43,11 +47,22 @@ function parsePayload(raw: string): ClipboardPayload | null {
   try {
     const value = JSON.parse(raw) as Partial<ClipboardPayload>
     if (value.op !== "copy" && value.op !== "cut") return null
-    if (!Array.isArray(value.keys) || !value.keys.every((key) => typeof key === "string")) return null
+    if (
+      !Array.isArray(value.keys) ||
+      !value.keys.every((key) => typeof key === "string")
+    )
+      return null
     const directories = Array.isArray(value.directories)
-      ? value.directories.filter((key): key is string => typeof key === "string")
+      ? value.directories.filter(
+          (key): key is string => typeof key === "string"
+        )
       : []
-    return { op: value.op, keys: value.keys, directories, origin: String(value.origin ?? "") }
+    return {
+      op: value.op,
+      keys: value.keys,
+      directories,
+      origin: String(value.origin ?? ""),
+    }
   } catch {
     return null
   }
@@ -68,14 +83,26 @@ export function resolvePaste(
   if (!inApp.op || inApp.keys.length === 0) return null
   const text = data.getData("text/plain")
   if (text && text !== clipboardText(inApp.keys)) return null
-  return { op: inApp.op, keys: [...inApp.keys], directories: [...inApp.directories], origin }
+  return {
+    op: inApp.op,
+    keys: [...inApp.keys],
+    directories: [...inApp.directories],
+    origin,
+  }
 }
 
 /** Screenshots arrive as `image.png`; give them a dated name instead. */
-export function namePastedFiles(files: readonly File[], baseName: string, now = new Date()): File[] {
+export function namePastedFiles(
+  files: readonly File[],
+  baseName: string,
+  now = new Date()
+): File[] {
   return files.map((file) =>
     !file.name || /^image\.\w+$/i.test(file.name)
-      ? new File([file], pastedFileName(baseName, file.type, now), { type: file.type, lastModified: file.lastModified })
+      ? new File([file], pastedFileName(baseName, file.type, now), {
+          type: file.type,
+          lastModified: file.lastModified,
+        })
       : file
   )
 }

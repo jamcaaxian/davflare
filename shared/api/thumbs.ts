@@ -38,7 +38,11 @@ export const THUMB_HEIGHT_HEADER = "X-Thumb-Height"
 export const THUMB_SOURCE_HEADER = "X-Source-Key"
 
 /** Content types a thumbnail may be stored as. */
-export const THUMB_CONTENT_TYPES: readonly string[] = ["image/webp", "image/jpeg", "image/png"]
+export const THUMB_CONTENT_TYPES: readonly string[] = [
+  "image/webp",
+  "image/jpeg",
+  "image/png",
+]
 
 /** Largest accepted X-Thumb-Width / X-Thumb-Height. */
 export const THUMB_MAX_DIMENSION = 10_000

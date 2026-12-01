@@ -1,4 +1,9 @@
-import { ArrowDownUpIcon, DownloadIcon, FolderUpIcon, UploadIcon } from "lucide-react"
+import {
+  ArrowDownUpIcon,
+  DownloadIcon,
+  FolderUpIcon,
+  UploadIcon,
+} from "lucide-react"
 
 import { registerCommand } from "@/lib/commands"
 import { registerFileAction } from "@/lib/file-actions"
@@ -32,7 +37,9 @@ registerFileAction({
   id: "transfers.download",
   group: "transfer",
   label: ({ items }, t) =>
-    items.length === 1 && !items[0].isDir ? t("transfers.download") : t("transfers.downloadZip"),
+    items.length === 1 && !items[0].isDir
+      ? t("transfers.download")
+      : t("transfers.downloadZip"),
   icon: DownloadIcon,
   order: 10,
   surfaces: ["context", "selection"],

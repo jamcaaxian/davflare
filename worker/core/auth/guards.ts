@@ -6,7 +6,12 @@
 import type { TokenScope } from "@shared/api/tokens"
 import { isWithinRoot } from "@shared/paths"
 import { HttpError, unauthorized } from "../http"
-import type { AuthFailure, OwnerPrincipal, Principal, TokenPrincipal } from "./principal"
+import type {
+  AuthFailure,
+  OwnerPrincipal,
+  Principal,
+  TokenPrincipal,
+} from "./principal"
 
 /** Legacy 401 bodies for the Open API (legacy/functions/api/_apikey.ts authorizeApiKey). */
 const API_FAILURE_MESSAGES: Record<AuthFailure | "missing", string> = {
@@ -35,7 +40,11 @@ export function requireOwner(
   if (principal.kind === "owner") return
   if (principal.kind === "token") {
     const status = options.tokenStatus ?? 401
-    throw new HttpError(status, status === 403 ? "forbidden" : "unauthorized", options.tokenMessage ?? "Unauthorized")
+    throw new HttpError(
+      status,
+      status === 403 ? "forbidden" : "unauthorized",
+      options.tokenMessage ?? "Unauthorized"
+    )
   }
   throw unauthorized("Unauthorized")
 }
@@ -48,7 +57,11 @@ export function requireScope(
   if (principal.kind === "owner") return
   if (principal.kind === "token") {
     if (principal.scopes.includes(scope)) return
-    throw new HttpError(403, "forbidden", `This token is not allowed to use ${scope}`)
+    throw new HttpError(
+      403,
+      "forbidden",
+      `This token is not allowed to use ${scope}`
+    )
   }
   throw apiUnauthorized(principal)
 }
@@ -68,7 +81,11 @@ export function principalRoot(principal: Principal): string | null {
 export function assertWithinRoot(principal: Principal, key: string): void {
   const root = principalRoot(principal)
   if (root && !isWithinRoot(key, root)) {
-    throw new HttpError(403, "outside_root", "This token is limited to another folder")
+    throw new HttpError(
+      403,
+      "outside_root",
+      "This token is limited to another folder"
+    )
   }
 }
 

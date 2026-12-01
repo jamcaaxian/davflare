@@ -38,10 +38,18 @@ export async function wipeBucket(): Promise<void> {
     const listing = await env.BUCKET.list({ cursor })
     // Thumbnails read during a test sit in the colo cache, which outlives the bucket: drop them too.
     for (const { key } of listing.objects) {
-      const match = key.startsWith(R2_KEYS.thumbsV2) ? /^([^/]+)\/(grid|view)\.webp$/.exec(key.slice(R2_KEYS.thumbsV2.length)) : null
-      if (match) await caches.default.delete(edgeCacheKey(ORIGIN, match[1]!, match[2] as "grid" | "view"))
+      const match = key.startsWith(R2_KEYS.thumbsV2)
+        ? /^([^/]+)\/(grid|view)\.webp$/.exec(
+            key.slice(R2_KEYS.thumbsV2.length)
+          )
+        : null
+      if (match)
+        await caches.default.delete(
+          edgeCacheKey(ORIGIN, match[1]!, match[2] as "grid" | "view")
+        )
     }
-    if (listing.objects.length > 0) await env.BUCKET.delete(listing.objects.map((object) => object.key))
+    if (listing.objects.length > 0)
+      await env.BUCKET.delete(listing.objects.map((object) => object.key))
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
 }
@@ -76,7 +84,8 @@ export function call(path: string, init: CallInit = {}): Promise<Response> {
     rest.body = JSON.stringify(json)
   }
   if (cookie) headers.set("Cookie", cookie)
-  if (!headers.has("CF-Connecting-IP")) headers.set("CF-Connecting-IP", freshIp())
+  if (!headers.has("CF-Connecting-IP"))
+    headers.set("CF-Connecting-IP", freshIp())
   const url = path.startsWith("http") ? path : `${ORIGIN}${path}`
   return SELF.fetch(url, { ...rest, headers })
 }
@@ -88,7 +97,8 @@ export async function login(origin = ORIGIN): Promise<string> {
     json: OWNER,
     headers: { Origin: origin },
   })
-  if (res.status !== 200) throw new Error(`login failed: ${res.status} ${await res.text()}`)
+  if (res.status !== 200)
+    throw new Error(`login failed: ${res.status} ${await res.text()}`)
   const setCookie = res.headers.get("Set-Cookie") ?? ""
   return setCookie.split(";")[0]!
 }
@@ -115,14 +125,28 @@ export async function seedLegacyToken(
 }
 
 /** Create a token through the API (owner Basic). */
-export async function createToken(body: Record<string, unknown>): Promise<{ id: string; key: string }> {
-  const res = await call("/api/keys", { method: "POST", json: body, headers: { Authorization: ownerBasic() } })
-  if (res.status !== 200) throw new Error(`createToken failed: ${res.status} ${await res.text()}`)
+export async function createToken(
+  body: Record<string, unknown>
+): Promise<{ id: string; key: string }> {
+  const res = await call("/api/keys", {
+    method: "POST",
+    json: body,
+    headers: { Authorization: ownerBasic() },
+  })
+  if (res.status !== 200)
+    throw new Error(`createToken failed: ${res.status} ${await res.text()}`)
   return (await res.json()) as { id: string; key: string }
 }
 
-export async function putFile(key: string, body: string | Uint8Array = "x", options: R2PutOptions = {}) {
-  return env.BUCKET.put(key, body, { httpMetadata: { contentType: "text/plain" }, ...options })
+export async function putFile(
+  key: string,
+  body: string | Uint8Array = "x",
+  options: R2PutOptions = {}
+) {
+  return env.BUCKET.put(key, body, {
+    httpMetadata: { contentType: "text/plain" },
+    ...options,
+  })
 }
 
 export async function putDir(key: string) {

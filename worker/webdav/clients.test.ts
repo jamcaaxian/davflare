@@ -3,13 +3,24 @@
  * Windows Explorer's Win32* PROPPATCH, macOS Finder's chunked PUT and Nextcloud-style X-OC-Mtime.
  */
 import { describe, expect, it } from "vitest"
-import { bucket, call, ORIGIN, ownerBasic, useFreshState } from "../test/helpers"
+import {
+  bucket,
+  call,
+  ORIGIN,
+  ownerBasic,
+  useFreshState,
+} from "../test/helpers"
 
 const AUTH = ownerBasic()
 const VAULT = "我的 笔记库"
 const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/")
 
-function dav(method: string, path: string, headers: Record<string, string> = {}, body?: BodyInit) {
+function dav(
+  method: string,
+  path: string,
+  headers: Record<string, string> = {},
+  body?: BodyInit
+) {
   return call(`/webdav/${enc(path)}`, {
     method,
     headers: { Authorization: AUTH, "Cache-Control": "no-cache", ...headers },
@@ -26,13 +37,24 @@ interface Entry {
 }
 
 async function propfind(path: string, depth: "0" | "1" | "infinity") {
-  const res = await dav("PROPFIND", path, { Depth: depth, "Content-Type": "application/xml" })
+  const res = await dav("PROPFIND", path, {
+    Depth: depth,
+    "Content-Type": "application/xml",
+  })
   const xml = await res.text()
-  const entries: Entry[] = [...xml.matchAll(/<(?:[\w-]+:)?response>([\s\S]*?)<\/(?:[\w-]+:)?response>/g)].map(([, block]) => {
-    const href = /<(?:[\w-]+:)?href>([^<]*)<\/(?:[\w-]+:)?href>/.exec(block!)![1]!
+  const entries: Entry[] = [
+    ...xml.matchAll(
+      /<(?:[\w-]+:)?response>([\s\S]*?)<\/(?:[\w-]+:)?response>/g
+    ),
+  ].map(([, block]) => {
+    const href = /<(?:[\w-]+:)?href>([^<]*)<\/(?:[\w-]+:)?href>/.exec(
+      block!
+    )![1]!
     return {
       href,
-      name: decodeURIComponent(href.replace(/&apos;/g, "'").replace(/&amp;/g, "&")),
+      name: decodeURIComponent(
+        href.replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+      ),
       lastmod: /<(?:[\w-]+:)?getlastmodified>([^<]*)</.exec(block!)?.[1] ?? "",
       length: /<(?:[\w-]+:)?getcontentlength>([^<]*)</.exec(block!)?.[1] ?? "",
       dir: /<(?:[\w-]+:)?collection\s*\/>/.test(block!),
@@ -69,12 +91,32 @@ describe("Obsidian Remotely Save", () => {
     expect((await propfind(`${VAULT}/`, "0")).status).toBe(404)
     expect((await dav("MKCOL", `${VAULT}/`)).status).toBe(201)
     expect((await propfind(`${VAULT}/`, "0")).status).toBe(207)
-    expect((await dav("OPTIONS", `${VAULT}/`)).headers.get("DAV")).toContain("1")
+    expect((await dav("OPTIONS", `${VAULT}/`)).headers.get("DAV")).toContain(
+      "1"
+    )
     const folder = `${VAULT}/rs-test-folder-abc/`
     const file = `${folder}rs-test-file-abc`
     expect((await dav("MKCOL", folder)).status).toBe(201)
-    expect((await dav("PUT", file, { "Content-Type": "application/octet-stream" }, new Uint8Array(100))).status).toBe(201)
-    expect((await dav("PUT", file, { "Content-Type": "application/octet-stream" }, new Uint8Array(200).fill(7))).status).toBe(204)
+    expect(
+      (
+        await dav(
+          "PUT",
+          file,
+          { "Content-Type": "application/octet-stream" },
+          new Uint8Array(100)
+        )
+      ).status
+    ).toBe(201)
+    expect(
+      (
+        await dav(
+          "PUT",
+          file,
+          { "Content-Type": "application/octet-stream" },
+          new Uint8Array(200).fill(7)
+        )
+      ).status
+    ).toBe(204)
     expect((await propfind(file, "0")).entries[0]!.length).toBe("200")
     const got = new Uint8Array(await (await dav("GET", file)).arrayBuffer())
     expect(got.length).toBe(200)
@@ -98,11 +140,34 @@ describe("Obsidian Remotely Save", () => {
       "emoji 🎉 笔记.md": "emoji",
     }
     for (const [key, content] of Object.entries(files)) {
-      expect((await dav("PUT", `${VAULT}/${key}`, { "Content-Type": "application/octet-stream" }, content)).status).toBe(201)
+      expect(
+        (
+          await dav(
+            "PUT",
+            `${VAULT}/${key}`,
+            { "Content-Type": "application/octet-stream" },
+            content
+          )
+        ).status
+      ).toBe(201)
     }
     const listed = await walk()
-    expect(listed.map((entry) => (entry.dir ? `${entry.key}/` : entry.key)).sort()).toEqual(
-      ["欢迎.md", "日记/", "日记/2026/", "日记/2026/10月 第1周.md", "附件/", "附件/截图 1.png", "附件/论文 (final).pdf", "空目录/", "special/", "special/a+b & c's 100% #1.md", "emoji 🎉 笔记.md"].sort()
+    expect(
+      listed.map((entry) => (entry.dir ? `${entry.key}/` : entry.key)).sort()
+    ).toEqual(
+      [
+        "欢迎.md",
+        "日记/",
+        "日记/2026/",
+        "日记/2026/10月 第1周.md",
+        "附件/",
+        "附件/截图 1.png",
+        "附件/论文 (final).pdf",
+        "空目录/",
+        "special/",
+        "special/a+b & c's 100% #1.md",
+        "emoji 🎉 笔记.md",
+      ].sort()
     )
     for (const entry of listed) {
       expect(entry.href).not.toMatch(/[^\x21-\x7e]/)
@@ -111,7 +176,10 @@ describe("Obsidian Remotely Save", () => {
     }
     const infinity = await propfind(VAULT, "infinity")
     expect(infinity.entries.length - 1).toBe(listed.length)
-    expect((await bucket().head(`${VAULT}/附件/截图 1.png`))?.httpMetadata?.contentType).toBe("image/png")
+    expect(
+      (await bucket().head(`${VAULT}/附件/截图 1.png`))?.httpMetadata
+        ?.contentType
+    ).toBe("image/png")
     for (const [key, content] of Object.entries(files)) {
       expect(await (await dav("GET", `${VAULT}/${key}`)).text()).toBe(content)
     }
@@ -120,7 +188,10 @@ describe("Obsidian Remotely Save", () => {
   it("file mtime/size stay stable across listings", async () => {
     await dav("MKCOL", `${VAULT}/`)
     await dav("PUT", `${VAULT}/a.md`, {}, "a")
-    const files = (list: Array<Entry & { key: string }>) => list.filter((entry) => !entry.dir).map((entry) => [entry.key, entry.lastmod, entry.length])
+    const files = (list: Array<Entry & { key: string }>) =>
+      list
+        .filter((entry) => !entry.dir)
+        .map((entry) => [entry.key, entry.lastmod, entry.length])
     const first = files(await walk())
     await new Promise((resolve) => setTimeout(resolve, 1100))
     expect(files(await walk())).toEqual(first)
@@ -135,7 +206,9 @@ describe("Obsidian Remotely Save", () => {
       Destination: `${ORIGIN}/webdav/${enc(`${VAULT}/附件/移动后 (1).md`)}`,
     })
     expect(move.status).toBe(201)
-    expect(await (await bucket().get(`${VAULT}/附件/移动后 (1).md`))?.text()).toBe("body")
+    expect(
+      await (await bucket().get(`${VAULT}/附件/移动后 (1).md`))?.text()
+    ).toBe("body")
   })
 
   it("trailing-slash variants behave as the plugin expects", async () => {
@@ -144,7 +217,9 @@ describe("Obsidian Remotely Save", () => {
     expect((await propfind(`${VAULT}/`, "1")).status).toBe(207)
     expect((await dav("MKCOL", `${VAULT}/sub`)).status).toBe(201)
     expect((await dav("MKCOL", `${VAULT}/sub/`)).status).toBe(405)
-    expect((await dav("PUT", `${VAULT}/missing/a.md`, {}, "x")).status).toBe(409)
+    expect((await dav("PUT", `${VAULT}/missing/a.md`, {}, "x")).status).toBe(
+      409
+    )
     expect((await dav("PUT", `${VAULT}/a.md/`, {}, "x")).status).toBe(405)
   })
 })
@@ -161,12 +236,23 @@ describe("Windows, Finder and Nextcloud-style clients", () => {
     expect((await dav("PUT", "report.docx", {}, "word bytes")).status).toBe(201)
     const before = (await propfind("report.docx", "0")).entries[0]!.lastmod
     await new Promise((resolve) => setTimeout(resolve, 1100))
-    const patch = await dav("PROPPATCH", "report.docx", { "Content-Type": "text/xml" }, WIN32("Fri, 06 Nov 2026 10:00:00 GMT"))
+    const patch = await dav(
+      "PROPPATCH",
+      "report.docx",
+      { "Content-Type": "text/xml" },
+      WIN32("Fri, 06 Nov 2026 10:00:00 GMT")
+    )
     expect(patch.status).toBe(207)
     expect(await patch.text()).toContain("HTTP/1.1 200 OK")
-    const after = await (await dav("PROPFIND", "report.docx", { Depth: "0" })).text()
-    expect(after).toContain('<Z:Win32FileAttributes xmlns:Z="urn:schemas-microsoft-com:">00000020</Z:Win32FileAttributes>')
-    expect((await propfind("report.docx", "0")).entries[0]!.lastmod).toBe(before)
+    const after = await (
+      await dav("PROPFIND", "report.docx", { Depth: "0" })
+    ).text()
+    expect(after).toContain(
+      '<Z:Win32FileAttributes xmlns:Z="urn:schemas-microsoft-com:">00000020</Z:Win32FileAttributes>'
+    )
+    expect((await propfind("report.docx", "0")).entries[0]!.lastmod).toBe(
+      before
+    )
     expect(await (await dav("GET", "report.docx")).text()).toBe("word bytes")
   })
 
@@ -177,7 +263,9 @@ describe("Windows, Finder and Nextcloud-style clients", () => {
     const xml = await (await dav("PROPPATCH", "a.txt", {}, body)).text()
     expect(xml).toContain("HTTP/1.1 403 Forbidden")
     expect(xml).toContain("HTTP/1.1 424 Failed Dependency")
-    expect(await (await dav("PROPFIND", "a.txt", { Depth: "0" })).text()).not.toContain(">red</Z:color>")
+    expect(
+      await (await dav("PROPFIND", "a.txt", { Depth: "0" })).text()
+    ).not.toContain(">red</Z:color>")
   })
 
   it("Finder: chunked PUT with X-Expected-Entity-Length streams into R2", async () => {
@@ -191,7 +279,10 @@ describe("Windows, Finder and Nextcloud-style clients", () => {
     })
     const res = await call("/webdav/finder.txt", {
       method: "PUT",
-      headers: { Authorization: AUTH, "X-Expected-Entity-Length": String(payload.byteLength) },
+      headers: {
+        Authorization: AUTH,
+        "X-Expected-Entity-Length": String(payload.byteLength),
+      },
       body,
       // @ts-expect-error -- workerd needs duplex for streamed request bodies
       duplex: "half",
@@ -209,22 +300,37 @@ describe("Windows, Finder and Nextcloud-style clients", () => {
       '<?xml version="1.0"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype></D:lockinfo>'
     )
     const token = lock.headers.get("Lock-Token")!
-    expect((await dav("PUT", "doc.pages", { If: `(${token})` }, "v2")).status).toBe(204)
-    expect((await dav("UNLOCK", "doc.pages", { "Lock-Token": token })).status).toBe(204)
+    expect(
+      (await dav("PUT", "doc.pages", { If: `(${token})` }, "v2")).status
+    ).toBe(204)
+    expect(
+      (await dav("UNLOCK", "doc.pages", { "Lock-Token": token })).status
+    ).toBe(204)
     expect(await (await dav("GET", "doc.pages")).text()).toBe("v2")
   })
 
   it("X-OC-Mtime sets getlastmodified and is acknowledged", async () => {
-    const res = await dav("PUT", "photo.jpg", { "X-OC-Mtime": "1700000000" }, "jpeg")
+    const res = await dav(
+      "PUT",
+      "photo.jpg",
+      { "X-OC-Mtime": "1700000000" },
+      "jpeg"
+    )
     expect(res.status).toBe(201)
     expect(res.headers.get("X-OC-MTime")).toBe("accepted")
-    expect((await propfind("photo.jpg", "0")).entries[0]!.lastmod).toBe(new Date(1_700_000_000_000).toUTCString())
-    expect((await dav("GET", "photo.jpg")).headers.get("Last-Modified")).toBe(new Date(1_700_000_000_000).toUTCString())
+    expect((await propfind("photo.jpg", "0")).entries[0]!.lastmod).toBe(
+      new Date(1_700_000_000_000).toUTCString()
+    )
+    expect((await dav("GET", "photo.jpg")).headers.get("Last-Modified")).toBe(
+      new Date(1_700_000_000_000).toUTCString()
+    )
   })
 
   it("an overwrite without X-OC-Mtime drops the old logical mtime", async () => {
     await dav("PUT", "photo.jpg", { "X-OC-Mtime": "1700000000" }, "jpeg")
     await dav("PUT", "photo.jpg", {}, "new jpeg")
-    expect((await propfind("photo.jpg", "0")).entries[0]!.lastmod).not.toBe(new Date(1_700_000_000_000).toUTCString())
+    expect((await propfind("photo.jpg", "0")).entries[0]!.lastmod).not.toBe(
+      new Date(1_700_000_000_000).toUTCString()
+    )
   })
 })

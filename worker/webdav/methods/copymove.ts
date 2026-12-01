@@ -10,11 +10,23 @@ import { META } from "@shared/constants"
 import { assertWithinRoot } from "../../core/auth"
 import { isInternalKey } from "../../core/paths"
 import { directoryMarkerOptions } from "../../core/storage"
-import { createdResponse, davError, parseDestination, type DavContext } from "../context"
+import {
+  createdResponse,
+  davError,
+  parseDestination,
+  type DavContext,
+} from "../context"
 import { assertCanWrite, stripLocks } from "../locks"
-import { assertParentCollection, collectTreeOrRefuse, refuseLargeTree } from "./shared"
+import {
+  assertParentCollection,
+  collectTreeOrRefuse,
+  refuseLargeTree,
+} from "./shared"
 
-export async function handleCopyMove(ctx: DavContext, move: boolean): Promise<Response> {
+export async function handleCopyMove(
+  ctx: DavContext,
+  move: boolean
+): Promise<Response> {
   const { request, url, key: source, storage, principal } = ctx
   const header = request.headers.get("Destination")
   if (header === null) throw davError(400, "Bad Request")
@@ -22,25 +34,37 @@ export async function handleCopyMove(ctx: DavContext, move: boolean): Promise<Re
   if (destination === null) throw davError(400, "Bad Request")
   if (isInternalKey(destination)) throw davError(404, "Not Found")
   if (destination === "" || source === "") throw davError(400, "Bad Request")
-  if (destination === source || destination.startsWith(`${source}/`)) throw davError(400, "Bad Request")
+  if (destination === source || destination.startsWith(`${source}/`))
+    throw davError(400, "Bad Request")
   assertWithinRoot(principal, destination)
-  const overwrite = (request.headers.get("Overwrite") ?? "T").trim().toUpperCase() !== "F"
+  const overwrite =
+    (request.headers.get("Overwrite") ?? "T").trim().toUpperCase() !== "F"
 
   const sourceStat = await storage.stat(source)
   if (!sourceStat) throw davError(404, "Not Found")
   const depth = request.headers.get("Depth") ?? "infinity"
   if (sourceStat.kind === "dir") {
-    if (move ? depth !== "infinity" : depth !== "0" && depth !== "infinity") throw davError(400, "Bad Request")
+    if (move ? depth !== "infinity" : depth !== "0" && depth !== "infinity")
+      throw davError(400, "Bad Request")
   }
   const shallow = sourceStat.kind === "dir" && depth === "0"
 
   if (move) {
-    const sourceTree = sourceStat.kind === "dir" ? await collectTreeOrRefuse(storage, source) : []
+    const sourceTree =
+      sourceStat.kind === "dir"
+        ? await collectTreeOrRefuse(storage, source)
+        : []
     await assertCanWrite(ctx, source, { descendants: sourceTree })
   }
   const destStat = await storage.stat(destination)
-  const destTree = destStat?.kind === "dir" ? await collectTreeOrRefuse(storage, destination) : []
-  await assertCanWrite(ctx, destination, { isRequestUri: false, descendants: overwrite ? destTree : [] })
+  const destTree =
+    destStat?.kind === "dir"
+      ? await collectTreeOrRefuse(storage, destination)
+      : []
+  await assertCanWrite(ctx, destination, {
+    isRequestUri: false,
+    descendants: overwrite ? destTree : [],
+  })
   await assertParentCollection(storage, destination)
   if (destStat && !overwrite) throw davError(412, "Precondition Failed")
 
@@ -60,10 +84,15 @@ export async function handleCopyMove(ctx: DavContext, move: boolean): Promise<Re
     // The destination key now holds the new resource: clear what is left of an overwritten folder,
     // and release the thumbnail of an overwritten file when it changed.
     if (destTree.length > 0) await storage.deleteObjects(destTree)
-    if (destStat?.kind === "file" && destStat.object.customMetadata?.[META.thumbnail] !== written.customMetadata?.[META.thumbnail]) {
+    if (
+      destStat?.kind === "file" &&
+      destStat.object.customMetadata?.[META.thumbnail] !==
+        written.customMetadata?.[META.thumbnail]
+    ) {
       await storage.releaseThumbnailRefs([destStat.object])
     }
-    if (move && sourceStat.kind === "file") await storage.deleteObjects([sourceStat.object])
+    if (move && sourceStat.kind === "file")
+      await storage.deleteObjects([sourceStat.object])
   } else {
     try {
       if (move) await storage.moveTree(source, destination, { overwrite: true })
@@ -74,5 +103,7 @@ export async function handleCopyMove(ctx: DavContext, move: boolean): Promise<Re
   }
 
   const isCollection = sourceStat.kind === "dir"
-  return destStat ? new Response(null, { status: 204 }) : createdResponse(destination, isCollection)
+  return destStat
+    ? new Response(null, { status: 204 })
+    : createdResponse(destination, isCollection)
 }

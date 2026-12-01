@@ -27,9 +27,13 @@ export function isInlineSafeMedia(contentType: string): boolean {
  * not inline-safe media (an uploaded text/html or image/svg+xml renders in an opaque origin).
  * Media keeps no sandbox because Chrome refuses to render PDFs in sandboxed documents.
  */
-export function applyStoredContentHardening(headers: Headers, contentType: string): void {
+export function applyStoredContentHardening(
+  headers: Headers,
+  contentType: string
+): void {
   headers.set("X-Content-Type-Options", "nosniff")
-  if (!isInlineSafeMedia(contentType)) headers.set("Content-Security-Policy", "sandbox")
+  if (!isInlineSafeMedia(contentType))
+    headers.set("Content-Security-Policy", "sandbox")
 }
 
 const EXTENSION_TYPES: Record<string, string> = {

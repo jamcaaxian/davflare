@@ -3,7 +3,16 @@
  * is the album lightbox (data passed as inert JSON). Shared chrome: shared/sites/html.ts.
  */
 import type { SiteLang } from "@shared/api/sites"
-import { escapeHtml, hero, hrefFor, icon, iconForName, safeJson, siteShell, siteTime } from "@shared/sites/html"
+import {
+  escapeHtml,
+  hero,
+  hrefFor,
+  icon,
+  iconForName,
+  safeJson,
+  siteShell,
+  siteTime,
+} from "@shared/sites/html"
 import { label } from "@shared/sites/labels"
 import { formatSiteBytes, isAudioName } from "@shared/sites/rules"
 
@@ -37,18 +46,29 @@ function hostOf(href: string): string {
   }
 }
 
-export function renderNavPage(options: { lang: SiteLang; title: string; groups: NavGroup[] }): string {
+export function renderNavPage(options: {
+  lang: SiteLang
+  title: string
+  groups: NavGroup[]
+}): string {
   const { lang } = options
-  const count = options.groups.reduce((sum, group) => sum + group.links.length, 0)
+  const count = options.groups.reduce(
+    (sum, group) => sum + group.links.length,
+    0
+  )
   const groups = options.groups
     .filter((group) => group.links.length > 0)
     .map((group) => {
       const links = group.links
         .map((link) => {
           const title = link.title || link.href
-          const initial = escapeHtml(Array.from(title.trim())[0]?.toUpperCase() ?? "•")
+          const initial = escapeHtml(
+            Array.from(title.trim())[0]?.toUpperCase() ?? "•"
+          )
           const safe = isSafeNavHref(link.href)
-          const sub = safe ? `<span class="sub">${escapeHtml(hostOf(link.href))}</span>` : ""
+          const sub = safe
+            ? `<span class="sub">${escapeHtml(hostOf(link.href))}</span>`
+            : ""
           const inner = `<span class="avatar">${initial}</span><span class="body"><span class="name">${escapeHtml(title)}</span>${sub}</span>`
           if (!safe) return `<li><span class="row dead">${inner}</span></li>`
           return `<li><a class="row" href="${escapeHtml(link.href.trim())}" target="_blank" rel="noopener noreferrer">${inner}${icon("external", "i muted")}</a></li>`
@@ -63,7 +83,13 @@ export function renderNavPage(options: { lang: SiteLang; title: string; groups: 
     meta: escapeHtml(label(lang, "navCount", { count })),
   })}
 ${groups ? `<div class="grid-groups">${groups}</div>` : `<div class="card"><p class="empty">${escapeHtml(label(lang, "navEmpty"))}</p></div>`}`
-  return siteShell({ lang, title: options.title, body, css: ".i.muted{color:var(--muted);width:15px;height:15px}", footer: footer(lang) })
+  return siteShell({
+    lang,
+    title: options.title,
+    body,
+    css: ".i.muted{color:var(--muted);width:15px;height:15px}",
+    footer: footer(lang),
+  })
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -124,20 +150,38 @@ d.addEventListener("keydown",function(e){if(!lb.classList.contains("on"))return;
 lb.addEventListener("touchstart",function(e){x0=e.touches[0].clientX},{passive:true});
 lb.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)show(dx<0?i+1:i-1)})})();`
 
-export function renderAlbumPage(options: { lang: SiteLang; title: string; photos: AlbumPhoto[] }): string {
+export function renderAlbumPage(options: {
+  lang: SiteLang
+  title: string
+  photos: AlbumPhoto[]
+}): string {
   const { lang, photos } = options
   const tiles = photos
     .map((photo, index) => {
-      const ar = Math.min(4, Math.max(0.25, photo.w > 0 && photo.h > 0 ? photo.w / photo.h : 1.5)).toFixed(4)
+      const ar = Math.min(
+        4,
+        Math.max(0.25, photo.w > 0 && photo.h > 0 ? photo.w / photo.h : 1.5)
+      ).toFixed(4)
       const loading = index < 12 ? "eager" : "lazy"
       return `<li class="tile" style="--ar:${ar}"><i></i><a href="${escapeHtml(photo.src)}" data-i="${index}"><img src="${escapeHtml(photo.thumb)}" alt="${escapeHtml(photo.name)}" loading="${loading}" decoding="async" width="${Math.round(Number(ar) * 300)}" height="300"></a></li>`
     })
     .join("")
-  const data = safeJson(photos.map((photo) => ({ src: photo.src, name: photo.name, original: photo.original ?? null })))
-  const dates = photos.map((photo) => photo.taken).filter((value): value is string => Boolean(value)).sort()
+  const data = safeJson(
+    photos.map((photo) => ({
+      src: photo.src,
+      name: photo.name,
+      original: photo.original ?? null,
+    }))
+  )
+  const dates = photos
+    .map((photo) => photo.taken)
+    .filter((value): value is string => Boolean(value))
+    .sort()
   const range = dates.length ? siteTime(dates[0]) : null
   const end = dates.length > 1 ? siteTime(dates[dates.length - 1]) : null
-  const when = range ? ` · ${escapeHtml(end && end.text !== range.text ? `${range.text} – ${end.text}` : range.text)}` : ""
+  const when = range
+    ? ` · ${escapeHtml(end && end.text !== range.text ? `${range.text} – ${end.text}` : range.text)}`
+    : ""
   const body = `${hero({
     eyebrow: { icon: "image", text: label(lang, "album") },
     title: options.title,
@@ -183,14 +227,27 @@ function fileRow(file: ListedFile, lang: SiteLang, extra = ""): string {
 const LIST_CSS = `.row a.name{text-decoration:none}.row a.name:hover{text-decoration:underline;text-underline-offset:3px}
 @media (max-width:560px){.row .pill{padding:8px;}.row .pill:not(:only-child){font-size:0;gap:0}}`
 
-export function renderDirPage(options: { lang: SiteLang; title: string; files: ListedFile[]; subdirs?: number }): string {
+export function renderDirPage(options: {
+  lang: SiteLang
+  title: string
+  files: ListedFile[]
+  subdirs?: number
+}): string {
   const { lang, files } = options
-  const total = files.reduce((sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0), 0)
+  const total = files.reduce(
+    (sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0),
+    0
+  )
   const subdirs = Math.max(0, Math.floor(options.subdirs ?? 0))
   const body = `${hero({
     eyebrow: { icon: "folder", text: label(lang, "dir") },
     title: options.title,
-    meta: escapeHtml(label(lang, "dirCount", { count: files.length, size: formatSiteBytes(total) })),
+    meta: escapeHtml(
+      label(lang, "dirCount", {
+        count: files.length,
+        size: formatSiteBytes(total),
+      })
+    ),
   })}
 <section class="card">${
     files.length
@@ -198,7 +255,13 @@ export function renderDirPage(options: { lang: SiteLang; title: string; files: L
       : `<p class="empty">${escapeHtml(label(lang, "dirEmpty"))}</p>`
   }</section>
 ${subdirs > 0 ? `<p class="note">${escapeHtml(label(lang, "dirSubdirs", { count: subdirs }))}</p>` : ""}`
-  return siteShell({ lang, title: options.title, body, css: LIST_CSS, footer: footer(lang) })
+  return siteShell({
+    lang,
+    title: options.title,
+    body,
+    css: LIST_CSS,
+    footer: footer(lang),
+  })
 }
 
 export interface DownloadAsset extends ListedFile {
@@ -212,7 +275,10 @@ export function renderDownloadsPage(options: {
   notesHtml?: string | null
 }): string {
   const { lang, files } = options
-  const total = files.reduce((sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0), 0)
+  const total = files.reduce(
+    (sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0),
+    0
+  )
   const rows = files
     .map((file) =>
       fileRow(
@@ -228,12 +294,23 @@ export function renderDownloadsPage(options: {
   const body = `${hero({
     eyebrow: { icon: "download", text: label(lang, "downloads") },
     title: options.title,
-    meta: escapeHtml(label(lang, "downloadsCount", { count: files.length, size: formatSiteBytes(total) })),
+    meta: escapeHtml(
+      label(lang, "downloadsCount", {
+        count: files.length,
+        size: formatSiteBytes(total),
+      })
+    ),
   })}
 <section class="card">${rows ? `<ul class="rows">${rows}</ul>` : `<p class="empty">${escapeHtml(label(lang, "downloadsEmpty"))}</p>`}</section>
 ${notes}`
   const css = `${LIST_CSS}.notes{padding:24px clamp(20px,4vw,36px)}.notes h2{margin:0 0 14px;font-size:1.15rem;letter-spacing:-.01em}`
-  return siteShell({ lang, title: options.title, body, css, footer: footer(lang) })
+  return siteShell({
+    lang,
+    title: options.title,
+    body,
+    css,
+    footer: footer(lang),
+  })
 }
 
 export interface PodcastEpisode extends ListedFile {
@@ -267,7 +344,9 @@ export function renderPodcastPage(options: {
       return `<li class="ep"><div class="top"><span class="badge brand">${String(episodes.length - index).padStart(2, "0")}</span><span class="body"><span class="name">${title}</span><span class="sub">${escapeHtml(formatSiteBytes(ep.size))}${time ? ` · <time datetime="${escapeHtml(time.iso)}">${escapeHtml(time.text)}</time>` : ""}</span></span><a class="pill ghost" href="${href}" download>${icon("download")}${escapeHtml(label(lang, "download"))}</a></div>${player}</li>`
     })
     .join("")
-  const description = options.description?.trim() ? `${escapeHtml(options.description.trim())} · ` : ""
+  const description = options.description?.trim()
+    ? `${escapeHtml(options.description.trim())} · `
+    : ""
   const body = `${hero({
     eyebrow: { icon: "rss", text: label(lang, "podcast") },
     title: options.title,
@@ -302,9 +381,16 @@ color:var(--brand-ink);word-break:break-word}
 .book .t{font-weight:550;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .book .s{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}`
 
-export function renderBookshelfPage(options: { lang: SiteLang; title: string; books: BookshelfBook[] }): string {
+export function renderBookshelfPage(options: {
+  lang: SiteLang
+  title: string
+  books: BookshelfBook[]
+}): string {
   const { lang, books } = options
-  const total = books.reduce((sum, book) => sum + (Number.isFinite(book.size) ? book.size : 0), 0)
+  const total = books.reduce(
+    (sum, book) => sum + (Number.isFinite(book.size) ? book.size : 0),
+    0
+  )
   const cards = books
     .map((book) => {
       const title = escapeHtml(book.name.replace(/\.[^.]+$/, "") || book.name)
@@ -317,24 +403,54 @@ export function renderBookshelfPage(options: { lang: SiteLang; title: string; bo
   const body = `${hero({
     eyebrow: { icon: "book", text: label(lang, "bookshelf") },
     title: options.title,
-    meta: escapeHtml(label(lang, "bookshelfCount", { count: books.length, size: formatSiteBytes(total) })),
+    meta: escapeHtml(
+      label(lang, "bookshelfCount", {
+        count: books.length,
+        size: formatSiteBytes(total),
+      })
+    ),
   })}
 <section class="card">${cards ? `<div class="shelf">${cards}</div>` : `<p class="empty">${escapeHtml(label(lang, "bookshelfEmpty"))}</p>`}</section>`
-  return siteShell({ lang, title: options.title, body, css: SHELF_CSS, wide: true, footer: footer(lang) })
+  return siteShell({
+    lang,
+    title: options.title,
+    body,
+    css: SHELF_CSS,
+    wide: true,
+    footer: footer(lang),
+  })
 }
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Status pages (404, password prompt) — bilingual because the visitor's language is unknown      */
 
 export function renderStatusPage(kind: "notFound" | "locked"): string {
-  const zhTitle = label("zh", kind === "notFound" ? "notFoundTitle" : "lockedTitle")
-  const enTitle = label("en", kind === "notFound" ? "notFoundTitle" : "lockedTitle")
-  const zhBody = label("zh", kind === "notFound" ? "notFoundBody" : "lockedBody")
-  const enBody = label("en", kind === "notFound" ? "notFoundBody" : "lockedBody")
+  const zhTitle = label(
+    "zh",
+    kind === "notFound" ? "notFoundTitle" : "lockedTitle"
+  )
+  const enTitle = label(
+    "en",
+    kind === "notFound" ? "notFoundTitle" : "lockedTitle"
+  )
+  const zhBody = label(
+    "zh",
+    kind === "notFound" ? "notFoundBody" : "lockedBody"
+  )
+  const enBody = label(
+    "en",
+    kind === "notFound" ? "notFoundBody" : "lockedBody"
+  )
   const body = `<section class="card status"><span class="badge brand">${icon(kind === "notFound" ? "compass" : "lock")}</span>
 <h1>${escapeHtml(enTitle)}</h1><p>${escapeHtml(enBody)}</p><p lang="zh-CN" class="zh">${escapeHtml(zhTitle)} · ${escapeHtml(zhBody)}</p></section>`
   const css = `.status{max-width:440px;margin:12vh auto 0;padding:36px 32px;text-align:center}
 .status .badge{margin:0 auto 18px;width:52px;height:52px;border-radius:16px}.status .badge .i{width:24px;height:24px}
 .status h1{font-size:1.6rem}.status p{margin:12px 0 0;color:var(--muted)}.status .zh{font-size:13.5px}`
-  return siteShell({ lang: "en", title: enTitle, body, css, footer: "Davflare" })
+  return siteShell({
+    lang: "en",
+    title: enTitle,
+    body,
+    css,
+    footer: "Davflare",
+  })
 }

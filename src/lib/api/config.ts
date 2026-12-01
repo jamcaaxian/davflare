@@ -1,4 +1,8 @@
-import type { ConfigPatchRequest, ConfigResponse, UsageResponse } from "@shared/api"
+import type {
+  ConfigPatchRequest,
+  ConfigResponse,
+  UsageResponse,
+} from "@shared/api"
 
 import { apiJson } from "./client"
 
@@ -8,7 +12,10 @@ export const configApi = {
   },
 
   patch(body: ConfigPatchRequest) {
-    return apiJson<ConfigResponse>("/api/config", { method: "PATCH", json: body })
+    return apiJson<ConfigResponse>("/api/config", {
+      method: "PATCH",
+      json: body,
+    })
   },
 
   usage(refresh = false) {

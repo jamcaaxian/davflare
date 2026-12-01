@@ -3,7 +3,16 @@
  * HTML), recognises comments, strings, numbers, keywords and types for the C/JS/Python/shell family,
  * and gives up on huge files rather than freezing the tab.
  */
-export type TokenKind = "plain" | "comment" | "string" | "number" | "keyword" | "type" | "punct" | "tag" | "attr"
+export type TokenKind =
+  | "plain"
+  | "comment"
+  | "string"
+  | "number"
+  | "keyword"
+  | "type"
+  | "punct"
+  | "tag"
+  | "attr"
 
 export interface Token {
   kind: TokenKind
@@ -26,10 +35,30 @@ type Language = "c" | "python" | "shell" | "markup" | "plain"
 
 export function languageOf(name: string): Language {
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase()
-  if (["py", "pyw", "rb", "r", "pl", "yaml", "yml", "toml", "ini", "conf", "cfg", "properties", "dockerfile"].includes(ext)) return "python"
-  if (["sh", "bash", "zsh", "fish", "ps1", "env", "gitignore"].includes(ext)) return "shell"
-  if (["html", "htm", "xml", "svg", "vue", "svelte", "plist"].includes(ext)) return "markup"
-  if (["txt", "log", "csv", "tsv", "srt", "vtt", "nfo", "rst"].includes(ext)) return "plain"
+  if (
+    [
+      "py",
+      "pyw",
+      "rb",
+      "r",
+      "pl",
+      "yaml",
+      "yml",
+      "toml",
+      "ini",
+      "conf",
+      "cfg",
+      "properties",
+      "dockerfile",
+    ].includes(ext)
+  )
+    return "python"
+  if (["sh", "bash", "zsh", "fish", "ps1", "env", "gitignore"].includes(ext))
+    return "shell"
+  if (["html", "htm", "xml", "svg", "vue", "svelte", "plist"].includes(ext))
+    return "markup"
+  if (["txt", "log", "csv", "tsv", "srt", "vtt", "nfo", "rst"].includes(ext))
+    return "plain"
   return "c"
 }
 
@@ -41,11 +70,21 @@ function push(tokens: Token[], kind: TokenKind, text: string) {
 
 function markup(source: string): Token[] {
   const tokens: Token[] = []
-  const re = /(<!--[\s\S]*?-->)|(<\/?[\w:-]+)|(\s[\w:-]+)(?==)|("[^"]*"|'[^']*')|(\/?>)/g
+  const re =
+    /(<!--[\s\S]*?-->)|(<\/?[\w:-]+)|(\s[\w:-]+)(?==)|("[^"]*"|'[^']*')|(\/?>)/g
   let last = 0
   for (const match of source.matchAll(re)) {
-    if (match.index! > last) push(tokens, "plain", source.slice(last, match.index))
-    const kind: TokenKind = match[1] ? "comment" : match[2] ? "tag" : match[3] ? "attr" : match[4] ? "string" : "tag"
+    if (match.index! > last)
+      push(tokens, "plain", source.slice(last, match.index))
+    const kind: TokenKind = match[1]
+      ? "comment"
+      : match[2]
+        ? "tag"
+        : match[3]
+          ? "attr"
+          : match[4]
+            ? "string"
+            : "tag"
     push(tokens, kind, match[0])
     last = match.index! + match[0].length
   }
@@ -54,7 +93,8 @@ function markup(source: string): Token[] {
 }
 
 export function tokenize(source: string, language: Language): Token[] {
-  if (language === "plain" || source.length > HIGHLIGHT_MAX_CHARS) return [{ kind: "plain", text: source }]
+  if (language === "plain" || source.length > HIGHLIGHT_MAX_CHARS)
+    return [{ kind: "plain", text: source }]
   if (language === "markup") return markup(source)
   const hashComments = language === "python" || language === "shell"
   const tokens: Token[] = []
@@ -63,7 +103,10 @@ export function tokenize(source: string, language: Language): Token[] {
   while (i < n) {
     const ch = source[i]!
     const next = source[i + 1]
-    if ((ch === "/" && next === "/" && !hashComments) || (ch === "#" && hashComments)) {
+    if (
+      (ch === "/" && next === "/" && !hashComments) ||
+      (ch === "#" && hashComments)
+    ) {
       const end = source.indexOf("\n", i)
       const stop = end === -1 ? n : end
       push(tokens, "comment", source.slice(i, stop))
@@ -91,8 +134,14 @@ export function tokenize(source: string, language: Language): Token[] {
       i = stop
       continue
     }
-    if (/[0-9]/.test(ch) || (ch === "." && next !== undefined && /[0-9]/.test(next))) {
-      const match = /^(0x[0-9a-f_]+|[0-9][0-9_]*(\.[0-9_]+)?(e[+-]?[0-9]+)?|\.[0-9]+)[a-z]*/i.exec(source.slice(i, i + 64))
+    if (
+      /[0-9]/.test(ch) ||
+      (ch === "." && next !== undefined && /[0-9]/.test(next))
+    ) {
+      const match =
+        /^(0x[0-9a-f_]+|[0-9][0-9_]*(\.[0-9_]+)?(e[+-]?[0-9]+)?|\.[0-9]+)[a-z]*/i.exec(
+          source.slice(i, i + 64)
+        )
       const text = match ? match[0] : ch
       push(tokens, "number", text)
       i += text.length
@@ -102,11 +151,23 @@ export function tokenize(source: string, language: Language): Token[] {
       let j = i + 1
       while (j < n && /[\w$]/.test(source[j]!)) j++
       const word = source.slice(i, j)
-      push(tokens, KEYWORDS.has(word) ? "keyword" : /^[A-Z][a-z0-9]/.test(word) ? "type" : "plain", word)
+      push(
+        tokens,
+        KEYWORDS.has(word)
+          ? "keyword"
+          : /^[A-Z][a-z0-9]/.test(word)
+            ? "type"
+            : "plain",
+        word
+      )
       i = j
       continue
     }
-    push(tokens, /[{}()[\];,.:=<>+\-*/%!&|^~?]/.test(ch) ? "punct" : "plain", ch)
+    push(
+      tokens,
+      /[{}()[\];,.:=<>+\-*/%!&|^~?]/.test(ch) ? "punct" : "plain",
+      ch
+    )
     i++
   }
   return tokens

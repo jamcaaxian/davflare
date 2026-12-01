@@ -15,7 +15,12 @@ export function formatBytes(
   bytes: number | null | undefined,
   locale: Locale
 ): string {
-  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0)
+  if (
+    bytes === null ||
+    bytes === undefined ||
+    !Number.isFinite(bytes) ||
+    bytes < 0
+  )
     return ""
   let value = bytes
   let unit = 0

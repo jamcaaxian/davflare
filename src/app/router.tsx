@@ -15,7 +15,11 @@ import { FilesPage } from "@/features/files/FilesPage"
 import type { ViewMode } from "@/lib/prefs"
 
 import { AppShell } from "./shell/AppShell"
-import { NotFoundPage, RouteErrorPage, SplashScreen } from "./shell/system-pages"
+import {
+  NotFoundPage,
+  RouteErrorPage,
+  SplashScreen,
+} from "./shell/system-pages"
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -39,9 +43,13 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined
 }
 
-export function validateFilesSearch(search: Record<string, unknown>): FilesSearch {
+export function validateFilesSearch(
+  search: Record<string, unknown>
+): FilesSearch {
   return {
-    view: VIEWS.includes(search.view as ViewMode) ? (search.view as ViewMode) : undefined,
+    view: VIEWS.includes(search.view as ViewMode)
+      ? (search.view as ViewMode)
+      : undefined,
     q: optionalString(search.q),
     preview: optionalString(search.preview),
   }
@@ -78,7 +86,8 @@ const appRoute = createRoute({
   id: "_app",
   beforeLoad: async ({ context, location }) => {
     const me = await context.queryClient.ensureQueryData(meQueryOptions())
-    if (!me) throw redirect({ to: "/login", search: { redirect: location.href } })
+    if (!me)
+      throw redirect({ to: "/login", search: { redirect: location.href } })
     return { me }
   },
   component: AppShell,
@@ -102,61 +111,91 @@ const filesRoute = createRoute({
 const photosRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/photos",
-  component: lazyRouteComponent(() => import("@/features/media/PhotosPage"), "PhotosPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/media/PhotosPage"),
+    "PhotosPage"
+  ),
 })
 
 const recentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/recent",
-  component: lazyRouteComponent(() => import("@/features/files/RecentPage"), "RecentPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/files/RecentPage"),
+    "RecentPage"
+  ),
 })
 
 const sharesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/shares",
-  component: lazyRouteComponent(() => import("@/features/shares/SharesPage"), "SharesPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/shares/SharesPage"),
+    "SharesPage"
+  ),
 })
 
 const requestsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/requests",
-  component: lazyRouteComponent(() => import("@/features/requests/RequestsPage"), "RequestsPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/requests/RequestsPage"),
+    "RequestsPage"
+  ),
 })
 
 const imagesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/images",
-  component: lazyRouteComponent(() => import("@/features/images/ImagesPage"), "ImagesPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/images/ImagesPage"),
+    "ImagesPage"
+  ),
 })
 
 const sitesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/sites",
-  component: lazyRouteComponent(() => import("@/features/sites/SitesPage"), "SitesPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/sites/SitesPage"),
+    "SitesPage"
+  ),
 })
 
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/trash",
-  component: lazyRouteComponent(() => import("@/features/trash/TrashPage"), "TrashPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/trash/TrashPage"),
+    "TrashPage"
+  ),
 })
 
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings/{-$section}",
-  component: lazyRouteComponent(() => import("@/features/settings/SettingsPage"), "SettingsPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/settings/SettingsPage"),
+    "SettingsPage"
+  ),
 })
 
 const setupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/setup",
-  component: lazyRouteComponent(() => import("@/features/settings/SetupPage"), "SetupPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/settings/SetupPage"),
+    "SetupPage"
+  ),
 })
 
 const playgroundRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/playground",
-  component: lazyRouteComponent(() => import("@/features/playground/PlaygroundPage"), "PlaygroundPage"),
+  component: lazyRouteComponent(
+    () => import("@/features/playground/PlaygroundPage"),
+    "PlaygroundPage"
+  ),
 })
 
 export const routeTree = rootRoute.addChildren([

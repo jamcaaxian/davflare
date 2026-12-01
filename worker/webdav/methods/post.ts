@@ -12,7 +12,11 @@ import { assertCanWrite } from "../locks"
 import { requestMtime, uploadContentType } from "./shared"
 
 function isUploadedPart(value: unknown): value is R2UploadedPart {
-  return isRecord(value) && Number.isSafeInteger(value.partNumber) && typeof value.etag === "string"
+  return (
+    isRecord(value) &&
+    Number.isSafeInteger(value.partNumber) &&
+    typeof value.etag === "string"
+  )
 }
 
 async function createUpload(ctx: DavContext): Promise<Response> {
@@ -29,22 +33,39 @@ async function createUpload(ctx: DavContext): Promise<Response> {
     mtime: requestMtime(request).mtime,
     thumbnail,
   })
-  return new Response(JSON.stringify(upload), { status: 200, headers: { "Content-Type": "application/json" } })
+  return new Response(JSON.stringify(upload), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  })
 }
 
-async function completeUpload(ctx: DavContext, uploadId: string): Promise<Response> {
+async function completeUpload(
+  ctx: DavContext,
+  uploadId: string
+): Promise<Response> {
   let body: unknown
   try {
     body = await readJson(ctx.request)
   } catch {
     throw davError(400, "Bad Request")
   }
-  if (!isRecord(body) || !Array.isArray(body.parts) || !body.parts.every(isUploadedPart)) {
+  if (
+    !isRecord(body) ||
+    !Array.isArray(body.parts) ||
+    !body.parts.every(isUploadedPart)
+  ) {
     throw davError(400, "Bad Request")
   }
   try {
-    const object = await completeMultipart(ctx.env, { key: ctx.key, uploadId, parts: body.parts })
-    return new Response(null, { status: 200, headers: { etag: object.httpEtag } })
+    const object = await completeMultipart(ctx.env, {
+      key: ctx.key,
+      uploadId,
+      parts: body.parts,
+    })
+    return new Response(null, {
+      status: 200,
+      headers: { etag: object.httpEtag },
+    })
   } catch (error) {
     // Legacy: every completion failure (unknown upload, bad part etags) is a 400 with the reason.
     throw davError(400, error instanceof Error ? error.message : "Bad Request")

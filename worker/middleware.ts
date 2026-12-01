@@ -1,5 +1,11 @@
 import type { Context, MiddlewareHandler } from "hono"
-import { clearSessionCookies, buildSessionCookie, refreshSession, resolvePrincipal, touchLastUsed } from "./core/auth"
+import {
+  clearSessionCookies,
+  buildSessionCookie,
+  refreshSession,
+  resolvePrincipal,
+  touchLastUsed,
+} from "./core/auth"
 import { assertSameOrigin } from "./core/auth/csrf"
 import { isSessionOwner } from "./core/auth/principal"
 import { SESSION_TTL_MS } from "./core/auth/sessions"
@@ -9,9 +15,18 @@ import { randomHex } from "./core/security"
 import type { AppEnv } from "./hono"
 
 /** Run work after the response without blocking it (awaits directly when there is no ctx, e.g. unit tests). */
-export function runInBackground(c: Context<AppEnv>, work: Promise<unknown>): void {
+export function runInBackground(
+  c: Context<AppEnv>,
+  work: Promise<unknown>
+): void {
   const guarded = work.catch((error: unknown) => {
-    console.log(JSON.stringify({ level: "error", msg: "background task failed", error: String(error) }))
+    console.log(
+      JSON.stringify({
+        level: "error",
+        msg: "background task failed",
+        error: String(error),
+      })
+    )
   })
   try {
     c.executionCtx.waitUntil(guarded)
@@ -21,7 +36,11 @@ export function runInBackground(c: Context<AppEnv>, work: Promise<unknown>): voi
 }
 
 /** Headers of fetched responses can be immutable; copy before appending. */
-function appendHeaders(c: Context<AppEnv>, name: string, values: string[]): void {
+function appendHeaders(
+  c: Context<AppEnv>,
+  name: string,
+  values: string[]
+): void {
   if (values.length === 0) return
   try {
     for (const value of values) c.res.headers.append(name, value)
@@ -59,7 +78,9 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
   const url = new URL(c.req.url)
   if (auth.session && auth.refreshSession && auth.sessionCookieValue) {
     runInBackground(c, refreshSession(c.env.BUCKET, auth.session))
-    appendHeaders(c, "Set-Cookie", [buildSessionCookie(url, auth.sessionCookieValue, SESSION_TTL_MS / 1000)])
+    appendHeaders(c, "Set-Cookie", [
+      buildSessionCookie(url, auth.sessionCookieValue, SESSION_TTL_MS / 1000),
+    ])
   } else if (auth.clearSessionCookie) {
     appendHeaders(c, "Set-Cookie", clearSessionCookies(url))
   }
@@ -68,7 +89,8 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
 
 /** `/webdav` with the `webdav` flag off: 404 for everyone except the web app's session. */
 export const gateWebdav: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (!c.get("flags").webdav && !isSessionOwner(c.get("principal"))) return featureDisabled()
+  if (!c.get("flags").webdav && !isSessionOwner(c.get("principal")))
+    return featureDisabled()
   await next()
 }
 

@@ -1,7 +1,11 @@
 import * as React from "react"
 import { getRouteApi } from "@tanstack/react-router"
 
-import { PageActions, PageBreadcrumb, useDocumentTitle } from "@/components/page-chrome"
+import {
+  PageActions,
+  PageBreadcrumb,
+  useDocumentTitle,
+} from "@/components/page-chrome"
 import { SearchResults } from "@/features/search"
 import { useT } from "@/lib/i18n"
 import { usePrefs, type ViewMode } from "@/lib/prefs"
@@ -30,17 +34,26 @@ export function FilesPage() {
   const setPreferredView = usePrefs((state) => state.setView)
   const view: ViewMode = search.view ?? preferredView
 
-  useDocumentTitle(search.q ? t("search.title") : folder ? basename(folder) : t("files.root"))
+  useDocumentTitle(
+    search.q ? t("search.title") : folder ? basename(folder) : t("files.root")
+  )
 
   const changeView = React.useCallback(
     (next: ViewMode) => {
       setPreferredView(next)
-      if (search.view) void navigate({ search: (previous) => ({ ...previous, view: undefined }), replace: true })
+      if (search.view)
+        void navigate({
+          search: (previous) => ({ ...previous, view: undefined }),
+          replace: true,
+        })
     },
     [navigate, search.view, setPreferredView]
   )
   const clearPreview = React.useCallback(() => {
-    void navigate({ search: (previous) => ({ ...previous, preview: undefined }), replace: true })
+    void navigate({
+      search: (previous) => ({ ...previous, preview: undefined }),
+      replace: true,
+    })
   }, [navigate])
 
   return (

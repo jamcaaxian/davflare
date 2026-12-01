@@ -5,7 +5,13 @@
  * deleteSite, `publish_site` → publishFolderAsSiteDetailed (cleans a previous generated publish, removes
  * manifests and records the source — the same semantics as `POST /api/sites {slug, source}`).
  */
-export { checkSiteSlug, configureSite, deleteSite, listSites, type ConfigureInput } from "./admin"
+export {
+  checkSiteSlug,
+  configureSite,
+  deleteSite,
+  listSites,
+  type ConfigureInput,
+} from "./admin"
 export {
   publishAlbum,
   publishBookshelf,
@@ -17,4 +23,9 @@ export {
   prepareStaticSite,
 } from "./publish"
 export { handleDirPublish, handleDocsPublish } from "./publish-batched"
-export { handleCustomSiteRequest, handleSitesHostRequest, parseSitesPath, parseSitesRootPath } from "./serve"
+export {
+  handleCustomSiteRequest,
+  handleSitesHostRequest,
+  parseSitesPath,
+  parseSitesRootPath,
+} from "./serve"

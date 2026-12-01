@@ -20,9 +20,21 @@ export function searchItemToListItem(item: SearchItem): ListItem {
   }
 }
 
-export type SearchFilter = "all" | "folders" | "images" | "videos" | "audio" | "documents" | "archives" | "code" | "other"
+export type SearchFilter =
+  | "all"
+  | "folders"
+  | "images"
+  | "videos"
+  | "audio"
+  | "documents"
+  | "archives"
+  | "code"
+  | "other"
 
-export const SEARCH_FILTERS: readonly { id: SearchFilter; label: MessageKey }[] = [
+export const SEARCH_FILTERS: readonly {
+  id: SearchFilter
+  label: MessageKey
+}[] = [
   { id: "all", label: "search.filterAll" },
   { id: "folders", label: "search.filterFolders" },
   { id: "images", label: "search.filterImages" },
@@ -50,18 +62,29 @@ const BY_KIND: Record<FileKind, Exclude<SearchFilter, "all">> = {
   other: "other",
 }
 
-export function filterOf(item: Pick<ListItem, "name" | "isDir" | "contentType">): Exclude<SearchFilter, "all"> {
+export function filterOf(
+  item: Pick<ListItem, "name" | "isDir" | "contentType">
+): Exclude<SearchFilter, "all"> {
   return BY_KIND[fileKind(item)]
 }
 
 /** How many loaded results fall in each filter ("all" included). */
-export function countByFilter(items: readonly ListItem[]): Record<SearchFilter, number> {
-  const counts = Object.fromEntries(SEARCH_FILTERS.map((filter) => [filter.id, 0])) as Record<SearchFilter, number>
+export function countByFilter(
+  items: readonly ListItem[]
+): Record<SearchFilter, number> {
+  const counts = Object.fromEntries(
+    SEARCH_FILTERS.map((filter) => [filter.id, 0])
+  ) as Record<SearchFilter, number>
   counts.all = items.length
   for (const item of items) counts[filterOf(item)] += 1
   return counts
 }
 
-export function applyFilter(items: readonly ListItem[], filter: SearchFilter): ListItem[] {
-  return filter === "all" ? [...items] : items.filter((item) => filterOf(item) === filter)
+export function applyFilter(
+  items: readonly ListItem[],
+  filter: SearchFilter
+): ListItem[] {
+  return filter === "all"
+    ? [...items]
+    : items.filter((item) => filterOf(item) === filter)
 }

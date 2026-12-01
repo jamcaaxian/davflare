@@ -18,7 +18,9 @@ const app = createApp()
 const APP_PREFIXES = ["/api", "/webdav", "/mcp", "/share", "/collect"]
 
 export function isAppPath(pathname: string): boolean {
-  return APP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  return APP_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
 }
 
 /**
@@ -26,13 +28,22 @@ export function isAppPath(pathname: string): boolean {
  * after a deploy, a tab opened earlier asks for chunks that no longer exist, and HTML served as a
  * module script only turns that into a confusing MIME error (the client reloads into the new build).
  */
-export async function serveAsset(request: Request, env: Pick<Env, "ASSETS">): Promise<Response> {
+export async function serveAsset(
+  request: Request,
+  env: Pick<Env, "ASSETS">
+): Promise<Response> {
   const response = await env.ASSETS.fetch(request)
   const { pathname } = new URL(request.url)
-  if (pathname.startsWith("/assets/") && (response.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+  if (
+    pathname.startsWith("/assets/") &&
+    (response.headers.get("Content-Type") ?? "").startsWith("text/html")
+  ) {
     return new Response("Not Found", {
       status: 404,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
     })
   }
   return response
@@ -43,7 +54,8 @@ export default {
     try {
       const url = new URL(request.url)
       const host = requestHost(request)
-      if (isSitesHost(host, env.SITES_HOST)) return await handleSitesHostRequest(request, env, ctx)
+      if (isSitesHost(host, env.SITES_HOST))
+        return await handleSitesHostRequest(request, env, ctx)
       if (isAppPath(url.pathname)) return await app.fetch(request, env, ctx)
       const method = request.method.toUpperCase()
       if (method === "GET" || method === "HEAD") {

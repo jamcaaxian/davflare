@@ -14,7 +14,11 @@ export interface SelectionState {
   readonly focus: string | null
 }
 
-export const EMPTY_SELECTION: SelectionState = { selected: new Set(), anchor: null, focus: null }
+export const EMPTY_SELECTION: SelectionState = {
+  selected: new Set(),
+  anchor: null,
+  focus: null,
+}
 
 export interface ClickModifiers {
   /** ⌘ on macOS, Ctrl elsewhere. */
@@ -24,11 +28,17 @@ export interface ClickModifiers {
 }
 
 /** Keys from `from` to `to` inclusive, in display order. Unknown keys degrade to `[to]`. */
-export function rangeKeys(order: readonly string[], from: string, to: string): string[] {
+export function rangeKeys(
+  order: readonly string[],
+  from: string,
+  to: string
+): string[] {
   const start = order.indexOf(from)
   const end = order.indexOf(to)
   if (start < 0 || end < 0) return [to]
-  return start <= end ? order.slice(start, end + 1) : order.slice(end, start + 1)
+  return start <= end
+    ? order.slice(start, end + 1)
+    : order.slice(end, start + 1)
 }
 
 export function clickSelect(
@@ -60,7 +70,10 @@ export function selectOnly(state: SelectionState, key: string): SelectionState {
   return { selected: new Set([key]), anchor: key, focus: key ?? state.focus }
 }
 
-export function selectAll(state: SelectionState, order: readonly string[]): SelectionState {
+export function selectAll(
+  state: SelectionState,
+  order: readonly string[]
+): SelectionState {
   return {
     selected: new Set(order),
     anchor: state.anchor ?? order[0] ?? null,
@@ -91,7 +104,11 @@ export function moveTo(
   if (modifiers.focusOnly) return { ...state, focus: key }
   if (modifiers.range) {
     const anchor = state.anchor ?? state.focus ?? key
-    return { selected: new Set(rangeKeys(order, anchor, key)), anchor, focus: key }
+    return {
+      selected: new Set(rangeKeys(order, anchor, key)),
+      anchor,
+      focus: key,
+    }
   }
   return { selected: new Set([key]), anchor: key, focus: key }
 }
@@ -108,20 +125,27 @@ export function marqueeSelection(
 }
 
 /** Drops keys that no longer exist (after a refresh, move or delete). */
-export function pruneSelection(state: SelectionState, existing: ReadonlySet<string>): SelectionState {
+export function pruneSelection(
+  state: SelectionState,
+  existing: ReadonlySet<string>
+): SelectionState {
   let changed = false
   const selected = new Set<string>()
   for (const key of state.selected) {
     if (existing.has(key)) selected.add(key)
     else changed = true
   }
-  const anchor = state.anchor && existing.has(state.anchor) ? state.anchor : null
+  const anchor =
+    state.anchor && existing.has(state.anchor) ? state.anchor : null
   const focus = state.focus && existing.has(state.focus) ? state.focus : null
   if (!changed && anchor === state.anchor && focus === state.focus) return state
   return { selected, anchor, focus }
 }
 
 /** Selected keys in display order. */
-export function orderedSelection(state: SelectionState, order: readonly string[]): string[] {
+export function orderedSelection(
+  state: SelectionState,
+  order: readonly string[]
+): string[] {
   return order.filter((key) => state.selected.has(key))
 }

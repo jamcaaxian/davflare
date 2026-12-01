@@ -33,18 +33,25 @@ export const usePins = create<PinsState>()(
       toggle: (user, key) =>
         set((state) => {
           const pins = state.byUser[user] ?? []
-          const next = pins.includes(key) ? pins.filter((pin) => pin !== key) : [...pins, key]
+          const next = pins.includes(key)
+            ? pins.filter((pin) => pin !== key)
+            : [...pins, key]
           return { byUser: { ...state.byUser, [user]: next } }
         }),
       remove: (user, key) =>
         set((state) => ({
-          byUser: { ...state.byUser, [user]: (state.byUser[user] ?? []).filter((pin) => pin !== key) },
+          byUser: {
+            ...state.byUser,
+            [user]: (state.byUser[user] ?? []).filter((pin) => pin !== key),
+          },
         })),
       remap: (user, from, to) =>
         set((state) => ({
           byUser: {
             ...state.byUser,
-            [user]: (state.byUser[user] ?? []).map((pin) => remapKey(pin, from, to)),
+            [user]: (state.byUser[user] ?? []).map((pin) =>
+              remapKey(pin, from, to)
+            ),
           },
         })),
       forget: (user, keys) =>
@@ -52,7 +59,8 @@ export const usePins = create<PinsState>()(
           byUser: {
             ...state.byUser,
             [user]: (state.byUser[user] ?? []).filter(
-              (pin) => !keys.some((key) => pin === key || pin.startsWith(`${key}/`))
+              (pin) =>
+                !keys.some((key) => pin === key || pin.startsWith(`${key}/`))
             ),
           },
         })),
@@ -81,7 +89,16 @@ export function isPinned(user: string, key: string): boolean {
 
 export type RecentEntry = Pick<
   ListItem,
-  "key" | "name" | "isDir" | "size" | "etag" | "uploaded" | "updated" | "contentType" | "thumbnail" | "mtime"
+  | "key"
+  | "name"
+  | "isDir"
+  | "size"
+  | "etag"
+  | "uploaded"
+  | "updated"
+  | "contentType"
+  | "thumbnail"
+  | "mtime"
 > & { openedAt: number }
 
 const RECENT_LIMIT = 60
@@ -117,23 +134,36 @@ export const useRecent = create<RecentState>()(
       byUser: {},
       record: (user, item, at = Date.now()) =>
         set((state) => {
-          const list = (state.byUser[user] ?? []).filter((entry) => entry.key !== item.key)
+          const list = (state.byUser[user] ?? []).filter(
+            (entry) => entry.key !== item.key
+          )
           return {
-            byUser: { ...state.byUser, [user]: [toRecentEntry(item, at), ...list].slice(0, RECENT_LIMIT) },
+            byUser: {
+              ...state.byUser,
+              [user]: [toRecentEntry(item, at), ...list].slice(0, RECENT_LIMIT),
+            },
           }
         }),
       remove: (user, key) =>
         set((state) => ({
-          byUser: { ...state.byUser, [user]: (state.byUser[user] ?? []).filter((entry) => entry.key !== key) },
+          byUser: {
+            ...state.byUser,
+            [user]: (state.byUser[user] ?? []).filter(
+              (entry) => entry.key !== key
+            ),
+          },
         })),
-      clear: (user) => set((state) => ({ byUser: { ...state.byUser, [user]: [] } })),
+      clear: (user) =>
+        set((state) => ({ byUser: { ...state.byUser, [user]: [] } })),
       remap: (user, from, to) =>
         set((state) => ({
           byUser: {
             ...state.byUser,
             [user]: (state.byUser[user] ?? []).map((entry) => {
               const key = remapKey(entry.key, from, to)
-              return key === entry.key ? entry : { ...entry, key, name: key.slice(key.lastIndexOf("/") + 1) }
+              return key === entry.key
+                ? entry
+                : { ...entry, key, name: key.slice(key.lastIndexOf("/") + 1) }
             }),
           },
         })),
@@ -142,7 +172,10 @@ export const useRecent = create<RecentState>()(
           byUser: {
             ...state.byUser,
             [user]: (state.byUser[user] ?? []).filter(
-              (entry) => !keys.some((key) => entry.key === key || entry.key.startsWith(`${key}/`))
+              (entry) =>
+                !keys.some(
+                  (key) => entry.key === key || entry.key.startsWith(`${key}/`)
+                )
             ),
           },
         })),
@@ -203,7 +236,11 @@ interface ClipboardState {
   op: ClipboardOp | null
   keys: readonly string[]
   directories: readonly string[]
-  set: (op: ClipboardOp, keys: readonly string[], directories: readonly string[]) => void
+  set: (
+    op: ClipboardOp,
+    keys: readonly string[],
+    directories: readonly string[]
+  ) => void
   clear: () => void
 }
 

@@ -14,7 +14,9 @@ export function useElementSize<T extends HTMLElement>(): [
     if (!element) return
     const update = (width: number, height: number) =>
       setSize((previous) =>
-        previous.width === width && previous.height === height ? previous : { width, height }
+        previous.width === width && previous.height === height
+          ? previous
+          : { width, height }
       )
     update(element.clientWidth, element.clientHeight)
     if (typeof ResizeObserver === "undefined") return

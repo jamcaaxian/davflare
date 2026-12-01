@@ -54,7 +54,9 @@ function promisify<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 /** IndexedDB-backed store; silently degrades to memory when IndexedDB is unavailable or broken. */
-export function indexedDbResumeStore(now: () => number = Date.now): ResumeStore {
+export function indexedDbResumeStore(
+  now: () => number = Date.now
+): ResumeStore {
   const fallback = memoryResumeStore()
   let database: Promise<IDBDatabase | null> | null = null
 
@@ -89,7 +91,11 @@ export function indexedDbResumeStore(now: () => number = Date.now): ResumeStore 
     const all = (await promisify(store.getAll())) as ResumeRecord[]
     const cutoff = now() - RESUME_MAX_AGE_MS
     const tx = db.transaction(STORE, "readwrite").objectStore(STORE)
-    await Promise.all(all.filter((record) => record.updatedAt < cutoff).map((record) => promisify(tx.delete(record.fingerprint))))
+    await Promise.all(
+      all
+        .filter((record) => record.updatedAt < cutoff)
+        .map((record) => promisify(tx.delete(record.fingerprint)))
+    )
   }
 
   return {
@@ -97,7 +103,9 @@ export function indexedDbResumeStore(now: () => number = Date.now): ResumeStore 
       const db = await open()
       if (!db) return fallback.get(id)
       try {
-        const record = (await promisify(db.transaction(STORE).objectStore(STORE).get(id))) as ResumeRecord | undefined
+        const record = (await promisify(
+          db.transaction(STORE).objectStore(STORE).get(id)
+        )) as ResumeRecord | undefined
         if (!record || record.updatedAt < now() - RESUME_MAX_AGE_MS) return null
         return record
       } catch {
@@ -108,7 +116,9 @@ export function indexedDbResumeStore(now: () => number = Date.now): ResumeStore 
       const db = await open()
       if (!db) return fallback.put(record)
       try {
-        await promisify(db.transaction(STORE, "readwrite").objectStore(STORE).put(record))
+        await promisify(
+          db.transaction(STORE, "readwrite").objectStore(STORE).put(record)
+        )
       } catch {
         await fallback.put(record)
       }
@@ -117,7 +127,9 @@ export function indexedDbResumeStore(now: () => number = Date.now): ResumeStore 
       const db = await open()
       if (!db) return fallback.delete(id)
       try {
-        await promisify(db.transaction(STORE, "readwrite").objectStore(STORE).delete(id))
+        await promisify(
+          db.transaction(STORE, "readwrite").objectStore(STORE).delete(id)
+        )
       } catch {
         await fallback.delete(id)
       }

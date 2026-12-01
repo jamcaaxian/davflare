@@ -21,7 +21,11 @@ import {
   type NavHandle,
 } from "../hooks/use-browser"
 import { useFolder } from "../hooks/use-folder"
-import { clearPendingReveal, onRevealRequest, peekPendingReveal } from "../model/navigation"
+import {
+  clearPendingReveal,
+  onRevealRequest,
+  peekPendingReveal,
+} from "../model/navigation"
 import {
   clearSelection,
   EMPTY_SELECTION,
@@ -73,18 +77,28 @@ export function FolderBrowser({
   const scroller = useScrollContainer()
 
   const listing = useFolder(folder)
-  const items = React.useMemo(() => sortItems(listing.items, sort, order, locale), [listing.items, sort, order, locale])
+  const items = React.useMemo(
+    () => sortItems(listing.items, sort, order, locale),
+    [listing.items, sort, order, locale]
+  )
   const keys = React.useMemo(() => items.map((item) => item.key), [items])
-  const byKey = React.useMemo(() => new Map(items.map((item) => [item.key, item])), [items])
+  const byKey = React.useMemo(
+    () => new Map(items.map((item) => [item.key, item])),
+    [items]
+  )
   const counts = React.useMemo(() => {
     let folders = 0
     for (const item of items) if (item.isDir) folders++
     return { folders, files: items.length - folders }
   }, [items])
 
-  const [rawSelection, setSelection] = React.useState<SelectionState>(EMPTY_SELECTION)
+  const [rawSelection, setSelection] =
+    React.useState<SelectionState>(EMPTY_SELECTION)
   // Keys that disappeared (moved, deleted, renamed) leave the selection.
-  const selection = React.useMemo(() => pruneSelection(rawSelection, new Set(keys)), [rawSelection, keys])
+  const selection = React.useMemo(
+    () => pruneSelection(rawSelection, new Set(keys)),
+    [rawSelection, keys]
+  )
   const selectedItems = React.useMemo(
     () => orderedSelection(selection, keys).map((key) => byKey.get(key)!),
     [selection, keys, byKey]
@@ -92,7 +106,10 @@ export function FolderBrowser({
 
   const clipboardOp = useFileClipboard((state) => state.op)
   const clipboardKeys = useFileClipboard((state) => state.keys)
-  const cut = React.useMemo(() => (clipboardOp === "cut" ? new Set(clipboardKeys) : NO_KEYS), [clipboardOp, clipboardKeys])
+  const cut = React.useMemo(
+    () => (clipboardOp === "cut" ? new Set(clipboardKeys) : NO_KEYS),
+    [clipboardOp, clipboardKeys]
+  )
 
   const navRef = React.useRef<NavHandle | null>(null)
   const containerRef = React.useRef<HTMLDivElement | null>(null)
@@ -147,7 +164,11 @@ export function FolderBrowser({
         navRef.current?.scrollToKey(targetItem.key)
         focusItem(containerRef.current, targetItem.key)
         if (target === preview && !targetItem.isDir) {
-          openPreview({ item: targetItem, items: items.filter((item) => !item.isDir), folder })
+          openPreview({
+            item: targetItem,
+            items: items.filter((item) => !item.isDir),
+            folder,
+          })
         }
       }
       if (target === preview) {
@@ -181,7 +202,12 @@ export function FolderBrowser({
   if (listing.isPending) {
     content = <FolderSkeleton view={view} density={density} />
   } else if (listing.isError && items.length === 0) {
-    content = <FolderError error={listing.error} onRetry={() => void listing.refetch()} />
+    content = (
+      <FolderError
+        error={listing.error}
+        onRetry={() => void listing.refetch()}
+      />
+    )
   } else if (items.length === 0) {
     content = <FolderEmpty folder={folder} />
   } else if (view === "list") {
@@ -232,7 +258,12 @@ export function FolderBrowser({
                 <div
                   aria-hidden
                   className="pointer-events-none absolute z-20 rounded-lg bg-brand/10 ring-1 ring-brand/60"
-                  style={{ left: marquee.rect.x, top: marquee.rect.y, width: marquee.rect.width, height: marquee.rect.height }}
+                  style={{
+                    left: marquee.rect.x,
+                    top: marquee.rect.y,
+                    width: marquee.rect.width,
+                    height: marquee.rect.height,
+                  }}
                 />
               ) : null}
             </div>

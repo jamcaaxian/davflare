@@ -19,7 +19,11 @@ import type { ConflictChoice } from "../engine/plan"
 import type { PendingConflict } from "../engine/store"
 import { transfersStore, useTransfersState } from "../transfers"
 
-function settle(pending: PendingConflict, choice: ConflictChoice | null, applyToAll: boolean) {
+function settle(
+  pending: PendingConflict,
+  choice: ConflictChoice | null,
+  applyToAll: boolean
+) {
   transfersStore.setState({ conflict: null })
   pending.resolve(choice ? { choice, applyToAll } : null)
 }
@@ -28,14 +32,19 @@ function ConflictBody({ pending }: { pending: PendingConflict }) {
   const t = useT()
   const [applyToAll, setApplyToAll] = React.useState(false)
   const { conflict, remaining } = pending
-  const folder = pending.folder ? basename(pending.folder) : t("transfers.rootFolder")
+  const folder = pending.folder
+    ? basename(pending.folder)
+    : t("transfers.rootFolder")
   const sameKind = conflict.incoming === conflict.existing
   const isFolder = conflict.incoming === "folder"
 
   const description = !sameKind
     ? t("transfers.conflictKindDescription", {
         folder,
-        kind: conflict.existing === "folder" ? t("transfers.conflictKindFolder") : t("transfers.conflictKindFile"),
+        kind:
+          conflict.existing === "folder"
+            ? t("transfers.conflictKindFolder")
+            : t("transfers.conflictKindFile"),
       })
     : isFolder
       ? t("transfers.conflictFolderDescription", { folder })
@@ -56,15 +65,24 @@ function ConflictBody({ pending }: { pending: PendingConflict }) {
       </AlertDialogHeader>
       {remaining > 0 ? (
         <label className="flex cursor-pointer items-center gap-2.5 text-sm text-muted-foreground select-none">
-          <Checkbox checked={applyToAll} onCheckedChange={(checked) => setApplyToAll(checked === true)} />
+          <Checkbox
+            checked={applyToAll}
+            onCheckedChange={(checked) => setApplyToAll(checked === true)}
+          />
           {t("transfers.applyToAll", { count: remaining })}
         </label>
       ) : null}
       <AlertDialogFooter>
-        <Button variant="ghost" onClick={() => settle(pending, "skip", applyToAll)}>
+        <Button
+          variant="ghost"
+          onClick={() => settle(pending, "skip", applyToAll)}
+        >
           {t("transfers.skip")}
         </Button>
-        <Button variant={sameKind ? "outline" : "default"} onClick={() => settle(pending, "keepBoth", applyToAll)}>
+        <Button
+          variant={sameKind ? "outline" : "default"}
+          onClick={() => settle(pending, "keepBoth", applyToAll)}
+        >
           {t("transfers.keepBoth")}
         </Button>
         {sameKind ? (
@@ -92,7 +110,12 @@ export function ConflictDialog() {
       }}
     >
       <AlertDialogContent>
-        {shown ? <ConflictBody key={`${shown.conflict.name}:${shown.remaining}`} pending={shown} /> : null}
+        {shown ? (
+          <ConflictBody
+            key={`${shown.conflict.name}:${shown.remaining}`}
+            pending={shown}
+          />
+        ) : null}
       </AlertDialogContent>
     </AlertDialog>
   )

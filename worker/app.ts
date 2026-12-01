@@ -5,10 +5,22 @@
  */
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { apiErrorResponse, HttpError, json, notFound, textErrorResponse } from "./core/http"
+import {
+  apiErrorResponse,
+  HttpError,
+  json,
+  notFound,
+  textErrorResponse,
+} from "./core/http"
 import type { AppEnv } from "./hono"
 import { mcpRoutes } from "./mcp"
-import { authenticate, csrfProtection, gateMcp, gateWebdav, requestContext } from "./middleware"
+import {
+  authenticate,
+  csrfProtection,
+  gateMcp,
+  gateWebdav,
+  requestContext,
+} from "./middleware"
 import { archiveRoutes } from "./routes/archive"
 import { authRoutes } from "./routes/auth"
 import { collectApiRoutes, collectPublicRoutes } from "./routes/collect"
@@ -28,7 +40,12 @@ import { usageRoutes } from "./routes/usage"
 import { webdavRoutes } from "./webdav"
 
 function isApiSurface(pathname: string): boolean {
-  return pathname.startsWith("/api/") || pathname === "/api" || pathname === "/mcp" || pathname.startsWith("/mcp/")
+  return (
+    pathname.startsWith("/api/") ||
+    pathname === "/api" ||
+    pathname === "/mcp" ||
+    pathname.startsWith("/mcp/")
+  )
 }
 
 export function renderError(request: Request, error: unknown): Response {
@@ -36,14 +53,21 @@ export function renderError(request: Request, error: unknown): Response {
   if (error instanceof HttpError) {
     httpError = error
   } else if (error instanceof HTTPException) {
-    httpError = new HttpError(error.status, error.status >= 500 ? "internal" : "bad_request", error.message || undefined)
+    httpError = new HttpError(
+      error.status,
+      error.status >= 500 ? "internal" : "bad_request",
+      error.message || undefined
+    )
   } else {
     console.log(
       JSON.stringify({
         level: "error",
         msg: "unhandled error",
         path: new URL(request.url).pathname,
-        error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+        error:
+          error instanceof Error
+            ? `${error.name}: ${error.message}`
+            : String(error),
         stack: error instanceof Error ? error.stack : undefined,
       })
     )

@@ -14,12 +14,20 @@ export const Highlight = React.memo(function Highlight({
   query: string
   className?: string
 }) {
-  const segments = React.useMemo(() => highlightSegments(text, query), [text, query])
+  const segments = React.useMemo(
+    () => highlightSegments(text, query),
+    [text, query]
+  )
   return (
     <span className={className}>
       {segments.map((segment, index) =>
         segment.match ? (
-          <mark key={index} className={cn("rounded-[0.25rem] bg-brand-soft px-px font-semibold text-foreground")}>
+          <mark
+            key={index}
+            className={cn(
+              "rounded-[0.25rem] bg-brand-soft px-px font-semibold text-foreground"
+            )}
+          >
             {segment.text}
           </mark>
         ) : (

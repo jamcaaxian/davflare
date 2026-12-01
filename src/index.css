@@ -168,7 +168,8 @@
     0 2px 4px oklch(0.2 0 0 / 0.04), 0 12px 28px -8px oklch(0.2 0 0 / 0.14);
   --elev-float:
     0 2px 6px oklch(0.2 0 0 / 0.06), 0 18px 44px -12px oklch(0.2 0 0 / 0.22);
-  --elev-panel: 0 0 0 1px oklch(0.2 0 0 / 0.04), 0 1px 3px oklch(0.2 0 0 / 0.05);
+  --elev-panel:
+    0 0 0 1px oklch(0.2 0 0 / 0.04), 0 1px 3px oklch(0.2 0 0 / 0.05);
 }
 
 .dark {
@@ -230,7 +231,8 @@
   --kind-font: oklch(0.74 0.1 200);
   --kind-other: oklch(0.7 0.01 260);
 
-  --elev-card: 0 1px 2px oklch(0 0 0 / 0.4), inset 0 0 0 1px oklch(1 0 0 / 0.05);
+  --elev-card:
+    0 1px 2px oklch(0 0 0 / 0.4), inset 0 0 0 1px oklch(1 0 0 / 0.05);
   --elev-card-hover:
     0 4px 10px oklch(0 0 0 / 0.35), 0 16px 36px -10px oklch(0 0 0 / 0.6),
     inset 0 0 0 1px oklch(1 0 0 / 0.08);
@@ -355,7 +357,9 @@
   --transfers-dock-bottom: 5.5rem;
 }
 :root:has([data-transfers-dock]) {
-  --toast-offset-bottom: calc(var(--transfers-dock-bottom) + var(--transfers-dock-h, 0px) + 0.75rem);
+  --toast-offset-bottom: calc(
+    var(--transfers-dock-bottom) + var(--transfers-dock-h, 0px) + 0.75rem
+  );
 }
 :root:has([data-selection-bar]) [data-transfers-minibar] {
   display: none;

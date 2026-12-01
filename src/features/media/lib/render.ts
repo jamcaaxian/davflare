@@ -21,7 +21,8 @@ export interface RenderedThumbs {
 type Canvas = OffscreenCanvas | HTMLCanvasElement
 
 function createCanvas(width: number, height: number): Canvas {
-  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(width, height)
+  if (typeof OffscreenCanvas !== "undefined")
+    return new OffscreenCanvas(width, height)
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = height
@@ -31,19 +32,30 @@ function createCanvas(width: number, height: number): Canvas {
 function toBlob(canvas: Canvas, type: string, quality: number): Promise<Blob> {
   if ("convertToBlob" in canvas) return canvas.convertToBlob({ type, quality })
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("encode failed"))), type, quality)
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("encode failed"))),
+      type,
+      quality
+    )
   )
 }
 
 /** WebP where the browser can encode it (Safari cannot and silently returns PNG), else JPEG. */
 async function encode(canvas: Canvas, quality: number): Promise<Blob> {
   const webp = await toBlob(canvas, "image/webp", quality)
-  return webp.type === "image/webp" ? webp : toBlob(canvas, "image/jpeg", Math.min(0.9, quality + 0.05))
+  return webp.type === "image/webp"
+    ? webp
+    : toBlob(canvas, "image/jpeg", Math.min(0.9, quality + 0.05))
 }
 
-function draw(source: CanvasImageSource, width: number, height: number): Canvas {
+function draw(
+  source: CanvasImageSource,
+  width: number,
+  height: number
+): Canvas {
   const canvas = createCanvas(width, height)
-  const context = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
+  const context = canvas.getContext("2d") as
+    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
   if (!context) throw new Error("2d context unavailable")
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = "high"
@@ -57,7 +69,10 @@ function draw(source: CanvasImageSource, width: number, height: number): Canvas 
  * browsers disagree on whether resizing happens before or after rotation — the image is decoded at
  * full size first.
  */
-export async function renderThumbs(source: Blob, size: PixelSize | null): Promise<RenderedThumbs> {
+export async function renderThumbs(
+  source: Blob,
+  size: PixelSize | null
+): Promise<RenderedThumbs> {
   let bitmap: ImageBitmap
   if (size) {
     const view = fitWithin(size.width, size.height, THUMB_SIZES.view)
@@ -68,7 +83,9 @@ export async function renderThumbs(source: Blob, size: PixelSize | null): Promis
       resizeQuality: "high",
     })
   } else {
-    const full = await createImageBitmap(source, { imageOrientation: "from-image" })
+    const full = await createImageBitmap(source, {
+      imageOrientation: "from-image",
+    })
     const view = fitWithin(full.width, full.height, THUMB_SIZES.view)
     if (view.width === full.width && view.height === full.height) {
       bitmap = full

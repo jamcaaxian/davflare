@@ -16,9 +16,13 @@ describe("test harness", () => {
 
   it("dispatches through the worker entry", async () => {
     expect((await call("/api/health")).status).toBe(200)
-    const unknown = await call("/api/nope", { headers: { Accept: "application/json" } })
+    const unknown = await call("/api/nope", {
+      headers: { Accept: "application/json" },
+    })
     expect(unknown.status).toBe(404)
-    expect(await unknown.json()).toEqual({ error: { code: "not_found", message: "Not Found" } })
+    expect(await unknown.json()).toEqual({
+      error: { code: "not_found", message: "Not Found" },
+    })
   })
 
   it("has the rate limiter bindings", () => {

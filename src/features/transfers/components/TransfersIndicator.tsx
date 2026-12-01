@@ -1,4 +1,10 @@
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, CircleAlertIcon, PauseIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  PauseIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -6,7 +12,11 @@ import { useLocale, useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 import type { TransferSummary } from "../engine/types"
-import { openTransfersPanel, setTransfersPanelOpen, useTransfersState } from "../transfers"
+import {
+  openTransfersPanel,
+  setTransfersPanelOpen,
+  useTransfersState,
+} from "../transfers"
 import { ProgressRing } from "./ProgressRing"
 import { summaryText } from "./TransfersPanel"
 
@@ -19,14 +29,15 @@ function Glyph({ summary }: { summary: TransferSummary }) {
           <Arrow className="size-4 text-foreground" strokeWidth={2.25} />
         </ProgressRing>
         {summary.pending > 1 ? (
-          <span className="numeric absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[0.625rem] leading-none font-semibold text-brand-foreground ring-2 ring-background">
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 numeric text-[0.625rem] leading-none font-semibold text-brand-foreground ring-2 ring-background">
             {summary.pending > 99 ? "99+" : summary.pending}
           </span>
         ) : null}
       </>
     )
   }
-  if (summary.failed > 0) return <CircleAlertIcon className="text-destructive" />
+  if (summary.failed > 0)
+    return <CircleAlertIcon className="text-destructive" />
   if ((summary.paused ?? 0) > 0) return <PauseIcon />
   return <CheckIcon className="text-brand-strong" strokeWidth={2.5} />
 }
@@ -45,10 +56,19 @@ export function TransfersIndicator() {
 
   if (!summary.total) return null
 
-  const percent = summary.progress === null ? null : Math.round(summary.progress * 100)
-  const status = [summaryText(summary, t, locale), percent === null ? null : `${percent}%`].filter(Boolean).join(" · ")
+  const percent =
+    summary.progress === null ? null : Math.round(summary.progress * 100)
+  const status = [
+    summaryText(summary, t, locale),
+    percent === null ? null : `${percent}%`,
+  ]
+    .filter(Boolean)
+    .join(" · ")
   const label = t("transfers.indicatorLabel", { status })
-  const className = cn("relative", summary.pending > 0 ? "text-foreground" : "text-muted-foreground")
+  const className = cn(
+    "relative",
+    summary.pending > 0 ? "text-foreground" : "text-muted-foreground"
+  )
 
   return (
     <Button
@@ -57,7 +77,13 @@ export function TransfersIndicator() {
       aria-label={label}
       aria-expanded={isMobile ? undefined : open}
       className={className}
-      onClick={() => (isMobile ? setTransfersPanelOpen(true) : open ? setTransfersPanelOpen(false) : openTransfersPanel())}
+      onClick={() =>
+        isMobile
+          ? setTransfersPanelOpen(true)
+          : open
+            ? setTransfersPanelOpen(false)
+            : openTransfersPanel()
+      }
     >
       <Glyph summary={summary} />
     </Button>

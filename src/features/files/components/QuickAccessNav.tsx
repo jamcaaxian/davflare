@@ -27,7 +27,9 @@ export function QuickAccessNav() {
   const pins = usePinnedFolders(user)
   const current = useRouterState({
     select: (state) =>
-      state.location.pathname.startsWith("/files") ? folderFromPathname(state.location.pathname) : null,
+      state.location.pathname.startsWith("/files")
+        ? folderFromPathname(state.location.pathname)
+        : null,
   })
   if (pins.length === 0) return null
 
@@ -36,14 +38,27 @@ export function QuickAccessNav() {
       <SidebarGroupLabel>{t("files.quickAccess")}</SidebarGroupLabel>
       <SidebarMenu>
         {pins.map((key) => (
-          <PinnedFolder key={key} folder={key} user={user} active={current === key} />
+          <PinnedFolder
+            key={key}
+            folder={key}
+            user={user}
+            active={current === key}
+          />
         ))}
       </SidebarMenu>
     </SidebarGroup>
   )
 }
 
-function PinnedFolder({ folder, user, active }: { folder: string; user: string; active: boolean }) {
+function PinnedFolder({
+  folder,
+  user,
+  active,
+}: {
+  folder: string
+  user: string
+  active: boolean
+}) {
   const t = useT()
   const { isMobile, setOpenMobile } = useSidebar()
   const remove = usePins((state) => state.remove)
@@ -68,7 +83,12 @@ function PinnedFolder({ folder, user, active }: { folder: string; user: string; 
         <FolderGlyph />
         <span>{name}</span>
       </SidebarMenuButton>
-      <SidebarMenuAction showOnHover aria-label={t("files.unpin")} title={t("files.unpin")} onClick={() => remove(user, folder)}>
+      <SidebarMenuAction
+        showOnHover
+        aria-label={t("files.unpin")}
+        title={t("files.unpin")}
+        onClick={() => remove(user, folder)}
+      >
         <PinOffIcon />
       </SidebarMenuAction>
     </SidebarMenuItem>

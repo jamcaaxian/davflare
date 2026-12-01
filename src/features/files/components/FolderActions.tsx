@@ -1,10 +1,21 @@
 import * as React from "react"
 import { ChevronDownIcon, PlusIcon } from "lucide-react"
 
-import { FileActionMenuItems, runFileAction } from "@/components/file-action-menu"
+import {
+  FileActionMenuItems,
+  runFileAction,
+} from "@/components/file-action-menu"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { fileActionLabel, useFileActions, type FileActionContext } from "@/lib/file-actions"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  fileActionLabel,
+  useFileActions,
+  type FileActionContext,
+} from "@/lib/file-actions"
 import { useT } from "@/lib/i18n"
 
 /**
@@ -30,7 +41,11 @@ export function FolderActions({ folder }: { folder: string }) {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="secondary" size="sm" className="h-8 gap-1 pr-2.5 pl-2.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-8 gap-1 pr-2.5 pl-2.5"
+              >
                 <PlusIcon className="size-4" />
                 <span className="hidden sm:inline">{t("shell.new")}</span>
                 <ChevronDownIcon className="hidden size-3.5 opacity-60 sm:block" />
@@ -52,7 +67,9 @@ export function FolderActions({ folder }: { folder: string }) {
             onClick={() => void runFileAction(action, toolbarCtx)}
           >
             {Icon ? <Icon className="size-4" /> : null}
-            <span className="hidden sm:inline">{fileActionLabel(action, toolbarCtx, t)}</span>
+            <span className="hidden sm:inline">
+              {fileActionLabel(action, toolbarCtx, t)}
+            </span>
           </Button>
         )
       })}

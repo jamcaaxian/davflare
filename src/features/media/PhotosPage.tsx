@@ -1,11 +1,29 @@
 import * as React from "react"
 import type { ListItem } from "@shared/api"
-import { CheckCircle2Icon, CloudOffIcon, ImagesIcon, RotateCwIcon, UploadIcon, XIcon } from "lucide-react"
+import {
+  CheckCircle2Icon,
+  CloudOffIcon,
+  ImagesIcon,
+  RotateCwIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react"
 
-import { PageActions, PageBreadcrumb, useDocumentTitle } from "@/components/page-chrome"
+import {
+  PageActions,
+  PageBreadcrumb,
+  useDocumentTitle,
+} from "@/components/page-chrome"
 import { useScrollContainer } from "@/components/scroll-container"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SelectionBar } from "@/features/files"
 import { openUploadPicker } from "@/features/transfers"
@@ -18,11 +36,17 @@ import { Timeline } from "./photos/Timeline"
 import { usePhotos } from "./photos/use-photos"
 
 function isEditable(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']"))
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      !!target.closest("input, textarea, select, [contenteditable='true']"))
+  )
 }
 
 function overlayOpen(): boolean {
-  return !!document.querySelector("[role='dialog'],[role='menu'],[data-slot='alert-dialog-content'],[data-slot='drawer-content']")
+  return !!document.querySelector(
+    "[role='dialog'],[role='menu'],[data-slot='alert-dialog-content'],[data-slot='drawer-content']"
+  )
 }
 
 /** Skeleton of a justified day while the first page arrives. */
@@ -41,7 +65,11 @@ function TimelineSkeleton() {
           {rows.map((row, index) => (
             <div key={index} className="flex gap-1.5">
               {row.map((aspect, i) => (
-                <Skeleton key={i} className="h-36 rounded-[10px] sm:h-52" style={{ flexGrow: aspect, flexBasis: 0 }} />
+                <Skeleton
+                  key={i}
+                  className="h-36 rounded-[10px] sm:h-52"
+                  style={{ flexGrow: aspect, flexBasis: 0 }}
+                />
               ))}
             </div>
           ))}
@@ -60,7 +88,9 @@ export function PhotosPage() {
   const locale = useLocale()
   const scroller = useScrollContainer()
   const photos = usePhotos()
-  const [rawSelected, setSelected] = React.useState<ReadonlySet<string>>(() => new Set())
+  const [rawSelected, setSelected] = React.useState<ReadonlySet<string>>(
+    () => new Set()
+  )
   const [selectMode, setSelectMode] = React.useState(false)
   const [ordered, setOrdered] = React.useState<readonly ListItem[]>([])
   useDocumentTitle(t("media.photosTitle"))
@@ -75,12 +105,17 @@ export function PhotosPage() {
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isEditable(event.target) || overlayOpen()) return
+      if (event.defaultPrevented || isEditable(event.target) || overlayOpen())
+        return
       if (event.key === "Escape" && (selected.size > 0 || selectMode)) {
         event.preventDefault()
         setSelected(new Set())
         setSelectMode(false)
-      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a" && ordered.length) {
+      } else if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "a" &&
+        ordered.length
+      ) {
         event.preventDefault()
         setSelected(new Set(ordered.map((item) => item.key)))
       }
@@ -89,15 +124,23 @@ export function PhotosPage() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [selected.size, selectMode, ordered])
 
-  const selectedItems = React.useMemo(() => ordered.filter((item) => selected.has(item.key)), [ordered, selected])
-  const selectionCtx = React.useMemo<FileActionContext>(() => ({ folder: "", items: selectedItems, surface: "selection" }), [selectedItems])
+  const selectedItems = React.useMemo(
+    () => ordered.filter((item) => selected.has(item.key)),
+    [ordered, selected]
+  )
+  const selectionCtx = React.useMemo<FileActionContext>(
+    () => ({ folder: "", items: selectedItems, surface: "selection" }),
+    [selectedItems]
+  )
   const count = photos.items.length
   const selecting = selectMode || selected.size > 0
 
   return (
     <div className="mx-auto w-full max-w-[112rem] px-4 pt-6 pb-28 sm:px-6 md:pt-10 md:pb-16 lg:px-10">
       <PageBreadcrumb>
-        <span className="truncate text-[0.9375rem] font-semibold tracking-tight">{t("media.photosTitle")}</span>
+        <span className="truncate text-[0.9375rem] font-semibold tracking-tight">
+          {t("media.photosTitle")}
+        </span>
       </PageBreadcrumb>
       {count > 0 ? (
         <PageActions>
@@ -112,7 +155,11 @@ export function PhotosPage() {
               } else setSelectMode(true)
             }}
           >
-            {selecting ? <XIcon data-icon="inline-start" /> : <CheckCircle2Icon data-icon="inline-start" />}
+            {selecting ? (
+              <XIcon data-icon="inline-start" />
+            ) : (
+              <CheckCircle2Icon data-icon="inline-start" />
+            )}
             {selecting ? t("common.cancel") : t("media.selectPhoto")}
           </Button>
         </PageActions>
@@ -121,13 +168,20 @@ export function PhotosPage() {
       <header className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <div className="min-w-0 space-y-1.5">
           <h1 className="text-display">{t("media.photosTitle")}</h1>
-          <p className="numeric text-[0.9375rem] text-muted-foreground" aria-live="polite">
+          <p
+            className="numeric text-[0.9375rem] text-muted-foreground"
+            aria-live="polite"
+          >
             {photos.isPending
               ? t("common.loading")
               : !photos.isComplete
-                ? t("media.photosScanning", { count: formatNumber(count, locale) })
+                ? t("media.photosScanning", {
+                    count: formatNumber(count, locale),
+                  })
                 : count > 0
-                  ? t("media.photosCount", { count: formatNumber(count, locale) })
+                  ? t("media.photosCount", {
+                      count: formatNumber(count, locale),
+                    })
                   : t("media.photosDescription")}
           </p>
         </div>
@@ -161,7 +215,10 @@ export function PhotosPage() {
                 <span className="absolute top-2 left-1 h-16 w-14 -rotate-[8deg] rounded-2xl bg-kind-image/15 ring-1 ring-kind-image/20" />
                 <span className="absolute top-1 right-1 h-16 w-14 rotate-[7deg] rounded-2xl bg-kind-video/15 ring-1 ring-kind-video/20" />
                 <span className="absolute inset-x-6 top-0 flex h-[4.5rem] items-center justify-center rounded-2xl bg-background shadow-float ring-1 ring-foreground/[0.06]">
-                  <ImagesIcon className="size-7 text-kind-image" strokeWidth={1.6} />
+                  <ImagesIcon
+                    className="size-7 text-kind-image"
+                    strokeWidth={1.6}
+                  />
                 </span>
               </div>
             </EmptyMedia>
@@ -195,7 +252,9 @@ export function PhotosPage() {
           setSelected(new Set())
           setSelectMode(false)
         }}
-        onSelectAll={() => setSelected(new Set(ordered.map((item) => item.key)))}
+        onSelectAll={() =>
+          setSelected(new Set(ordered.map((item) => item.key)))
+        }
       />
     </div>
   )

@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest"
 
 import { itemDate } from "../lib/dates"
 import { mediaKind, previewKind } from "../lib/kinds"
-import { formatGps, formatMegapixels, hasCameraDetails, photoDetails } from "../lib/photo-details"
+import {
+  formatGps,
+  formatMegapixels,
+  hasCameraDetails,
+  photoDetails,
+} from "../lib/photo-details"
 import { dayLabel, monthLabel } from "./labels"
 import {
   buildTimeline,
@@ -15,7 +20,11 @@ import {
   visibleYearLabels,
 } from "./timeline-layout"
 
-function photo(key: string, when: { taken?: string; mtime?: string; uploaded?: string }, aspect = 1.5): ListItem {
+function photo(
+  key: string,
+  when: { taken?: string; mtime?: string; uploaded?: string },
+  aspect = 1.5
+): ListItem {
   return {
     key,
     name: key.slice(key.lastIndexOf("/") + 1),
@@ -30,7 +39,12 @@ function photo(key: string, when: { taken?: string; mtime?: string; uploaded?: s
   }
 }
 
-const OPTIONS = { width: 1000, gap: 6, targetHeight: 200, ...timelineMetrics(1000) }
+const OPTIONS = {
+  width: 1000,
+  gap: 6,
+  targetHeight: 200,
+  ...timelineMetrics(1000),
+}
 const aspect = (item: ListItem) => item.media!.w / item.media!.h
 
 describe("timeline layout", () => {
@@ -39,21 +53,37 @@ describe("timeline layout", () => {
     photo("b.jpg", { mtime: "2026-11-24T18:00:00" }),
     photo("c.jpg", { uploaded: "2026-10-02T12:00:00" }),
     photo("d.jpg", { taken: "2025-12-31T23:00:00" }),
-    photo("e.jpg", { taken: "2026-11-23T10:00:00", mtime: "2020-05-05T00:00:00" }),
+    photo("e.jpg", {
+      taken: "2026-11-23T10:00:00",
+      mtime: "2020-05-05T00:00:00",
+    }),
   ]
   const layout = buildTimeline(items, aspect, itemDate, OPTIONS)
 
   it("dates by capture time, then modification, then upload, newest first", () => {
-    expect(layout.items.map((item) => item.name)).toEqual(["b.jpg", "a.jpg", "e.jpg", "c.jpg", "d.jpg"])
+    expect(layout.items.map((item) => item.name)).toEqual([
+      "b.jpg",
+      "a.jpg",
+      "e.jpg",
+      "c.jpg",
+      "d.jpg",
+    ])
   })
 
   it("keeps a capture time on the date it was taken, wherever it is viewed", () => {
     const kyoto = itemDate({ media: { taken: "2026-11-24T06:42:10+09:00" } })
-    expect([kyoto.getFullYear(), kyoto.getMonth(), kyoto.getDate(), kyoto.getHours()]).toEqual([2026, 10, 24, 6])
+    expect([
+      kyoto.getFullYear(),
+      kyoto.getMonth(),
+      kyoto.getDate(),
+      kyoto.getHours(),
+    ]).toEqual([2026, 10, 24, 6])
   })
 
   it("groups by month and day", () => {
-    const headings = layout.rows.filter((row) => row.kind !== "photos").map((row) => `${row.kind}:${row.key}`)
+    const headings = layout.rows
+      .filter((row) => row.kind !== "photos")
+      .map((row) => `${row.kind}:${row.key}`)
     expect(headings).toEqual([
       "month:m:2026-11",
       "day:d:2026-11-24",
@@ -77,19 +107,31 @@ describe("timeline layout", () => {
     expect(layout.height).toBe(top)
     const photoRows = layout.rows.filter((row) => row.kind === "photos")
     // Every item appears exactly once, in display order.
-    const indices = photoRows.flatMap((row) => (row.kind === "photos" ? row.widths.map((_, i) => row.start + i) : []))
+    const indices = photoRows.flatMap((row) =>
+      row.kind === "photos" ? row.widths.map((_, i) => row.start + i) : []
+    )
     expect(indices).toEqual([0, 1, 2, 3, 4])
     // Rows never mix days.
     for (const row of photoRows) {
       if (row.kind !== "photos") continue
-      const day = layout.days.find((d) => row.start >= d.start && row.start < d.end)!
+      const day = layout.days.find(
+        (d) => row.start >= d.start && row.start < d.end
+      )!
       expect(row.start + row.widths.length).toBeLessThanOrEqual(day.end)
     }
   })
 
   it("lays out thousands of photos in one pass", () => {
     const many = Array.from({ length: 5000 }, (_, i) =>
-      photo(`p${i}.jpg`, { taken: new Date(Date.UTC(2020, 0, 1) + i * 3_600_000 * 7).toISOString() }, [1.5, 0.75, 1, 1.78][i % 4])
+      photo(
+        `p${i}.jpg`,
+        {
+          taken: new Date(
+            Date.UTC(2020, 0, 1) + i * 3_600_000 * 7
+          ).toISOString(),
+        },
+        [1.5, 0.75, 1, 1.78][i % 4]
+      )
     )
     const started = performance.now()
     const big = buildTimeline(many, aspect, itemDate, OPTIONS)
@@ -100,7 +142,9 @@ describe("timeline layout", () => {
 
   it("handles an empty or unmeasured container", () => {
     expect(buildTimeline([], aspect, itemDate, OPTIONS).rows).toEqual([])
-    expect(buildTimeline(items, aspect, itemDate, { ...OPTIONS, width: 0 }).height).toBe(0)
+    expect(
+      buildTimeline(items, aspect, itemDate, { ...OPTIONS, width: 0 }).height
+    ).toBe(0)
   })
 
   it("finds the row at a scroll offset", () => {
@@ -123,13 +167,23 @@ describe("scrubber", () => {
   it("places months linearly along the scroll range and marks year starts", () => {
     const marks = scrubberMarks(months, 1000)
     expect(marks.map((mark) => mark.position)).toEqual([0, 0.4, 0.8, 0.805])
-    expect(marks.map((mark) => mark.yearStart)).toEqual([true, false, true, false])
+    expect(marks.map((mark) => mark.yearStart)).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ])
   })
 
   it("drops year labels that would collide and maps positions back to months", () => {
     const marks = scrubberMarks(months, 1000)
-    expect(visibleYearLabels(marks, 600).map((mark) => mark.key)).toEqual(["2026-11", "2025-12"])
-    expect(visibleYearLabels(marks, 20).map((mark) => mark.key)).toEqual(["2026-11"])
+    expect(visibleYearLabels(marks, 600).map((mark) => mark.key)).toEqual([
+      "2026-11",
+      "2025-12",
+    ])
+    expect(visibleYearLabels(marks, 20).map((mark) => mark.key)).toEqual([
+      "2026-11",
+    ])
     expect(markAt(marks, 0.5)?.key).toBe("2026-10")
     expect(markAt(marks, 0.99)?.key).toBe("2025-11")
     expect(markAt([], 0.5)).toBeUndefined()
@@ -146,7 +200,12 @@ describe("timeline items and labels", () => {
       contentType: "image/jpeg",
       media: { w: 3, h: 2 },
     })
-    expect(item).toMatchObject({ name: "a.jpg", isDir: false, updated: "2026-01-01T00:00:00Z", media: { w: 3, h: 2 } })
+    expect(item).toMatchObject({
+      name: "a.jpg",
+      isDir: false,
+      updated: "2026-01-01T00:00:00Z",
+      media: { w: 3, h: 2 },
+    })
     expect(item.mtime).toBeUndefined()
   })
 
@@ -154,8 +213,12 @@ describe("timeline items and labels", () => {
     const source = { name: "deploy.ts", contentType: "video/mp2t" }
     expect(mediaKind(source)).toBeNull()
     expect(previewKind(source)).toBe("text")
-    expect(mediaKind({ name: "clip.mts", contentType: "video/mp2t" })).toBe("video")
-    expect(mediaKind({ name: "IMG_0001", contentType: "image/jpeg" })).toBe("image")
+    expect(mediaKind({ name: "clip.mts", contentType: "video/mp2t" })).toBe(
+      "video"
+    )
+    expect(mediaKind({ name: "IMG_0001", contentType: "image/jpeg" })).toBe(
+      "image"
+    )
   })
 
   it("labels months and days", () => {
@@ -165,7 +228,9 @@ describe("timeline items and labels", () => {
     expect(monthLabel(new Date(2026, 10, 1), "en")).toBe("November 2026")
     expect(dayLabel(new Date(2026, 10, 24), "en", words, now)).toBe("Today")
     expect(dayLabel(new Date(2026, 10, 23), "en", words, now)).toBe("Yesterday")
-    expect(dayLabel(new Date(2026, 9, 2), "en", words, now)).toBe("Fri, October 2")
+    expect(dayLabel(new Date(2026, 9, 2), "en", words, now)).toBe(
+      "Fri, October 2"
+    )
     expect(dayLabel(new Date(2025, 11, 31), "zh", words, now)).toContain("2025")
   })
 })
@@ -207,11 +272,23 @@ describe("photo details (EXIF → info panel)", () => {
   })
 
   it("swaps dimensions for rotated photos and falls back to the photo index", () => {
-    const rotated = photoDetails({ Orientation: 6, ExposureTime: 2.5 }, { width: 4032, height: 3024 })
+    const rotated = photoDetails(
+      { Orientation: 6, ExposureTime: 2.5 },
+      { width: 4032, height: 3024 }
+    )
     expect([rotated.width, rotated.height]).toEqual([3024, 4032])
     expect(rotated.shutter).toBe("2.5 s")
-    const indexed = photoDetails(null, null, { w: 1600, h: 1067, taken: "2024-05-01T18:30:00" })
-    expect(indexed).toEqual({ taken: "2024-05-01T18:30:00", width: 1600, height: 1067, megapixels: "1.7 MP" })
+    const indexed = photoDetails(null, null, {
+      w: 1600,
+      h: 1067,
+      taken: "2024-05-01T18:30:00",
+    })
+    expect(indexed).toEqual({
+      taken: "2024-05-01T18:30:00",
+      width: 1600,
+      height: 1067,
+      megapixels: "1.7 MP",
+    })
     expect(hasCameraDetails(indexed)).toBe(false)
   })
 

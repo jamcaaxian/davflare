@@ -80,7 +80,10 @@ export function useZoomPan(
     const node = targetRef.current
     if (!node) return
     const { scale, x, y } = transform.current
-    node.style.transform = scale === 1 && x === 0 && y === 0 ? "" : `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    node.style.transform =
+      scale === 1 && x === 0 && y === 0
+        ? ""
+        : `translate3d(${x}px, ${y}px, 0) scale(${scale})`
     const isZoomed = scale > 1.01
     if (isZoomed !== zoomed.current) {
       zoomed.current = isZoomed
@@ -127,7 +130,12 @@ export function useZoomPan(
 
   const zoomAt = React.useCallback(
     (scale: number, px: number, py: number, animated: boolean) => {
-      const next = zoomAtPoint(transform.current, scale, { x: px, y: py }, limits())
+      const next = zoomAtPoint(
+        transform.current,
+        scale,
+        { x: px, y: py },
+        limits()
+      )
       if (animated) animateTo(next)
       else {
         stopAnimation.current?.()
@@ -150,14 +158,18 @@ export function useZoomPan(
     [animateTo, apply]
   )
 
-  const zoomBy = React.useCallback((factor: number) => zoomAt(transform.current.scale * factor, 0, 0, true), [zoomAt])
+  const zoomBy = React.useCallback(
+    (factor: number) => zoomAt(transform.current.scale * factor, 0, 0, true),
+    [zoomAt]
+  )
 
   const toggleZoom = React.useCallback(
     (px = 0, py = 0) => {
       const { content, natural, maxScale } = opts.current
       if (maxScale <= 1) return
       if (transform.current.scale > 1.01) reset()
-      else zoomAt(doubleTapScale(content, natural ?? null, maxScale), px, py, true)
+      else
+        zoomAt(doubleTapScale(content, natural ?? null, maxScale), px, py, true)
     },
     [reset, zoomAt]
   )
@@ -169,12 +181,23 @@ export function useZoomPan(
     const samples: Array<{ x: number; y: number; t: number }> = []
     let gesture:
       | { kind: "none" }
-      | { kind: "pending"; start: Pointer; startTime: number; startTransform: Transform; pointerType: string }
+      | {
+          kind: "pending"
+          start: Pointer
+          startTime: number
+          startTransform: Transform
+          pointerType: string
+        }
       | { kind: "pan"; start: Pointer; startTransform: Transform }
       | { kind: "swipe"; start: Pointer; startTime: number }
       | { kind: "dismiss"; start: Pointer; startTime: number }
       | { kind: "up"; start: Pointer; startTime: number }
-      | { kind: "pinch"; startDistance: number; startMid: Pointer; startTransform: Transform } = { kind: "none" }
+      | {
+          kind: "pinch"
+          startDistance: number
+          startMid: Pointer
+          startTransform: Transform
+        } = { kind: "none" }
     let lastTap: { time: number; point: Pointer } | null = null
     let tapTimer: ReturnType<typeof setTimeout> | null = null
     let wheelAccumulator = 0
@@ -200,9 +223,14 @@ export function useZoomPan(
     }
     const velocity = () => {
       const now = samples[samples.length - 1]
-      const first = samples.find((sample) => now && now.t - sample.t <= VELOCITY_WINDOW_MS)
+      const first = samples.find(
+        (sample) => now && now.t - sample.t <= VELOCITY_WINDOW_MS
+      )
       if (!now || !first || now.t === first.t) return { x: 0, y: 0 }
-      return { x: (now.x - first.x) / (now.t - first.t), y: (now.y - first.y) / (now.t - first.t) }
+      return {
+        x: (now.x - first.x) / (now.t - first.t),
+        y: (now.y - first.y) / (now.t - first.t),
+      }
     }
 
     const onPointerDown = (event: PointerEvent) => {
@@ -219,7 +247,12 @@ export function useZoomPan(
       samples.push({ x: event.clientX, y: event.clientY, t: event.timeStamp })
       stopAnimation.current?.()
       if (pointers.size === 2 && opts.current.maxScale > 1) {
-        gesture = { kind: "pinch", startDistance: distance(), startMid: local(midpoint()), startTransform: { ...transform.current } }
+        gesture = {
+          kind: "pinch",
+          startDistance: distance(),
+          startMid: local(midpoint()),
+          startTransform: { ...transform.current },
+        }
         opts.current.onSwipeProgress?.(null)
         opts.current.onDismissProgress?.(null)
       } else if (pointers.size === 1) {
@@ -247,7 +280,11 @@ export function useZoomPan(
         // Keep the content point that started under the fingers under them.
         const ux = (startMid.x - startTransform.x) / startTransform.scale
         const uy = (startMid.y - startTransform.y) / startTransform.scale
-        transform.current = { scale, x: mid.x - ux * scale, y: mid.y - uy * scale }
+        transform.current = {
+          scale,
+          x: mid.x - ux * scale,
+          y: mid.y - uy * scale,
+        }
         apply()
         return
       }
@@ -257,17 +294,33 @@ export function useZoomPan(
       if (gesture.kind === "pending") {
         if (Math.hypot(dx, dy) < AXIS_LOCK) return
         if (gesture.startTransform.scale > 1.01) {
-          gesture = { kind: "pan", start: gesture.start, startTransform: gesture.startTransform }
+          gesture = {
+            kind: "pan",
+            start: gesture.start,
+            startTransform: gesture.startTransform,
+          }
         } else if (Math.abs(dx) > Math.abs(dy)) {
           if (!opts.current.onSwipe) {
             gesture = { kind: "none" }
             return
           }
-          gesture = { kind: "swipe", start: gesture.start, startTime: gesture.startTime }
+          gesture = {
+            kind: "swipe",
+            start: gesture.start,
+            startTime: gesture.startTime,
+          }
         } else if (dy > 0 && opts.current.onDismiss) {
-          gesture = { kind: "dismiss", start: gesture.start, startTime: gesture.startTime }
+          gesture = {
+            kind: "dismiss",
+            start: gesture.start,
+            startTime: gesture.startTime,
+          }
         } else if (dy < 0 && opts.current.onSwipeUp) {
-          gesture = { kind: "up", start: gesture.start, startTime: gesture.startTime }
+          gesture = {
+            kind: "up",
+            start: gesture.start,
+            startTime: gesture.startTime,
+          }
         } else {
           gesture = { kind: "none" }
           return
@@ -286,7 +339,11 @@ export function useZoomPan(
         opts.current.onSwipeProgress?.(dx)
       } else if (gesture.kind === "dismiss") {
         const progress = Math.max(0, dy)
-        transform.current = { scale: 1 - Math.min(0.25, progress / 1600), x: dx * 0.6, y: progress }
+        transform.current = {
+          scale: 1 - Math.min(0.25, progress / 1600),
+          x: dx * 0.6,
+          y: progress,
+        }
         apply()
         opts.current.onDismissProgress?.(Math.min(1, progress / 400))
       }
@@ -302,43 +359,73 @@ export function useZoomPan(
         if (pointers.size === 1) {
           // One finger left: continue as a pan from here.
           const [remaining] = [...pointers.values()]
-          gesture = { kind: "pan", start: remaining!, startTransform: { ...transform.current } }
+          gesture = {
+            kind: "pan",
+            start: remaining!,
+            startTransform: { ...transform.current },
+          }
           samples.length = 0
           return
         }
         const current = transform.current
         if (current.scale < 1) animateTo(IDENTITY)
-        else animateTo(clampTransform({ ...current, scale: Math.min(maxScale, current.scale) }, content, viewport))
+        else
+          animateTo(
+            clampTransform(
+              { ...current, scale: Math.min(maxScale, current.scale) },
+              content,
+              viewport
+            )
+          )
         gesture = { kind: "none" }
         return
       }
       if (gesture.kind === "pan") {
         const v = event.type === "pointercancel" ? { x: 0, y: 0 } : velocity()
         const current = transform.current
-        animateTo(clampTransform({ ...current, x: fling(current.x, v.x), y: fling(current.y, v.y) }, content, viewport))
+        animateTo(
+          clampTransform(
+            { ...current, x: fling(current.x, v.x), y: fling(current.y, v.y) },
+            content,
+            viewport
+          )
+        )
       } else if (gesture.kind === "swipe") {
         const dx = point.x - gesture.start.x
         const v = dx / Math.max(1, event.timeStamp - gesture.startTime)
-        if (event.type !== "pointercancel" && (Math.abs(dx) > viewport.width * 0.18 || Math.abs(v) > 0.45)) {
+        if (
+          event.type !== "pointercancel" &&
+          (Math.abs(dx) > viewport.width * 0.18 || Math.abs(v) > 0.45)
+        ) {
           opts.current.onSwipe?.(dx < 0 ? 1 : -1)
         } else opts.current.onSwipeProgress?.(null)
       } else if (gesture.kind === "dismiss") {
         const dy = point.y - gesture.start.y
         const v = dy / Math.max(1, event.timeStamp - gesture.startTime)
-        if (event.type !== "pointercancel" && (dy > 140 || v > 0.6)) opts.current.onDismiss?.()
+        if (event.type !== "pointercancel" && (dy > 140 || v > 0.6))
+          opts.current.onDismiss?.()
         else {
           opts.current.onDismissProgress?.(null)
           animateTo(IDENTITY)
         }
       } else if (gesture.kind === "up") {
         const dy = point.y - gesture.start.y
-        if (event.type !== "pointercancel" && dy < -60) opts.current.onSwipeUp?.()
+        if (event.type !== "pointercancel" && dy < -60)
+          opts.current.onSwipeUp?.()
       } else if (gesture.kind === "pending" && event.type !== "pointercancel") {
-        const moved = Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y)
+        const moved = Math.hypot(
+          point.x - gesture.start.x,
+          point.y - gesture.start.y
+        )
         if (moved < TAP_SLOP && event.timeStamp - gesture.startTime < 350) {
           const now = event.timeStamp
           const pointerType = gesture.pointerType
-          if (lastTap && now - lastTap.time < DOUBLE_TAP_MS && Math.hypot(point.x - lastTap.point.x, point.y - lastTap.point.y) < 40) {
+          if (
+            lastTap &&
+            now - lastTap.time < DOUBLE_TAP_MS &&
+            Math.hypot(point.x - lastTap.point.x, point.y - lastTap.point.y) <
+              40
+          ) {
             if (tapTimer) clearTimeout(tapTimer)
             tapTimer = null
             lastTap = null
@@ -369,14 +456,19 @@ export function useZoomPan(
       // Trackpad pinches arrive as ctrl+wheel; a mouse wheel moves in whole notches without a
       // horizontal part. Plain trackpad scrolling pans a zoomed photo instead.
       const pinch = event.ctrlKey
-      const notch = event.deltaMode !== 0 || (dx === 0 && Math.abs(dy) >= 40 && Number.isInteger(dy))
+      const notch =
+        event.deltaMode !== 0 ||
+        (dx === 0 && Math.abs(dy) >= 40 && Number.isInteger(dy))
       if (maxScale > 1 && (pinch || notch)) {
         event.preventDefault()
         const factor = Math.exp(-dy * (pinch ? 0.012 : 0.0025))
         const p = local({ x: event.clientX, y: event.clientY })
         zoomAt(scale * factor, p.x, p.y, false)
         if (wheelSettle) clearTimeout(wheelSettle)
-        wheelSettle = setTimeout(() => opts.current.onScale?.(transform.current.scale), 120)
+        wheelSettle = setTimeout(
+          () => opts.current.onScale?.(transform.current.scale),
+          120
+        )
         return
       }
       if (scale > 1.01) {

@@ -24,7 +24,13 @@ import { notFound } from "../../core/http"
 import { Storage } from "../../core/storage"
 import type { Env } from "../../env"
 import { deleteMovedObjects } from "./manage"
-import { createTrashId, trashObjectPrefix, writeRecord, type TrashItem, type TrashRecord } from "./records"
+import {
+  createTrashId,
+  trashObjectPrefix,
+  writeRecord,
+  type TrashItem,
+  type TrashRecord,
+} from "./records"
 
 export {
   createTrashId,
@@ -68,7 +74,10 @@ interface Plan {
  * Throws HttpError: 404 `not_found` for a missing or internal key, 400 `too_many_objects` when a tree
  * exceeds MAX_TREE_OBJECTS.
  */
-export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteResult[]> {
+export async function softDelete(
+  env: Env,
+  keys: string[]
+): Promise<SoftDeleteResult[]> {
   const storage = new Storage(env.BUCKET)
   const plans: Plan[] = []
   const seen = new Set<string>()
@@ -80,7 +89,13 @@ export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteRe
     const stat = await storage.stat(key)
     if (!stat) throw notFound()
     if (stat.kind === "file") {
-      plans.push({ key, head: stat.object, descendants: [], virtualDir: false, isDir: false })
+      plans.push({
+        key,
+        head: stat.object,
+        descendants: [],
+        virtualDir: false,
+        isDir: false,
+      })
     } else {
       plans.push({
         key,
@@ -115,7 +130,9 @@ export async function softDelete(env: Env, keys: string[]): Promise<SoftDeleteRe
       state: "moving",
     }
     await writeRecord(env, id, record)
-    await mapLimit(items, 6, (item) => storage.copyObject(item.source, item.target))
+    await mapLimit(items, 6, (item) =>
+      storage.copyObject(item.source, item.target)
+    )
     // The copies hold their own thumbnail refs, so the sources' refs go without a GC pass.
     await deleteMovedObjects(storage, sources)
     delete record.state

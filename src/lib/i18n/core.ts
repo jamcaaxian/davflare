@@ -33,7 +33,9 @@ export type RegisteredCatalog = I18nRegister extends {
   : MessageCatalog
 
 export type MessageKey = {
-  [N in keyof RegisteredCatalog & string]: `${N}.${keyof RegisteredCatalog[N] & string}`
+  [
+    N in keyof RegisteredCatalog & string
+  ]: `${N}.${keyof RegisteredCatalog[N] & string}`
 }[keyof RegisteredCatalog & string]
 
 export type Translate = (key: MessageKey, vars?: MessageVars) => string
@@ -45,7 +47,9 @@ export function defineMessages<const D extends MessageDict>(dict: D): D {
 export function interpolate(template: string, vars?: MessageVars): string {
   if (!vars) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
+    Object.prototype.hasOwnProperty.call(vars, name)
+      ? String(vars[name])
+      : match
   )
 }
 
@@ -98,5 +102,7 @@ export function translate(
     return key
   }
   const value = entry[locale] ?? entry.en
-  return typeof value === "function" ? value(vars ?? {}) : interpolate(value, vars)
+  return typeof value === "function"
+    ? value(vars ?? {})
+    : interpolate(value, vars)
 }

@@ -76,7 +76,9 @@ export function resolveFileActions(
   ctx: FileActionContext
 ): FileAction[] {
   return actions
-    .filter((action) => (action.surfaces ?? DEFAULT_SURFACES).includes(ctx.surface))
+    .filter((action) =>
+      (action.surfaces ?? DEFAULT_SURFACES).includes(ctx.surface)
+    )
     .filter((action) => {
       try {
         return action.when ? action.when(ctx) : true
@@ -85,7 +87,9 @@ export function resolveFileActions(
       }
     })
     .sort((a, b) => {
-      const group = FILE_ACTION_GROUPS.indexOf(a.group) - FILE_ACTION_GROUPS.indexOf(b.group)
+      const group =
+        FILE_ACTION_GROUPS.indexOf(a.group) -
+        FILE_ACTION_GROUPS.indexOf(b.group)
       return group !== 0 ? group : (a.order ?? 100) - (b.order ?? 100)
     })
 }
@@ -97,7 +101,9 @@ export function useFileActions(ctx: FileActionContext): FileAction[] {
 }
 
 /** Same actions grouped (in display order) for menus with separators. */
-export function groupFileActions(actions: readonly FileAction[]): FileAction[][] {
+export function groupFileActions(
+  actions: readonly FileAction[]
+): FileAction[][] {
   const groups: FileAction[][] = []
   let current: FileActionGroup | null = null
   for (const action of actions) {
@@ -110,8 +116,14 @@ export function groupFileActions(actions: readonly FileAction[]): FileAction[][]
   return groups
 }
 
-export function fileActionLabel(action: FileAction, ctx: FileActionContext, t: Translate): string {
-  return typeof action.label === "function" ? action.label(ctx, t) : t(action.label)
+export function fileActionLabel(
+  action: FileAction,
+  ctx: FileActionContext,
+  t: Translate
+): string {
+  return typeof action.label === "function"
+    ? action.label(ctx, t)
+    : t(action.label)
 }
 
 export function getRegisteredFileActions(): readonly FileAction[] {

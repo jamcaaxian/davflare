@@ -31,12 +31,16 @@ export function bindQueryClient(client: QueryClient) {
 }
 
 function client(): QueryClient {
-  if (!boundClient) throw new Error("files: query client not bound (is <FilesHost/> mounted?)")
+  if (!boundClient)
+    throw new Error("files: query client not bound (is <FilesHost/> mounted?)")
   return boundClient
 }
 
 export function currentUser(): string {
-  return client().getQueryData<{ username?: string } | null>(meQueryKey)?.username ?? ""
+  return (
+    client().getQueryData<{ username?: string } | null>(meQueryKey)?.username ??
+    ""
+  )
 }
 
 type FolderData = InfiniteData<ListResponse, string | undefined>
@@ -56,7 +60,8 @@ function editFolder(folder: string, edit: FolderEdit): () => void {
   const pages = previous.pages.map((page, index) => {
     let items = page.items
     if (edit.remove) items = items.filter((item) => !edit.remove!.has(item.key))
-    if (edit.replace) items = items.map((item) => edit.replace!.get(item.key) ?? item)
+    if (edit.replace)
+      items = items.map((item) => edit.replace!.get(item.key) ?? item)
     if (index === 0 && edit.add?.length) {
       const present = new Set(items.map((item) => item.key))
       items = [...items, ...edit.add.filter((item) => !present.has(item.key))]
@@ -82,7 +87,8 @@ function folderLabel(folder: string): string {
 
 function errorMessage(error: unknown, name?: string): string {
   if (isApiError(error)) {
-    if (error.status === 409 && name) return translate("files.conflict", { name })
+    if (error.status === 409 && name)
+      return translate("files.conflict", { name })
     if (error.isNetwork) return translate("common.networkError")
     return error.message
   }
@@ -113,11 +119,15 @@ export async function runAll<T>(
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, lane))
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, lane)
+  )
   return outcome
 }
 
-function reportFailures<T extends { name: string }>(failed: Outcome<T>["failed"]) {
+function reportFailures<T extends { name: string }>(
+  failed: Outcome<T>["failed"]
+) {
   if (failed.length === 0) return
   if (failed.length === 1) {
     toast.error(errorMessage(failed[0].error, failed[0].item.name))
@@ -127,7 +137,9 @@ function reportFailures<T extends { name: string }>(failed: Outcome<T>["failed"]
     .slice(0, 3)
     .map((entry) => entry.item.name)
     .join("、")
-  toast.error(translate("files.partialFailure", { count: failed.length, names }))
+  toast.error(
+    translate("files.partialFailure", { count: failed.length, names })
+  )
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -147,7 +159,10 @@ function placeholderItem(key: string, isDir: boolean, size = 0): ListItem {
   }
 }
 
-export async function createFolder(folder: string, name: string): Promise<string | null> {
+export async function createFolder(
+  folder: string,
+  name: string
+): Promise<string | null> {
   const key = joinKey(folder, name)
   const rollback = editFolder(folder, { add: [placeholderItem(key, true)] })
   try {
@@ -162,7 +177,11 @@ export async function createFolder(folder: string, name: string): Promise<string
 }
 
 /** Saves a new text file (never overwrites: a taken name becomes `name (2).txt`). */
-export async function createTextFile(folder: string, name: string, text: string): Promise<ListItem | null> {
+export async function createTextFile(
+  folder: string,
+  name: string,
+  text: string
+): Promise<ListItem | null> {
   try {
     const response = await apiJson<UploadResponse>("/api/upload", {
       method: "POST",
@@ -197,7 +216,10 @@ function forgetLocalState(keys: readonly string[]) {
   useRecent.getState().forget(user, keys)
 }
 
-export async function renameItem(item: ListItem, name: string): Promise<boolean> {
+export async function renameItem(
+  item: ListItem,
+  name: string
+): Promise<boolean> {
   const folder = parentKey(item.key)
   const to = joinKey(folder, name)
   if (to === item.key) return true
@@ -217,13 +239,18 @@ export async function renameItem(item: ListItem, name: string): Promise<boolean>
 }
 
 /** Moves items into `target`. Items already there and folders moved into themselves are skipped. */
-export async function moveItems(items: readonly ListItem[], target: string): Promise<boolean> {
+export async function moveItems(
+  items: readonly ListItem[],
+  target: string
+): Promise<boolean> {
   const plan = planPaste({
     keys: items.map((item) => item.key),
     folder: target,
     op: "cut",
     existingNames: new Set(),
-    directories: new Set(items.filter((item) => item.isDir).map((item) => item.key)),
+    directories: new Set(
+      items.filter((item) => item.isDir).map((item) => item.key)
+    ),
   })
   if (plan.invalid.length) toast.error(translate("files.cannotMoveIntoSelf"))
   if (plan.steps.length === 0) return plan.invalid.length === 0
@@ -234,16 +261,29 @@ export async function moveItems(items: readonly ListItem[], target: string): Pro
     editFolder(folder, { remove: new Set(plan.steps.map((step) => step.from)) })
   )
 
-  const outcome = await runAll(plan.steps, (step) => filesApi.rename({ from: step.from, to: step.to }), 3)
+  const outcome = await runAll(
+    plan.steps,
+    (step) => filesApi.rename({ from: step.from, to: step.to }),
+    3
+  )
   for (const { item: step } of outcome.ok) remapLocalState(step.from, step.to)
-  if (outcome.failed.length && outcome.ok.length === 0) for (const rollback of rollbacks) rollback()
+  if (outcome.failed.length && outcome.ok.length === 0)
+    for (const rollback of rollbacks) rollback()
   refresh([...sources, target])
 
   if (outcome.ok.length) {
-    toast.success(translate("files.moved", { count: outcome.ok.length, folder: folderLabel(target) }))
+    toast.success(
+      translate("files.moved", {
+        count: outcome.ok.length,
+        folder: folderLabel(target),
+      })
+    )
   }
   reportFailures(
-    outcome.failed.map(({ item: step, error }) => ({ item: byKey.get(step.from) ?? placeholderItem(step.from, false), error }))
+    outcome.failed.map(({ item: step, error }) => ({
+      item: byKey.get(step.from) ?? placeholderItem(step.from, false),
+      error,
+    }))
   )
   return outcome.failed.length === 0
 }
@@ -263,7 +303,10 @@ async function copyTreeClientSide(from: string, to: string): Promise<void> {
 }
 
 /** Copies one entry; folders use the server's tree copy when it has one, else walk client-side. */
-export async function copyEntry(item: Pick<ListItem, "key" | "isDir">, to: string): Promise<void> {
+export async function copyEntry(
+  item: Pick<ListItem, "key" | "isDir">,
+  to: string
+): Promise<void> {
   if (!item.isDir) {
     await filesApi.copy({ from: item.key, to })
     return
@@ -282,14 +325,19 @@ export async function copyEntry(item: Pick<ListItem, "key" | "isDir">, to: strin
 async function namesIn(folder: string): Promise<Set<string>> {
   const cached = client().getQueryData<FolderData>(folderQueryKey(folder))
   if (cached && !cached.pages[cached.pages.length - 1]?.nextCursor) {
-    return new Set(cached.pages.flatMap((page) => page.items.map((item) => item.name)))
+    return new Set(
+      cached.pages.flatMap((page) => page.items.map((item) => item.name))
+    )
   }
   const listing = await filesApi.list({ path: folder })
   return new Set(listing.items.map((item) => item.name))
 }
 
 /** Copies items into `target`, renaming to `name (2)` where a name is taken. */
-export async function copyItems(items: readonly ListItem[], target: string): Promise<boolean> {
+export async function copyItems(
+  items: readonly ListItem[],
+  target: string
+): Promise<boolean> {
   let existing: Set<string>
   try {
     existing = await namesIn(target)
@@ -302,25 +350,49 @@ export async function copyItems(items: readonly ListItem[], target: string): Pro
     folder: target,
     op: "copy",
     existingNames: existing,
-    directories: new Set(items.filter((item) => item.isDir).map((item) => item.key)),
+    directories: new Set(
+      items.filter((item) => item.isDir).map((item) => item.key)
+    ),
   })
   if (plan.invalid.length) toast.error(translate("files.cannotMoveIntoSelf"))
   if (plan.steps.length === 0) return false
 
   const byKey = new Map(items.map((item) => [item.key, item]))
-  const toastId = plan.steps.length > 3 ? toast.loading(translate("files.working", { count: plan.steps.length })) : undefined
-  const outcome = await runAll(plan.steps, (step) => copyEntry(byKey.get(step.from)!, step.to), 3)
+  const toastId =
+    plan.steps.length > 3
+      ? toast.loading(translate("files.working", { count: plan.steps.length }))
+      : undefined
+  const outcome = await runAll(
+    plan.steps,
+    (step) => copyEntry(byKey.get(step.from)!, step.to),
+    3
+  )
   if (toastId !== undefined) toast.dismiss(toastId)
   refresh([target])
   if (outcome.ok.length) {
-    toast.success(translate("files.copied", { count: outcome.ok.length, folder: folderLabel(target) }))
+    toast.success(
+      translate("files.copied", {
+        count: outcome.ok.length,
+        folder: folderLabel(target),
+      })
+    )
   }
-  reportFailures(outcome.failed.map(({ item: step, error }) => ({ item: byKey.get(step.from)!, error })))
+  reportFailures(
+    outcome.failed.map(({ item: step, error }) => ({
+      item: byKey.get(step.from)!,
+      error,
+    }))
+  )
   return outcome.failed.length === 0
 }
 
 /** Pastes clipboard keys into `folder` (cut → move, copy → copy). */
-export async function pasteInto(folder: string, op: ClipboardOp, keys: readonly string[], directories: readonly string[]) {
+export async function pasteInto(
+  folder: string,
+  op: ClipboardOp,
+  keys: readonly string[],
+  directories: readonly string[]
+) {
   const dirs = new Set(directories)
   const items = keys.map((key) => ({ ...placeholderItem(key, dirs.has(key)) }))
   return op === "cut" ? moveItems(items, folder) : copyItems(items, folder)
@@ -329,7 +401,11 @@ export async function pasteInto(folder: string, op: ClipboardOp, keys: readonly 
 /* ---------------------------------------------------------------------------------------------- */
 /* Delete                                                                                          */
 
-async function restore(trashKeys: readonly string[], folders: Iterable<string>, label: { count: number; name: string }) {
+async function restore(
+  trashKeys: readonly string[],
+  folders: Iterable<string>,
+  label: { count: number; name: string }
+) {
   try {
     const results = await apiJson<TrashRestoreResponse>("/api/trash", {
       method: "POST",
@@ -338,7 +414,8 @@ async function restore(trashKeys: readonly string[], folders: Iterable<string>, 
     })
     refresh(folders)
     void client().invalidateQueries({ queryKey: ["trash"] })
-    if (results.some((result) => result.status !== "restored")) toast.error(translate("files.restoreFailed"))
+    if (results.some((result) => result.status !== "restored"))
+      toast.error(translate("files.restoreFailed"))
     else toast.success(translate("files.restored", label))
   } catch {
     toast.error(translate("files.restoreFailed"))
@@ -350,7 +427,9 @@ export async function trashItems(items: readonly ListItem[]): Promise<boolean> {
   if (items.length === 0) return true
   const folders = new Set(items.map((item) => parentKey(item.key)))
   const keys = new Set(items.map((item) => item.key))
-  const rollbacks = [...folders].map((folder) => editFolder(folder, { remove: keys }))
+  const rollbacks = [...folders].map((folder) =>
+    editFolder(folder, { remove: keys })
+  )
   try {
     const response = await apiJson<TrashSoftDeleteResponse>("/api/trash", {
       method: "POST",
@@ -376,16 +455,29 @@ export async function trashItems(items: readonly ListItem[]): Promise<boolean> {
   }
 }
 
-export async function deletePermanently(items: readonly ListItem[]): Promise<boolean> {
+export async function deletePermanently(
+  items: readonly ListItem[]
+): Promise<boolean> {
   const folders = new Set(items.map((item) => parentKey(item.key)))
   const keys = new Set(items.map((item) => item.key))
-  const rollbacks = [...folders].map((folder) => editFolder(folder, { remove: keys }))
-  const outcome = await runAll(items, (item) => filesApi.remove(item.key, { soft: false }), 3)
+  const rollbacks = [...folders].map((folder) =>
+    editFolder(folder, { remove: keys })
+  )
+  const outcome = await runAll(
+    items,
+    (item) => filesApi.remove(item.key, { soft: false }),
+    3
+  )
   if (outcome.ok.length === 0) for (const rollback of rollbacks) rollback()
   forgetLocalState(outcome.ok.map(({ item }) => item.key))
   refresh(folders)
   if (outcome.ok.length) {
-    toast.success(translate("files.deleted", { count: outcome.ok.length, name: outcome.ok[0].item.name }))
+    toast.success(
+      translate("files.deleted", {
+        count: outcome.ok.length,
+        name: outcome.ok[0].item.name,
+      })
+    )
   }
   reportFailures(outcome.failed)
   return outcome.failed.length === 0

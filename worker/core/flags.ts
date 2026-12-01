@@ -12,9 +12,13 @@ const flagsCache = new TtlCache<"flags", FeatureFlags>(5_000, 1)
 
 export function normalizeFeatureFlags(raw: unknown): FeatureFlags {
   const src =
-    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {}
   const pick = (key: FeatureFlagName): boolean =>
-    typeof src[key] === "boolean" ? (src[key] as boolean) : DEFAULT_FEATURE_FLAGS[key]
+    typeof src[key] === "boolean"
+      ? (src[key] as boolean)
+      : DEFAULT_FEATURE_FLAGS[key]
   return {
     webdav: pick("webdav"),
     mcp: pick("mcp"),
@@ -36,7 +40,8 @@ export function parseConfigPatch(
   let any = false
   for (const key of FEATURE_FLAG_NAMES) {
     if (src[key] === undefined) continue
-    if (typeof src[key] !== "boolean") return { ok: false, error: `${key} must be a boolean` }
+    if (typeof src[key] !== "boolean")
+      return { ok: false, error: `${key} must be a boolean` }
     patch[key] = src[key] as boolean
     any = true
   }
@@ -44,7 +49,9 @@ export function parseConfigPatch(
   return { ok: true, patch }
 }
 
-export async function loadFeatureFlags(bucket: R2Bucket): Promise<FeatureFlags> {
+export async function loadFeatureFlags(
+  bucket: R2Bucket
+): Promise<FeatureFlags> {
   return flagsCache.getOrLoad("flags", async () => {
     const object = await bucket.get(R2_KEYS.config)
     if (object === null) return { ...DEFAULT_FEATURE_FLAGS }
@@ -56,7 +63,10 @@ export async function loadFeatureFlags(bucket: R2Bucket): Promise<FeatureFlags> 
   })
 }
 
-export async function saveFeatureFlags(bucket: R2Bucket, flags: FeatureFlags): Promise<void> {
+export async function saveFeatureFlags(
+  bucket: R2Bucket,
+  flags: FeatureFlags
+): Promise<void> {
   await bucket.put(R2_KEYS.config, JSON.stringify(flags), {
     httpMetadata: { contentType: "application/json" },
   })

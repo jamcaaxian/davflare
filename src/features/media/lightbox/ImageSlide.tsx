@@ -35,21 +35,31 @@ function useDelayed(active: boolean, ms: number): boolean {
 }
 
 /** HEIC originals outside Safari: download, convert with heic-to, show as an object URL. */
-function useConvertedOriginal(key: string, enabled: boolean): { src: string | null; failed: boolean } {
-  const [state, setState] = React.useState<{ key: string; src: string | null; failed: boolean }>({ key, src: null, failed: false })
+function useConvertedOriginal(
+  key: string,
+  enabled: boolean
+): { src: string | null; failed: boolean } {
+  const [state, setState] = React.useState<{
+    key: string
+    src: string | null
+    failed: boolean
+  }>({ key, src: null, failed: false })
   React.useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
     let created: string | null = null
     void (async () => {
       try {
-        const blob = await (await mediaApi.original(key, controller.signal)).blob()
+        const blob = await (
+          await mediaApi.original(key, controller.signal)
+        ).blob()
         const jpeg = await heicToJpeg(blob)
         if (controller.signal.aborted) return
         created = URL.createObjectURL(jpeg)
         setState({ key, src: created, failed: false })
       } catch {
-        if (!controller.signal.aborted) setState({ key, src: null, failed: true })
+        if (!controller.signal.aborted)
+          setState({ key, src: null, failed: true })
       }
     })()
     return () => {
@@ -57,42 +67,78 @@ function useConvertedOriginal(key: string, enabled: boolean): { src: string | nu
       if (created) URL.revokeObjectURL(created)
     }
   }, [key, enabled])
-  return state.key === key ? { src: state.src, failed: state.failed } : { src: null, failed: false }
+  return state.key === key
+    ? { src: state.src, failed: state.failed }
+    : { src: null, failed: false }
 }
 
 /**
  * A photo: grid thumbnail at once, the 1920 px rendition over it, the original when zooming needs
  * more pixels than that. Pinch, wheel and double-tap zoom; at fit size the gestures navigate.
  */
-export function ImageSlide({ item, current, stage, insets, reducedMotion, concealed, events, handleRef }: SlideProps) {
+export function ImageSlide({
+  item,
+  current,
+  stage,
+  insets,
+  reducedMotion,
+  concealed,
+  events,
+  handleRef,
+}: SlideProps) {
   const t = useT()
   const sources = React.useMemo(() => imageSources(item), [item])
   const [aspect, setAspect] = React.useState(() => aspectOf(item))
   const surfaceRef = React.useRef<HTMLDivElement>(null)
   const targetRef = React.useRef<HTMLDivElement>(null)
 
-  const [grid, setGrid] = React.useState<LayerState>(sources.grid ? "loading" : "failed")
-  const [view, setView] = React.useState<LayerState>(sources.view ? "loading" : "failed")
+  const [grid, setGrid] = React.useState<LayerState>(
+    sources.grid ? "loading" : "failed"
+  )
+  const [view, setView] = React.useState<LayerState>(
+    sources.view ? "loading" : "failed"
+  )
   const [viewNatural, setViewNatural] = React.useState<Size | null>(null)
   const [wantOriginal, setWantOriginal] = React.useState(sources.view === null)
   const [original, setOriginal] = React.useState<LayerState>("loading")
-  const [originalNatural, setOriginalNatural] = React.useState<Size | null>(null)
+  const [originalNatural, setOriginalNatural] = React.useState<Size | null>(
+    null
+  )
 
   const fit = containRect(aspect, stage)
-  const fitSize = React.useMemo(() => ({ width: fit.width, height: fit.height }), [fit.width, fit.height])
+  const fitSize = React.useMemo(
+    () => ({ width: fit.width, height: fit.height }),
+    [fit.width, fit.height]
+  )
   // The original takes over when zooming asked for it, when the rendition is missing (404) or
   // broken, or when this screen needs more pixels than the rendition has even at fit.
   const needOriginal =
     wantOriginal ||
     view === "failed" ||
-    (current && viewNatural !== null && needsOriginal({ fit: fitSize, scale: 1, dpr: window.devicePixelRatio || 1, shown: viewNatural }))
-  const converted = useConvertedOriginal(item.key, needOriginal && sources.convert)
+    (current &&
+      viewNatural !== null &&
+      needsOriginal({
+        fit: fitSize,
+        scale: 1,
+        dpr: window.devicePixelRatio || 1,
+        shown: viewNatural,
+      }))
+  const converted = useConvertedOriginal(
+    item.key,
+    needOriginal && sources.convert
+  )
   const gridSrc = useMediaSrc(sources.grid)
   const viewSrc = useMediaSrc(sources.view)
-  const originalSrc = useMediaSrc(needOriginal ? (sources.convert ? converted.src : sources.original) : null)
+  const originalSrc = useMediaSrc(
+    needOriginal ? (sources.convert ? converted.src : sources.original) : null
+  )
 
   const natural = React.useMemo<Size | null>(
-    () => originalNatural ?? (item.media && item.media.w > 0 ? { width: item.media.w, height: item.media.h } : null),
+    () =>
+      originalNatural ??
+      (item.media && item.media.w > 0
+        ? { width: item.media.w, height: item.media.h }
+        : null),
     [originalNatural, item.media]
   )
   const maxScale = maxZoomScale(fitSize, natural)
@@ -113,10 +159,20 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
     onTap: events.onTap,
     onZoomChange: events.onZoomChange,
     onScale: (scale) => {
-      if (!needOriginal && needsOriginal({ fit: fitSize, scale, dpr: window.devicePixelRatio || 1, shown: viewNatural })) {
+      if (
+        !needOriginal &&
+        needsOriginal({
+          fit: fitSize,
+          scale,
+          dpr: window.devicePixelRatio || 1,
+          shown: viewNatural,
+        })
+      ) {
         setWantOriginal(true)
       }
-      const percent = natural ? Math.round((scale / actualSizeScale(fitSize, natural)) * 100) : null
+      const percent = natural
+        ? Math.round((scale / actualSizeScale(fitSize, natural)) * 100)
+        : null
       const shown = scale > 1.01 ? percent : null
       if (shown !== zoomLevel.current) {
         zoomLevel.current = shown
@@ -134,7 +190,14 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
   }, [stage.width, stage.height, controls])
 
   // The closing flight lands in a small tile: the 1920 px rendition is plenty and already decoded.
-  const flightSrc = view === "loaded" ? viewSrc : needOriginal && original === "loaded" ? originalSrc : grid === "loaded" ? gridSrc : null
+  const flightSrc =
+    view === "loaded"
+      ? viewSrc
+      : needOriginal && original === "loaded"
+        ? originalSrc
+        : grid === "loaded"
+          ? gridSrc
+          : null
   React.useEffect(() => {
     if (!current) return
     handleRef({
@@ -143,7 +206,9 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
       resetZoom: () => controls.reset(),
       flight: () => {
         const node = targetRef.current
-        return node && flightSrc ? { rect: node.getBoundingClientRect(), src: flightSrc, aspect } : null
+        return node && flightSrc
+          ? { rect: node.getBoundingClientRect(), src: flightSrc, aspect }
+          : null
       },
     })
     return () => handleRef(null)
@@ -156,23 +221,50 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
     return { width: w, height: h }
   }
 
-  const failed = grid === "failed" && view === "failed" && needOriginal && (original === "failed" || converted.failed)
-  const nothingYet = grid !== "loaded" && view !== "loaded" && !(needOriginal && original === "loaded") && !failed
+  const failed =
+    grid === "failed" &&
+    view === "failed" &&
+    needOriginal &&
+    (original === "failed" || converted.failed)
+  const nothingYet =
+    grid !== "loaded" &&
+    view !== "loaded" &&
+    !(needOriginal && original === "loaded") &&
+    !failed
   const showSpinner = useDelayed(current && nothingYet, 350)
-  const showOriginalSpinner = useDelayed(current && needOriginal && original === "loading" && !failed && !nothingYet, 500)
+  const showOriginalSpinner = useDelayed(
+    current && needOriginal && original === "loading" && !failed && !nothingYet,
+    500
+  )
 
   return (
-    <div ref={surfaceRef} className="dark absolute inset-0 text-foreground touch-none overflow-hidden select-none" aria-hidden={!current}>
+    <div
+      ref={surfaceRef}
+      className="dark absolute inset-0 touch-none overflow-hidden text-foreground select-none"
+      aria-hidden={!current}
+    >
       {failed ? (
-        <SlideMessage icon={ImageOffIcon} title={t("media.loadFailed")} description={t("media.loadFailedHint")} item={item} />
+        <SlideMessage
+          icon={ImageOffIcon}
+          title={t("media.loadFailed")}
+          description={t("media.loadFailedHint")}
+          item={item}
+        />
       ) : (
         <div
           ref={targetRef}
           className={cn(
             "absolute origin-center",
-            !reducedMotion && "transition-[left,top,width,height] duration-300 ease-out-strong"
+            !reducedMotion &&
+              "transition-[left,top,width,height] duration-300 ease-out-strong"
           )}
-          style={{ left: fit.left, top: fit.top, width: fit.width, height: fit.height, visibility: concealed ? "hidden" : undefined }}
+          style={{
+            left: fit.left,
+            top: fit.top,
+            width: fit.width,
+            height: fit.height,
+            visibility: concealed ? "hidden" : undefined,
+          }}
         >
           {gridSrc ? (
             <img
@@ -182,7 +274,12 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
               decoding="async"
               onLoad={(event) => {
                 learn(event.currentTarget)
-                if (item.etag) learnAspect(unquoteEtag(item.etag), event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)
+                if (item.etag)
+                  learnAspect(
+                    unquoteEtag(item.etag),
+                    event.currentTarget.naturalWidth,
+                    event.currentTarget.naturalHeight
+                  )
                 setGrid("loaded")
               }}
               onError={() => setGrid("failed")}
@@ -227,7 +324,10 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
       )}
       {showSpinner ? (
         <div className="absolute inset-0 flex items-center justify-center">
-          <Spinner className="size-7 text-foreground/70" aria-label={t("common.loading")} />
+          <Spinner
+            className="size-7 text-foreground/70"
+            aria-label={t("common.loading")}
+          />
         </div>
       ) : null}
       {showOriginalSpinner ? (
@@ -236,7 +336,9 @@ export function ImageSlide({ item, current, stage, insets, reducedMotion, concea
           style={{ bottom: insets.bottom + 12 }}
         >
           <Spinner className="size-3.5" aria-hidden />
-          {sources.convert ? t("media.heicConverting") : t("media.loadingOriginal")}
+          {sources.convert
+            ? t("media.heicConverting")
+            : t("media.loadingOriginal")}
         </div>
       ) : null}
     </div>

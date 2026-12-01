@@ -24,7 +24,9 @@ export function PdfSlide({ item, current, insets }: SlideProps) {
         data-no-gesture
         className="relative h-full w-full max-w-[64rem] overflow-hidden rounded-3xl bg-surface-sunken shadow-float ring-1 ring-foreground/10"
       >
-        {activated && src ? <iframe src={src} title={item.name} className="size-full border-0" /> : null}
+        {activated && src ? (
+          <iframe src={src} title={item.name} className="size-full border-0" />
+        ) : null}
       </div>
     </div>
   )
@@ -35,7 +37,12 @@ export function OtherSlide({ item, current }: SlideProps) {
   const t = useT()
   return (
     <div className="absolute inset-0" aria-hidden={!current}>
-      <SlideMessage item={item} description={isRaw(item) ? t("media.rawHint") : t("media.noPreviewHint")} />
+      <SlideMessage
+        item={item}
+        description={
+          isRaw(item) ? t("media.rawHint") : t("media.noPreviewHint")
+        }
+      />
     </div>
   )
 }

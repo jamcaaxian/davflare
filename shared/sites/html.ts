@@ -7,14 +7,16 @@
 import type { SiteLang } from "../api/sites"
 
 export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    // eslint-disable-next-line no-control-regex -- strip NUL bytes from user text
-    .replace(/\u0000/g, "")
+  return (
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      // eslint-disable-next-line no-control-regex -- strip NUL bytes from user text
+      .replace(/\u0000/g, "")
+  )
 }
 
 /** JSON inside `<script type="application/json">` that cannot close the element. */
@@ -33,7 +35,9 @@ export function hrefFor(name: string): string {
 }
 
 /** Zero-JS pages cannot localise times; show UTC and keep the ISO value for machines. */
-export function siteTime(value: string | null | undefined): { iso: string; text: string } | null {
+export function siteTime(
+  value: string | null | undefined
+): { iso: string; text: string } | null {
   const time = value ? Date.parse(value) : NaN
   if (!Number.isFinite(time)) return null
   const iso = new Date(time).toISOString()
@@ -45,23 +49,31 @@ export function siteTime(value: string | null | undefined): { iso: string; text:
 
 const ICON_PATHS = {
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
-  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
-  video: '<path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.94a.5.5 0 0 0-.76-.43L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
-  audio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  folder:
+    '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  image:
+    '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  video:
+    '<path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.94a.5.5 0 0 0-.76-.43L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  audio:
+    '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  archive:
+    '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
   code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
   text: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
-  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
-  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  download:
+    '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  external:
+    '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   rss: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
+  compass:
+    '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
 } as const
 
 export type SiteIcon = keyof typeof ICON_PATHS
@@ -71,19 +83,64 @@ export function icon(name: SiteIcon, className = "i"): string {
 }
 
 const ICON_BY_EXT: Record<string, SiteIcon> = {
-  jpg: "image", jpeg: "image", png: "image", gif: "image", webp: "image", avif: "image", heic: "image", svg: "image",
-  mp4: "video", m4v: "video", mov: "video", webm: "video", mkv: "video",
-  mp3: "audio", m4a: "audio", aac: "audio", ogg: "audio", opus: "audio", wav: "audio", flac: "audio",
-  zip: "archive", "7z": "archive", rar: "archive", tar: "archive", gz: "archive", tgz: "archive", bz2: "archive", xz: "archive",
-  dmg: "archive", pkg: "archive", deb: "archive", rpm: "archive", apk: "archive", msi: "archive", exe: "archive", appimage: "archive",
-  pdf: "book", epub: "book",
-  js: "code", ts: "code", json: "code", html: "code", css: "code", py: "code", sh: "code", go: "code", rs: "code",
-  md: "text", txt: "text", csv: "text", log: "text",
+  jpg: "image",
+  jpeg: "image",
+  png: "image",
+  gif: "image",
+  webp: "image",
+  avif: "image",
+  heic: "image",
+  svg: "image",
+  mp4: "video",
+  m4v: "video",
+  mov: "video",
+  webm: "video",
+  mkv: "video",
+  mp3: "audio",
+  m4a: "audio",
+  aac: "audio",
+  ogg: "audio",
+  opus: "audio",
+  wav: "audio",
+  flac: "audio",
+  zip: "archive",
+  "7z": "archive",
+  rar: "archive",
+  tar: "archive",
+  gz: "archive",
+  tgz: "archive",
+  bz2: "archive",
+  xz: "archive",
+  dmg: "archive",
+  pkg: "archive",
+  deb: "archive",
+  rpm: "archive",
+  apk: "archive",
+  msi: "archive",
+  exe: "archive",
+  appimage: "archive",
+  pdf: "book",
+  epub: "book",
+  js: "code",
+  ts: "code",
+  json: "code",
+  html: "code",
+  css: "code",
+  py: "code",
+  sh: "code",
+  go: "code",
+  rs: "code",
+  md: "text",
+  txt: "text",
+  csv: "text",
+  log: "text",
 }
 
 export function iconForName(name: string): SiteIcon {
   const dot = name.lastIndexOf(".")
-  return dot > 0 ? (ICON_BY_EXT[name.slice(dot + 1).toLowerCase()] ?? "file") : "file"
+  return dot > 0
+    ? (ICON_BY_EXT[name.slice(dot + 1).toLowerCase()] ?? "file")
+    : "file"
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -202,7 +259,11 @@ ${options.script ?? ""}
 }
 
 /** The large title block shared by every kind. */
-export function hero(options: { eyebrow?: { icon: SiteIcon; text: string }; title: string; meta?: string }): string {
+export function hero(options: {
+  eyebrow?: { icon: SiteIcon; text: string }
+  title: string
+  meta?: string
+}): string {
   const eyebrow = options.eyebrow
     ? `<p class="eyebrow">${icon(options.eyebrow.icon)}${escapeHtml(options.eyebrow.text)}</p>`
     : ""

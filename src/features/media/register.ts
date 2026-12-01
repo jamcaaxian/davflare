@@ -20,7 +20,11 @@ registerFileAction({
   icon: ExternalLinkIcon,
   order: 20,
   surfaces: ["context"],
-  when: ({ items }) => getApiConfig().mode !== "embed" && items.length === 1 && !items[0]!.isDir && previewKind(items[0]!) !== "other",
+  when: ({ items }) =>
+    getApiConfig().mode !== "embed" &&
+    items.length === 1 &&
+    !items[0]!.isDir &&
+    previewKind(items[0]!) !== "other",
   run: ({ items }) => {
     window.open(fileUrl(items[0]!.key), "_blank", "noopener,noreferrer")
   },

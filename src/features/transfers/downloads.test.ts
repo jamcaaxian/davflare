@@ -4,19 +4,37 @@ import { downloadArchive, downloadFile, downloadItems } from "./downloads"
 
 describe("downloads", () => {
   let clicked: Array<{ href: string; download: string }>
-  let submitted: Array<{ action: string; method: string; enctype: string; fields: Record<string, string> }>
+  let submitted: Array<{
+    action: string
+    method: string
+    enctype: string
+    fields: Record<string, string>
+  }>
 
   beforeEach(() => {
     vi.useFakeTimers()
     clicked = []
     submitted = []
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-      clicked.push({ href: this.getAttribute("href") ?? "", download: this.download })
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      clicked.push({
+        href: this.getAttribute("href") ?? "",
+        download: this.download,
+      })
     })
-    vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (this: HTMLFormElement) {
+    vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (
+      this: HTMLFormElement
+    ) {
       const fields: Record<string, string> = {}
-      for (const input of this.querySelectorAll("input")) fields[input.name] = input.value
-      submitted.push({ action: this.getAttribute("action") ?? "", method: this.method, enctype: this.enctype, fields })
+      for (const input of this.querySelectorAll("input"))
+        fields[input.name] = input.value
+      submitted.push({
+        action: this.getAttribute("action") ?? "",
+        method: this.method,
+        enctype: this.enctype,
+        fields,
+      })
     })
   })
 
@@ -41,7 +59,10 @@ describe("downloads", () => {
     expect(submitted[0].action).toContain("/api/archive")
     expect(submitted[0].method).toBe("post")
     expect(submitted[0].enctype).toBe("application/x-www-form-urlencoded")
-    expect(JSON.parse(submitted[0].fields.keys)).toEqual(["Trips/a.jpg", "Trips/sub"])
+    expect(JSON.parse(submitted[0].fields.keys)).toEqual([
+      "Trips/a.jpg",
+      "Trips/sub",
+    ])
     expect(submitted[0].fields.base).toBe("Trips")
   })
 

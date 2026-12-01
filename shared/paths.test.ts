@@ -38,16 +38,28 @@ describe("normalizeKey", () => {
   it("reports the problem instead of guessing", () => {
     expect(normalizeKey("")).toEqual({ ok: false, problem: "missing" })
     expect(normalizeKey("/./")).toEqual({ ok: false, problem: "missing" })
-    expect(normalizeKey("docs/../etc")).toEqual({ ok: false, problem: "invalid" })
-    expect(normalizeKey("_$flaredrive$")).toEqual({ ok: false, problem: "internal" })
-    expect(normalizeKey("_$flaredrive$/apikeys")).toEqual({ ok: false, problem: "internal" })
+    expect(normalizeKey("docs/../etc")).toEqual({
+      ok: false,
+      problem: "invalid",
+    })
+    expect(normalizeKey("_$flaredrive$")).toEqual({
+      ok: false,
+      problem: "internal",
+    })
+    expect(normalizeKey("_$flaredrive$/apikeys")).toEqual({
+      ok: false,
+      problem: "internal",
+    })
   })
 })
 
 describe("normalizeFileKey", () => {
   it("rejects a trailing slash", () => {
     expect(normalizeFileKey("a/b.txt")).toEqual({ ok: true, key: "a/b.txt" })
-    expect(normalizeFileKey("a/b/")).toEqual({ ok: false, problem: "directory" })
+    expect(normalizeFileKey("a/b/")).toEqual({
+      ok: false,
+      problem: "directory",
+    })
     expect(normalizeFileKey("dir/%2e")).toEqual({ ok: true, key: "dir/%2e" })
   })
 })
@@ -58,8 +70,14 @@ describe("normalizeFolderPrefix", () => {
     expect(normalizeFolderPrefix("/")).toEqual({ ok: true, key: "" })
     expect(normalizeFolderPrefix("docs")).toEqual({ ok: true, key: "docs/" })
     expect(normalizeFolderPrefix("a%2Fb/")).toEqual({ ok: true, key: "a%2Fb/" })
-    expect(normalizeFolderPrefix("a/../b")).toEqual({ ok: false, problem: "invalid" })
-    expect(normalizeFolderPrefix("_$flaredrive$/x")).toEqual({ ok: false, problem: "internal" })
+    expect(normalizeFolderPrefix("a/../b")).toEqual({
+      ok: false,
+      problem: "invalid",
+    })
+    expect(normalizeFolderPrefix("_$flaredrive$/x")).toEqual({
+      ok: false,
+      problem: "internal",
+    })
   })
 })
 
@@ -90,7 +108,10 @@ describe("key helpers", () => {
   })
 
   it("splitNameExt / extension", () => {
-    expect(splitNameExt("photo.tar.gz")).toEqual({ stem: "photo.tar", ext: ".gz" })
+    expect(splitNameExt("photo.tar.gz")).toEqual({
+      stem: "photo.tar",
+      ext: ".gz",
+    })
     expect(splitNameExt(".env")).toEqual({ stem: ".env", ext: "" })
     expect(extension("IMG_0001.JPG")).toBe("jpg")
     expect(extension("README")).toBe("")
@@ -117,7 +138,9 @@ describe("key helpers", () => {
   it("uniqueName appends (n) before the extension", () => {
     expect(uniqueName("a.txt", new Set())).toBe("a.txt")
     expect(uniqueName("a.txt", new Set(["a.txt"]))).toBe("a (2).txt")
-    expect(uniqueName("a.txt", new Set(["a.txt", "a (2).txt"]))).toBe("a (3).txt")
+    expect(uniqueName("a.txt", new Set(["a.txt", "a (2).txt"]))).toBe(
+      "a (3).txt"
+    )
     expect(uniqueName("Makefile", new Set(["Makefile"]))).toBe("Makefile (2)")
   })
 })

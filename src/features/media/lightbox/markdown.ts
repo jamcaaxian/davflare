@@ -14,11 +14,55 @@ export interface MarkdownOptions {
 }
 
 const ALLOWED_TAGS = new Set([
-  "a", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em", "del", "s", "code", "pre",
-  "blockquote", "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "img", "sup", "sub",
+  "a",
+  "p",
+  "br",
+  "hr",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "strong",
+  "em",
+  "del",
+  "s",
+  "code",
+  "pre",
+  "blockquote",
+  "ul",
+  "ol",
+  "li",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
+  "img",
+  "sup",
+  "sub",
 ])
 /** Dropped together with their content. */
-const DROP_TAGS = new Set(["script", "style", "iframe", "object", "embed", "template", "svg", "math", "form", "input", "textarea", "button", "select", "link", "meta", "base"])
+const DROP_TAGS = new Set([
+  "script",
+  "style",
+  "iframe",
+  "object",
+  "embed",
+  "template",
+  "svg",
+  "math",
+  "form",
+  "input",
+  "textarea",
+  "button",
+  "select",
+  "link",
+  "meta",
+  "base",
+])
 
 const ALLOWED_ATTRIBUTES: Record<string, readonly string[]> = {
   a: ["href", "title"],
@@ -34,7 +78,12 @@ const SAFE_IMAGE = /^(https?:|data:image\/(png|gif|jpeg|webp);)/i
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
 function createParser() {
-  return new MarkdownIt({ html: false, linkify: true, typographer: true, breaks: false })
+  return new MarkdownIt({
+    html: false,
+    linkify: true,
+    typographer: true,
+    breaks: false,
+  })
 }
 
 let parser: ReturnType<typeof createParser> | null = null
@@ -44,19 +93,27 @@ function markdown() {
   return parser
 }
 
-function cleanUrl(raw: string, kind: "link" | "image", resolve?: (path: string) => string): string | null {
+function cleanUrl(
+  raw: string,
+  kind: "link" | "image",
+  resolve?: (path: string) => string
+): string | null {
   // Browsers ignore control characters and whitespace inside schemes ("java\tscript:").
   // eslint-disable-next-line no-control-regex
   const value = raw.replace(/[\u0000- \u007f]+/g, "")
   if (!value) return null
-  if (kind === "link" ? SAFE_LINK.test(value) : SAFE_IMAGE.test(value)) return raw.trim()
+  if (kind === "link" ? SAFE_LINK.test(value) : SAFE_IMAGE.test(value))
+    return raw.trim()
   if (HAS_SCHEME.test(value) || value.startsWith("//")) return null
   if (kind === "link" && value.startsWith("#")) return value
   return resolve ? resolve(raw.trim()) : raw.trim()
 }
 
 /** Allowlist sanitizer for HTML produced by markdown-it (works on any HTML string). */
-export function sanitizeHtml(html: string, options: MarkdownOptions = {}): string {
+export function sanitizeHtml(
+  html: string,
+  options: MarkdownOptions = {}
+): string {
   const doc = document.implementation.createHTMLDocument("")
   const root = doc.createElement("div")
   root.innerHTML = html
@@ -86,7 +143,8 @@ export function sanitizeHtml(html: string, options: MarkdownOptions = {}): strin
       }
       if (tag === "a") {
         const href = element.getAttribute("href")
-        const safe = href === null ? null : cleanUrl(href, "link", options.resolve)
+        const safe =
+          href === null ? null : cleanUrl(href, "link", options.resolve)
         if (safe === null) element.removeAttribute("href")
         else {
           element.setAttribute("href", safe)
@@ -98,7 +156,8 @@ export function sanitizeHtml(html: string, options: MarkdownOptions = {}): strin
       }
       if (tag === "img") {
         const src = element.getAttribute("src")
-        const safe = src === null ? null : cleanUrl(src, "image", options.resolve)
+        const safe =
+          src === null ? null : cleanUrl(src, "image", options.resolve)
         if (safe === null) element.remove()
         else {
           element.setAttribute("src", safe)
@@ -108,15 +167,21 @@ export function sanitizeHtml(html: string, options: MarkdownOptions = {}): strin
       }
       if (tag === "code") {
         const cls = element.getAttribute("class")
-        if (cls !== null && !/^language-[\w+-]+$/.test(cls)) element.removeAttribute("class")
+        if (cls !== null && !/^language-[\w+-]+$/.test(cls))
+          element.removeAttribute("class")
       }
       if (tag === "th" || tag === "td") {
         const style = element.getAttribute("style")
-        if (style !== null && !/^text-align:(left|right|center)$/.test(style.replace(/\s|;$/g, ""))) element.removeAttribute("style")
+        if (
+          style !== null &&
+          !/^text-align:(left|right|center)$/.test(style.replace(/\s|;$/g, ""))
+        )
+          element.removeAttribute("style")
       }
       if (tag === "ol") {
         const start = element.getAttribute("start")
-        if (start !== null && !/^\d{1,6}$/.test(start)) element.removeAttribute("start")
+        if (start !== null && !/^\d{1,6}$/.test(start))
+          element.removeAttribute("start")
       }
     }
   }
@@ -124,6 +189,9 @@ export function sanitizeHtml(html: string, options: MarkdownOptions = {}): strin
   return root.innerHTML
 }
 
-export function renderMarkdown(source: string, options: MarkdownOptions = {}): string {
+export function renderMarkdown(
+  source: string,
+  options: MarkdownOptions = {}
+): string {
   return sanitizeHtml(markdown().render(source), options)
 }

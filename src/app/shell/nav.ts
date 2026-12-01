@@ -14,7 +14,15 @@ import type { FeatureFlagName } from "@shared/api"
 
 import type { MessageKey } from "@/lib/i18n"
 
-export type NavId = "files" | "photos" | "recent" | "shares" | "requests" | "images" | "sites" | "trash"
+export type NavId =
+  | "files"
+  | "photos"
+  | "recent"
+  | "shares"
+  | "requests"
+  | "images"
+  | "sites"
+  | "trash"
 
 /** Typed router link per destination (spread into `<Link {...navLink(id)} />`). */
 export function navLink(id: NavId) {
@@ -59,8 +67,18 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "library",
     label: "shell.library",
     items: [
-      { id: "files", label: "shell.files", icon: FolderClosedIcon, path: "/files" },
-      { id: "photos", label: "shell.photos", icon: ImagesIcon, path: "/photos" },
+      {
+        id: "files",
+        label: "shell.files",
+        icon: FolderClosedIcon,
+        path: "/files",
+      },
+      {
+        id: "photos",
+        label: "shell.photos",
+        icon: ImagesIcon,
+        path: "/photos",
+      },
       { id: "recent", label: "shell.recent", icon: ClockIcon, path: "/recent" },
     ],
   },
@@ -69,18 +87,39 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "shell.sharing",
     items: [
       { id: "shares", label: "shell.shares", icon: Link2Icon, path: "/shares" },
-      { id: "requests", label: "shell.requests", icon: InboxIcon, path: "/requests" },
-      { id: "images", label: "shell.images", icon: ImageUpIcon, path: "/images", flag: "imageHost" },
+      {
+        id: "requests",
+        label: "shell.requests",
+        icon: InboxIcon,
+        path: "/requests",
+      },
+      {
+        id: "images",
+        label: "shell.images",
+        icon: ImageUpIcon,
+        path: "/images",
+        flag: "imageHost",
+      },
     ],
   },
   {
     id: "publish",
     label: "shell.publish",
-    items: [{ id: "sites", label: "shell.sites", icon: GlobeIcon, path: "/sites", flag: "sites" }],
+    items: [
+      {
+        id: "sites",
+        label: "shell.sites",
+        icon: GlobeIcon,
+        path: "/sites",
+        flag: "sites",
+      },
+    ],
   },
   {
     id: "system",
-    items: [{ id: "trash", label: "shell.trash", icon: Trash2Icon, path: "/trash" }],
+    items: [
+      { id: "trash", label: "shell.trash", icon: Trash2Icon, path: "/trash" },
+    ],
   },
 ]
 

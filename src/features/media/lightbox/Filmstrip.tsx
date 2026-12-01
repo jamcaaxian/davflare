@@ -56,7 +56,8 @@ export function Filmstrip({
   const previous = React.useRef<number | null>(null)
   React.useEffect(() => {
     if (!scroller || width === 0) return
-    const jump = previous.current === null || Math.abs(previous.current - index) > 12
+    const jump =
+      previous.current === null || Math.abs(previous.current - index) > 12
     previous.current = index
     scroller.scrollTo({
       left: index * (thumb + gap),
@@ -71,13 +72,17 @@ export function Filmstrip({
       aria-label={t("media.viewer")}
       aria-orientation="horizontal"
       data-no-gesture
-      className="relative w-full overflow-x-auto overflow-y-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="relative w-full [scrollbar-width:none] overflow-x-auto overflow-y-hidden overscroll-contain [&::-webkit-scrollbar]:hidden"
       style={{
         height: thumb + 12,
-        maskImage: "linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
+        maskImage:
+          "linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
       }}
     >
-      <div className="relative h-full" style={{ width: virtualizer.getTotalSize() }}>
+      <div
+        className="relative h-full"
+        style={{ width: virtualizer.getTotalSize() }}
+      >
         {virtualizer.getVirtualItems().map((entry) => {
           const item = items[entry.index]!
           const active = entry.index === index
@@ -102,7 +107,11 @@ export function Filmstrip({
               style={{ left: entry.start, width: thumb, height: thumb }}
             >
               {kind ? (
-                <FileThumbnail item={item} size="grid" fallback={<FileIcon item={item} variant="tile" />} />
+                <FileThumbnail
+                  item={item}
+                  size="grid"
+                  fallback={<FileIcon item={item} variant="tile" />}
+                />
               ) : (
                 <FileIcon item={item} variant="tile" className="bg-card" />
               )}

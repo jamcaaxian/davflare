@@ -1,7 +1,12 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router"
 import { render } from "@testing-library/react"
 import { vi } from "vitest"
-import type { ConfigResponse, ListItem, MeResponse, UsageResponse } from "@shared/api"
+import type {
+  ConfigResponse,
+  ListItem,
+  MeResponse,
+  UsageResponse,
+} from "@shared/api"
 
 import "@/app/i18n"
 import "@/features/registry"
@@ -64,13 +69,23 @@ export interface MockApi {
 }
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  })
 }
 
 /** Routes `fetch` to canned responses; unknown endpoints 404. */
 export function mockApi({ me = ME, list = {} }: MockApi = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://test")
+    const url = new URL(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url,
+      "http://test"
+    )
     switch (url.pathname) {
       case "/api/auth/me":
         return me ? json(me) : new Response("Unauthorized", { status: 401 })
@@ -81,8 +96,11 @@ export function mockApi({ me = ME, list = {} }: MockApi = {}) {
       case "/api/list": {
         const folder = (url.searchParams.get("path") ?? "").replace(/\/+$/, "")
         const entry = list[folder]
-        if (typeof entry === "number") return new Response("error", { status: entry })
-        return entry ? json({ items: entry }) : new Response("目录不存在", { status: 404 })
+        if (typeof entry === "number")
+          return new Response("error", { status: entry })
+        return entry
+          ? json({ items: entry })
+          : new Response("目录不存在", { status: 404 })
       }
       default:
         return new Response("Not Found", { status: 404 })

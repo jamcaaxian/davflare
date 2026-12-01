@@ -26,14 +26,24 @@ export function DeleteDialogHost() {
   const items = payload.items
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={(open) => (open ? undefined : deleteDialog.close())}>
+    <AlertDialog
+      open={isOpen}
+      onOpenChange={(open) => (open ? undefined : deleteDialog.close())}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogMedia className="bg-destructive/10 text-destructive">
             <Trash2Icon />
           </AlertDialogMedia>
-          <AlertDialogTitle>{t("files.deleteTitle", { count: items.length, name: items[0]?.name ?? "" })}</AlertDialogTitle>
-          <AlertDialogDescription>{t("files.deleteDescription")}</AlertDialogDescription>
+          <AlertDialogTitle>
+            {t("files.deleteTitle", {
+              count: items.length,
+              name: items[0]?.name ?? "",
+            })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("files.deleteDescription")}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>

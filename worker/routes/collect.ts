@@ -8,7 +8,14 @@ import { R2_KEYS } from "@shared/constants"
 import { isWithinRoot, normalizeKey } from "@shared/paths"
 import type { Principal } from "../core/auth"
 import { assertWithinRoot, requireScope, requireWritable } from "../core/auth"
-import { badRequest, HttpError, json, noContent, notFound, unauthorized } from "../core/http"
+import {
+  badRequest,
+  HttpError,
+  json,
+  noContent,
+  notFound,
+  unauthorized,
+} from "../core/http"
 import { allowRequest, clientIp } from "../core/ratelimit"
 import { isRecord, readJson } from "../core/validate"
 import type { AppEnv } from "../hono"
@@ -45,7 +52,10 @@ import {
   handleCollectPart,
 } from "../services/collect/upload"
 
-registerMaintenance({ name: "collect.cleanup", run: (env) => runCollectMaintenance(env.BUCKET) })
+registerMaintenance({
+  name: "collect.cleanup",
+  run: (env) => runCollectMaintenance(env.BUCKET),
+})
 
 /* ------------------------------------------------------------------------------------------ */
 /* /api/collects                                                                               */
@@ -62,12 +72,19 @@ function tokenParam(c: Context<AppEnv>): string {
 }
 
 /** Root-confined tokens may only manage links into their folder. */
-async function assertLinkWithinRoot(c: Context<AppEnv>, token: string): Promise<void> {
+async function assertLinkWithinRoot(
+  c: Context<AppEnv>,
+  token: string
+): Promise<void> {
   const principal = c.get("principal")
   if (principal.kind !== "token" || !principal.root) return
   const loaded = await loadCollect(c.env.BUCKET, token)
   if (loaded && !isWithinRoot(loaded.record.folder, principal.root)) {
-    throw new HttpError(403, "outside_root", "This token is limited to another folder")
+    throw new HttpError(
+      403,
+      "outside_root",
+      "This token is limited to another folder"
+    )
   }
 }
 
@@ -78,12 +95,17 @@ async function stopCollect(
   mark: (record: CollectRecord) => void
 ): Promise<CollectRecord | null | "conflict"> {
   const aborted: Array<[string, string]> = []
-  const mutation = await mutateCollect<CollectRecord>(bucket, token, (record) => {
-    for (const [id, entry] of Object.entries(record.pending)) aborted.push([entry.staging, id])
-    record.pending = {}
-    mark(record)
-    return { write: true, result: record }
-  })
+  const mutation = await mutateCollect<CollectRecord>(
+    bucket,
+    token,
+    (record) => {
+      for (const [id, entry] of Object.entries(record.pending))
+        aborted.push([entry.staging, id])
+      record.pending = {}
+      mark(record)
+      return { write: true, result: record }
+    }
+  )
   if (!mutation.ok) return mutation.reason === "missing" ? null : "conflict"
   const seen = new Set<string>()
   for (const [staging, id] of aborted) {
@@ -104,9 +126,14 @@ collectApiRoutes.get("/", async (c) => {
   const items = []
   let cursor: string | undefined
   do {
-    const listing = await c.env.BUCKET.list({ prefix: R2_KEYS.collects, cursor })
+    const listing = await c.env.BUCKET.list({
+      prefix: R2_KEYS.collects,
+      cursor,
+    })
     for (const object of listing.objects) {
-      const token = object.key.slice(R2_KEYS.collects.length).replace(/\.json$/, "")
+      const token = object.key
+        .slice(R2_KEYS.collects.length)
+        .replace(/\.json$/, "")
       if (!object.key.endsWith(".json") || !isCollectToken(token)) continue
       const loaded = await loadCollect(c.env.BUCKET, token)
       if (!loaded) continue
@@ -115,7 +142,9 @@ collectApiRoutes.get("/", async (c) => {
     }
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
-  items.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+  items.sort((a, b) =>
+    a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0
+  )
   return json(items)
 })
 
@@ -125,24 +154,34 @@ collectApiRoutes.post("/", async (c) => {
   requireWritable(principal)
   const body = await readJson(c.req.raw, 16 * 1024)
   if (!isRecord(body)) throw badRequest()
-  const normalized = normalizeKey(typeof body.folder === "string" ? body.folder : "")
+  const normalized = normalizeKey(
+    typeof body.folder === "string" ? body.folder : ""
+  )
   if (!normalized.ok) {
-    if (normalized.problem === "internal") throw badRequest("不能在站点目录或内部目录上创建收集链接")
+    if (normalized.problem === "internal")
+      throw badRequest("不能在站点目录或内部目录上创建收集链接")
     throw badRequest()
   }
   const folder = normalized.key
-  if (isForbiddenCollectFolder(folder)) throw badRequest("不能在站点目录或内部目录上创建收集链接")
+  if (isForbiddenCollectFolder(folder))
+    throw badRequest("不能在站点目录或内部目录上创建收集链接")
   assertWithinRoot(principal, folder)
   // Leave room for received names: folder + "/" + name + suffix must fit R2's 1024-byte keys.
-  if (utf8Length(folder) > COLLECT_FOLDER_MAX_BYTES) throw badRequest("文件夹路径太长，请换一个层级更浅的文件夹")
+  if (utf8Length(folder) > COLLECT_FOLDER_MAX_BYTES)
+    throw badRequest("文件夹路径太长，请换一个层级更浅的文件夹")
   let hours = COLLECT_MAX_EXPIRY_HOURS
   if (body.expiresInHours !== undefined && body.expiresInHours !== null) {
     hours = Number(body.expiresInHours)
-    if (!Number.isFinite(hours) || hours <= 0 || hours > COLLECT_MAX_EXPIRY_HOURS) {
+    if (
+      !Number.isFinite(hours) ||
+      hours <= 0 ||
+      hours > COLLECT_MAX_EXPIRY_HOURS
+    ) {
       throw badRequest(`有效期需在 0–${COLLECT_MAX_EXPIRY_HOURS} 小时之间`)
     }
   }
-  if (!(await collectFolderExists(c.env.BUCKET, folder))) throw notFound("文件夹不存在")
+  if (!(await collectFolderExists(c.env.BUCKET, folder)))
+    throw notFound("文件夹不存在")
 
   const now = Date.now()
   const token = newCollectToken()
@@ -159,7 +198,11 @@ collectApiRoutes.post("/", async (c) => {
     pending: {},
   }
   // 128-bit random token, still written "only if absent": never overwrite a record.
-  if (!(await saveCollectRecord(c.env.BUCKET, token, record, { etagDoesNotMatch: "*" }))) {
+  if (
+    !(await saveCollectRecord(c.env.BUCKET, token, record, {
+      etagDoesNotMatch: "*",
+    }))
+  ) {
     throw new HttpError(409, "conflict", "Conflict")
   }
   return json(collectView(token, record, new URL(c.req.url).origin, now), 201)
@@ -195,8 +238,12 @@ collectApiRoutes.delete("/", async (c) => {
   })
   if (result === "conflict") throw new HttpError(503, "busy", "Busy, retry")
   await c.env.BUCKET.delete(collectRecordKey(token))
-  const staging = await c.env.BUCKET.list({ prefix: collectStagingPrefix(token), limit: 1000 })
-  if (staging.objects.length) await c.env.BUCKET.delete(staging.objects.map((object) => object.key))
+  const staging = await c.env.BUCKET.list({
+    prefix: collectStagingPrefix(token),
+    limit: 1000,
+  })
+  if (staging.objects.length)
+    await c.env.BUCKET.delete(staging.objects.map((object) => object.key))
   return noContent()
 })
 
@@ -211,10 +258,17 @@ const ACTIONS: Record<string, "POST" | "PUT"> = {
 }
 
 function methodNotAllowed(allow: string): Response {
-  return new Response("Method Not Allowed", { status: 405, headers: { Allow: allow } })
+  return new Response("Method Not Allowed", {
+    status: 405,
+    headers: { Allow: allow },
+  })
 }
 
-async function limited(c: Context<AppEnv>, token: string, bucketName: "page" | "part"): Promise<boolean> {
+async function limited(
+  c: Context<AppEnv>,
+  token: string,
+  bucketName: "page" | "part"
+): Promise<boolean> {
   const key = `collect-${bucketName}:${token}:${clientIp(c.req.raw)}`
   return !(await allowRequest(c.env.PUBLIC_LIMITER, key))
 }
@@ -224,8 +278,10 @@ async function collectPage(c: Context<AppEnv>): Promise<Response> {
   const head = request.method === "HEAD"
   const token = c.req.param("token") ?? ""
   const lang = pageLang(request)
-  if (!isCollectToken(token)) return renderCollectMessage("notFound", lang, head)
-  if (await limited(c, token, "page")) return new Response("Too Many Requests", { status: 429 })
+  if (!isCollectToken(token))
+    return renderCollectMessage("notFound", lang, head)
+  if (await limited(c, token, "page"))
+    return new Response("Too Many Requests", { status: 429 })
   const loaded = await loadCollect(c.env.BUCKET, token)
   if (!loaded) return renderCollectMessage("notFound", lang, head)
   const status = collectStatus(loaded.record)
@@ -237,11 +293,16 @@ async function collectAction(c: Context<AppEnv>): Promise<Response> {
   const request = c.req.raw
   const token = c.req.param("token") ?? ""
   const action = c.req.param("action") ?? ""
-  if (!isCollectToken(token) || !Object.prototype.hasOwnProperty.call(ACTIONS, action)) {
+  if (
+    !isCollectToken(token) ||
+    !Object.prototype.hasOwnProperty.call(ACTIONS, action)
+  ) {
     return collectError("not_found", 404)
   }
-  if (request.method !== ACTIONS[action]) return methodNotAllowed(ACTIONS[action]!)
-  if (await limited(c, token, action === "part" ? "part" : "page")) return collectError("rate_limited", 429)
+  if (request.method !== ACTIONS[action])
+    return methodNotAllowed(ACTIONS[action]!)
+  if (await limited(c, token, action === "part" ? "part" : "page"))
+    return collectError("rate_limited", 429)
   switch (action) {
     case "create":
       return handleCollectCreate(c.env.BUCKET, token, request)
@@ -259,4 +320,6 @@ export const collectPublicRoutes = createRouter()
 collectPublicRoutes.get("/:token", collectPage)
 collectPublicRoutes.all("/:token", () => methodNotAllowed("GET, HEAD"))
 collectPublicRoutes.all("/:token/:action", collectAction)
-collectPublicRoutes.all("/:token/:action/*", () => collectError("not_found", 404))
+collectPublicRoutes.all("/:token/:action/*", () =>
+  collectError("not_found", 404)
+)

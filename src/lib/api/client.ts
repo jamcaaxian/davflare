@@ -22,7 +22,11 @@ let config: ApiConfig = {
 }
 
 export function configureApi(next: Partial<ApiConfig>) {
-  config = { ...config, ...next, baseUrl: (next.baseUrl ?? config.baseUrl).replace(/\/+$/, "") }
+  config = {
+    ...config,
+    ...next,
+    baseUrl: (next.baseUrl ?? config.baseUrl).replace(/\/+$/, ""),
+  }
 }
 
 export function getApiConfig(): Readonly<ApiConfig> {
@@ -95,11 +99,15 @@ export interface ApiRequestInit extends Omit<RequestInit, "body"> {
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
 
-export async function apiFetch(path: string, init: ApiRequestInit = {}): Promise<Response> {
+export async function apiFetch(
+  path: string,
+  init: ApiRequestInit = {}
+): Promise<Response> {
   const { query, json, allowUnauthorized, headers, body, ...rest } = init
   const merged = new Headers(headers)
   merged.set("Accept", merged.get("Accept") ?? "application/json")
-  for (const [name, value] of Object.entries(config.headers())) merged.set(name, value)
+  for (const [name, value] of Object.entries(config.headers()))
+    merged.set(name, value)
 
   let requestBody: BodyInit | null | undefined = body
   if (json !== undefined) {
@@ -120,7 +128,11 @@ export async function apiFetch(path: string, init: ApiRequestInit = {}): Promise
     })
   } catch (error) {
     if ((error as Error)?.name === "AbortError") throw error
-    throw new ApiError(0, "network", (error as Error)?.message || "Network error")
+    throw new ApiError(
+      0,
+      "network",
+      (error as Error)?.message || "Network error"
+    )
   }
 
   if (response.ok) return response
@@ -128,13 +140,20 @@ export async function apiFetch(path: string, init: ApiRequestInit = {}): Promise
   const failure = await toApiError(response)
   if (failure.status === 401 && !allowUnauthorized) sessionEvents.emitExpired()
   // Unsafe requests that hit CSRF protection are a programming error worth surfacing loudly.
-  if (failure.code === "csrf" && UNSAFE_METHODS.has(method) && import.meta.env.DEV) {
+  if (
+    failure.code === "csrf" &&
+    UNSAFE_METHODS.has(method) &&
+    import.meta.env.DEV
+  ) {
     console.error("[api] CSRF rejection", path)
   }
   throw failure
 }
 
-export async function apiJson<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+export async function apiJson<T>(
+  path: string,
+  init: ApiRequestInit = {}
+): Promise<T> {
   const response = await apiFetch(path, init)
   if (response.status === 204) return undefined as T
   const text = await response.text()
@@ -164,8 +183,14 @@ async function toApiError(response: Response): Promise<ApiError> {
     return new ApiError(status, code, message || defaultMessage(status), parsed)
   }
   // Legacy shapes: `{ "error": "code" }` (collect) or plain text bodies.
-  if (typeof error === "string") return new ApiError(status, error, error, parsed)
-  return new ApiError(status, codeForStatus(status), text.trim() || defaultMessage(status), parsed)
+  if (typeof error === "string")
+    return new ApiError(status, error, error, parsed)
+  return new ApiError(
+    status,
+    codeForStatus(status),
+    text.trim() || defaultMessage(status),
+    parsed
+  )
 }
 
 function codeForStatus(status: number): string {

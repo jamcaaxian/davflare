@@ -4,7 +4,11 @@
  * ships in production builds.
  */
 import { computeSummary, EMPTY_SUMMARY } from "./engine/store"
-import type { TransferErrorInfo, TransferStatus, TransferView } from "./engine/types"
+import type {
+  TransferErrorInfo,
+  TransferStatus,
+  TransferView,
+} from "./engine/types"
 import { registerPreviewFile, transfersStore } from "./transfers"
 
 const MB = 1024 * 1024
@@ -27,12 +31,56 @@ interface Spec {
 }
 
 const SPECS: Spec[] = [
-  { id: "demo-1", name: "金阁寺 · 晨光.jpg", status: "running", total: 8.4 * MB, done: 5.2 * MB, speed: 6.1 * MB, hues: [38, 8] },
-  { id: "demo-2", name: "岚山竹林.jpg", status: "running", total: 6.9 * MB, done: 1.4 * MB, speed: 4.3 * MB, hues: [105, 160] },
-  { id: "demo-3", name: "伏见稻荷.mov", status: "running", total: 182 * MB, done: 61 * MB, speed: 9.6 * MB, contentType: "video/quicktime", mode: "multipart" },
-  { id: "demo-4", name: "祇园夜灯.jpg", status: "queued", total: 7.7 * MB, hues: [262, 320] },
-  { id: "demo-5", name: "茶室.jpg", status: "queued", total: 5.1 * MB, hues: [28, 92] },
-  { id: "demo-6", name: "锦市场.jpg", status: "paused", total: 9.2 * MB, done: 3.6 * MB, hues: [198, 232] },
+  {
+    id: "demo-1",
+    name: "金阁寺 · 晨光.jpg",
+    status: "running",
+    total: 8.4 * MB,
+    done: 5.2 * MB,
+    speed: 6.1 * MB,
+    hues: [38, 8],
+  },
+  {
+    id: "demo-2",
+    name: "岚山竹林.jpg",
+    status: "running",
+    total: 6.9 * MB,
+    done: 1.4 * MB,
+    speed: 4.3 * MB,
+    hues: [105, 160],
+  },
+  {
+    id: "demo-3",
+    name: "伏见稻荷.mov",
+    status: "running",
+    total: 182 * MB,
+    done: 61 * MB,
+    speed: 9.6 * MB,
+    contentType: "video/quicktime",
+    mode: "multipart",
+  },
+  {
+    id: "demo-4",
+    name: "祇园夜灯.jpg",
+    status: "queued",
+    total: 7.7 * MB,
+    hues: [262, 320],
+  },
+  {
+    id: "demo-5",
+    name: "茶室.jpg",
+    status: "queued",
+    total: 5.1 * MB,
+    hues: [28, 92],
+  },
+  {
+    id: "demo-6",
+    name: "锦市场.jpg",
+    status: "paused",
+    total: 9.2 * MB,
+    done: 3.6 * MB,
+    hues: [198, 232],
+  },
   {
     id: "demo-7",
     name: "哲学之道.jpg",
@@ -41,8 +89,24 @@ const SPECS: Spec[] = [
     hues: [338, 18],
     error: { code: "network", message: "Network error", status: 0 },
   },
-  { id: "demo-8", name: "清水寺.jpg", status: "completed", total: 7.1 * MB, done: 7.1 * MB, hues: [16, 205], finishedAgo: 8_000 },
-  { id: "demo-9", name: "行程.pdf", status: "completed", total: 1.2 * MB, done: 1.2 * MB, contentType: "application/pdf", finishedAgo: 40_000 },
+  {
+    id: "demo-8",
+    name: "清水寺.jpg",
+    status: "completed",
+    total: 7.1 * MB,
+    done: 7.1 * MB,
+    hues: [16, 205],
+    finishedAgo: 8_000,
+  },
+  {
+    id: "demo-9",
+    name: "行程.pdf",
+    status: "completed",
+    total: 1.2 * MB,
+    done: 1.2 * MB,
+    contentType: "application/pdf",
+    finishedAgo: 40_000,
+  },
   {
     id: "demo-10",
     name: "京都 2026.zip",
@@ -56,7 +120,10 @@ const SPECS: Spec[] = [
   },
 ]
 
-async function sampleImage([from, to]: [number, number], name: string): Promise<File> {
+async function sampleImage(
+  [from, to]: [number, number],
+  name: string
+): Promise<File> {
   const size = 120
   const canvas = document.createElement("canvas")
   canvas.width = size
@@ -78,7 +145,9 @@ async function sampleImage([from, to]: [number, number], name: string): Promise<
   context.quadraticCurveTo(size * 0.82, size * 0.62, size, size * 0.72)
   context.lineTo(size, size)
   context.fill()
-  const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/jpeg", 0.9))
+  const blob = await new Promise<Blob>((resolve) =>
+    canvas.toBlob((value) => resolve(value!), "image/jpeg", 0.9)
+  )
   return new File([blob], name, { type: "image/jpeg" })
 }
 
@@ -89,7 +158,10 @@ export async function startTransfersDemo(): Promise<() => void> {
 
   const tasks: Record<string, TransferView> = {}
   for (const [index, spec] of SPECS.entries()) {
-    if (spec.hues) cleanups.push(registerPreviewFile(spec.id, await sampleImage(spec.hues, spec.name)))
+    if (spec.hues)
+      cleanups.push(
+        registerPreviewFile(spec.id, await sampleImage(spec.hues, spec.name))
+      )
     const done = spec.done ?? 0
     const speed = spec.speed ?? 0
     tasks[spec.id] = {
@@ -114,14 +186,24 @@ export async function startTransfersDemo(): Promise<() => void> {
     }
   }
   const order = SPECS.map((spec) => spec.id)
-  const publish = () => transfersStore.setState({ tasks: { ...tasks }, order, summary: computeSummary(order, tasks) })
+  const publish = () =>
+    transfersStore.setState({
+      tasks: { ...tasks },
+      order,
+      summary: computeSummary(order, tasks),
+    })
   publish()
 
   if (mode === "conflict") {
     transfersStore.setState({
       panelOpen: false,
       conflict: {
-        conflict: { name: "金阁寺 · 晨光.jpg", incoming: "file", existing: "file", files: 1 },
+        conflict: {
+          name: "金阁寺 · 晨光.jpg",
+          incoming: "file",
+          existing: "file",
+          files: 1,
+        },
         remaining: 3,
         folder: FOLDER,
         resolve: () => undefined,
@@ -138,7 +220,11 @@ export async function startTransfersDemo(): Promise<() => void> {
       const jitter = 0.85 + Math.random() * 0.3
       let done = task.bytesDone + task.speed * 0.4 * jitter
       if (done >= task.bytesTotal) done = task.bytesTotal * 0.12
-      tasks[id] = { ...task, bytesDone: done, eta: Math.ceil((task.bytesTotal - done) / task.speed) }
+      tasks[id] = {
+        ...task,
+        bytesDone: done,
+        eta: Math.ceil((task.bytesTotal - done) / task.speed),
+      }
     }
     publish()
   }, 400)
@@ -146,6 +232,12 @@ export async function startTransfersDemo(): Promise<() => void> {
   return () => {
     clearInterval(timer)
     for (const cleanup of cleanups) cleanup()
-    transfersStore.setState({ order: [], tasks: {}, summary: EMPTY_SUMMARY, panelOpen: false, conflict: null })
+    transfersStore.setState({
+      order: [],
+      tasks: {},
+      summary: EMPTY_SUMMARY,
+      panelOpen: false,
+      conflict: null,
+    })
   }
 }

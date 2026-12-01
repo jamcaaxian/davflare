@@ -144,7 +144,8 @@ function SettingsBody({
   const problem = hostnameProblem(hostname, sitesHost)
   const patch = configPatch(site, { spa, password, clearPassword, hostname })
   const canSave = patch !== null && !problem && !update.isPending
-  const appHost = typeof window === "undefined" ? "" : new URL(appOrigin()).hostname
+  const appHost =
+    typeof window === "undefined" ? "" : new URL(appOrigin()).hostname
 
   async function save() {
     if (!patch || problem) return

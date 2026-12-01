@@ -24,7 +24,10 @@ export const shellMessages = defineMessages({
   toggleSidebar: { zh: "显示或隐藏侧栏", en: "Toggle sidebar" },
   search: { zh: "搜索", en: "Search" },
   searchHint: { zh: "搜索文件和操作…", en: "Search files and actions…" },
-  searchPlaceholder: { zh: "输入文件名、页面或操作", en: "Type a file name, page or action" },
+  searchPlaceholder: {
+    zh: "输入文件名、页面或操作",
+    en: "Type a file name, page or action",
+  },
   commandEmpty: { zh: "没有匹配的结果", en: "No results" },
   paletteNavigate: { zh: "选择", en: "Navigate" },
   paletteRun: { zh: "执行", en: "Run" },

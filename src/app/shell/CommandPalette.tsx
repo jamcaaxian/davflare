@@ -26,7 +26,10 @@ import { useT } from "@/lib/i18n"
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']")
+  return (
+    target.isContentEditable ||
+    !!target.closest("input, textarea, select, [contenteditable='true']")
+  )
 }
 
 /** ⌘K / Ctrl+K anywhere, "/" when not typing. No open/close animation: it is used constantly. */
@@ -38,7 +41,12 @@ function useGlobalShortcut() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
         toggle()
-      } else if (event.key === "/" && !event.metaKey && !event.ctrlKey && !isTypingTarget(event.target)) {
+      } else if (
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !isTypingTarget(event.target)
+      ) {
         event.preventDefault()
         setOpen(true)
       }
@@ -49,13 +57,22 @@ function useGlobalShortcut() {
 }
 
 /** Queries async providers (file search…) with debounce + cancellation; results are per query. */
-function useProviderResults(providers: readonly CommandProvider[], query: string) {
+function useProviderResults(
+  providers: readonly CommandProvider[],
+  query: string
+) {
   const trimmed = query.trim()
   const active = React.useMemo(
-    () => providers.filter((provider) => trimmed.length >= (provider.minQuery ?? 2)),
+    () =>
+      providers.filter(
+        (provider) => trimmed.length >= (provider.minQuery ?? 2)
+      ),
     [providers, trimmed]
   )
-  const [state, setState] = React.useState<{ query: string; results: Record<string, CommandResult[]> }>({
+  const [state, setState] = React.useState<{
+    query: string
+    results: Record<string, CommandResult[]>
+  }>({
     query: "",
     results: {},
   })
@@ -67,13 +84,17 @@ function useProviderResults(providers: readonly CommandProvider[], query: string
       void Promise.all(
         active.map(async (provider) => {
           try {
-            return [provider.id, await provider.search(trimmed, { signal: controller.signal })] as const
+            return [
+              provider.id,
+              await provider.search(trimmed, { signal: controller.signal }),
+            ] as const
           } catch {
             return [provider.id, [] as CommandResult[]] as const
           }
         })
       ).then((entries) => {
-        if (!controller.signal.aborted) setState({ query: trimmed, results: Object.fromEntries(entries) })
+        if (!controller.signal.aborted)
+          setState({ query: trimmed, results: Object.fromEntries(entries) })
       })
     }, 160)
     return () => {
@@ -83,7 +104,10 @@ function useProviderResults(providers: readonly CommandProvider[], query: string
   }, [active, trimmed])
 
   const fresh = active.length > 0 && state.query === trimmed
-  return { results: fresh ? state.results : {}, loading: active.length > 0 && !fresh }
+  return {
+    results: fresh ? state.results : {},
+    loading: active.length > 0 && !fresh,
+  }
 }
 
 export function CommandPalette() {
@@ -144,14 +168,22 @@ function PaletteBody() {
         className="h-10"
       />
       <CommandList className="max-h-[min(28rem,62vh)] p-1">
-        <CommandEmpty>{loading ? t("shell.commandSearching") : t("shell.commandEmpty")}</CommandEmpty>
+        <CommandEmpty>
+          {loading ? t("shell.commandSearching") : t("shell.commandEmpty")}
+        </CommandEmpty>
 
         {providers.map((provider) => {
           const items = results[provider.id] ?? []
-          const group = groups.find((candidate) => candidate.id === provider.group)
+          const group = groups.find(
+            (candidate) => candidate.id === provider.group
+          )
           if (items.length === 0) return null
           return (
-            <CommandGroup key={provider.id} heading={group ? t(group.label) : undefined} forceMount>
+            <CommandGroup
+              key={provider.id}
+              heading={group ? t(group.label) : undefined}
+              forceMount
+            >
               {items.map((result) => {
                 const Icon = result.icon
                 return (
@@ -162,9 +194,13 @@ function PaletteBody() {
                     onSelect={() => run(result.run)}
                   >
                     {Icon ? <Icon /> : null}
-                    <span className="min-w-0 flex-1 truncate">{result.labelContent ?? result.label}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {result.labelContent ?? result.label}
+                    </span>
                     {result.description ? (
-                      <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">{result.description}</span>
+                      <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
+                        {result.description}
+                      </span>
                     ) : null}
                   </CommandItem>
                 )
@@ -185,12 +221,16 @@ function PaletteBody() {
                   <CommandItem
                     key={command.id}
                     value={`${label} ${command.id}`}
-                    keywords={command.keywords ? [...command.keywords] : undefined}
+                    keywords={
+                      command.keywords ? [...command.keywords] : undefined
+                    }
                     onSelect={() => run(command.run)}
                   >
                     {Icon ? <Icon /> : null}
                     <span className="truncate">{label}</span>
-                    {command.shortcut ? <CommandShortcut>{command.shortcut}</CommandShortcut> : null}
+                    {command.shortcut ? (
+                      <CommandShortcut>{command.shortcut}</CommandShortcut>
+                    ) : null}
                   </CommandItem>
                 )
               })}

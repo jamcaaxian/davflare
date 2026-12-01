@@ -23,7 +23,8 @@ import { validateName } from "../../model/names"
 import { createTextFile } from "../../model/operations"
 import { textFileDialog } from "./store"
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+const isMac =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
 export function TextFileDialogHost() {
   const { payload, isOpen } = textFileDialog.use()
@@ -72,7 +73,9 @@ function TextFileDialog({
           <div className="min-w-0 space-y-0.5">
             <DialogTitle>{t("files.newTextTitle")}</DialogTitle>
             <DialogDescription className="truncate">
-              {t("files.newFolderDescription", { folder: folder ? basename(folder) : t("files.root") })}
+              {t("files.newFolderDescription", {
+                folder: folder ? basename(folder) : t("files.root"),
+              })}
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -85,7 +88,9 @@ function TextFileDialog({
           }}
         >
           <Field data-invalid={problem ? true : undefined}>
-            <FieldLabel htmlFor="files-text-name">{t("files.fileNameLabel")}</FieldLabel>
+            <FieldLabel htmlFor="files-text-name">
+              {t("files.fileNameLabel")}
+            </FieldLabel>
             <Input
               id="files-text-name"
               value={name}
@@ -111,11 +116,17 @@ function TextFileDialog({
             className="field-sizing-fixed h-[min(22rem,45svh)] resize-none bg-surface-sunken font-mono text-[0.8125rem] leading-6"
           />
           <DialogFooter className="items-center sm:justify-between">
-            <span className="numeric hidden text-xs text-muted-foreground sm:block">
-              {t("files.characters", { count: formatNumber(text.length, locale) })}
+            <span className="hidden numeric text-xs text-muted-foreground sm:block">
+              {t("files.characters", {
+                count: formatNumber(text.length, locale),
+              })}
             </span>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => onOpenChange(false)}
+              >
                 {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={pending || Boolean(problem)}>

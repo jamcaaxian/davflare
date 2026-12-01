@@ -16,11 +16,19 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server"
-import { PASSKEY_NAME_MAX, type PasskeyDeviceType, type PasskeySummary } from "@shared/api/passkeys"
+import {
+  PASSKEY_NAME_MAX,
+  type PasskeyDeviceType,
+  type PasskeySummary,
+} from "@shared/api/passkeys"
 import { R2_KEYS } from "@shared/constants"
 import { DEFAULT_CONCURRENCY, mapLimit } from "../../core/concurrency"
 import { HttpError, notFound } from "../../core/http"
-import { base64UrlDecode, base64UrlEncode, sha256Hex } from "../../core/security"
+import {
+  base64UrlDecode,
+  base64UrlEncode,
+  sha256Hex,
+} from "../../core/security"
 import type { Env } from "../../env"
 import { registerMaintenance } from "../../scheduled"
 
@@ -40,7 +48,9 @@ let webauthn: WebAuthnImplementation = SimpleWebAuthn
  * in a fake that honours `expectedChallenge` to exercise our storage, single-use challenges and
  * sessions end to end. Pass `null` to restore the real library.
  */
-export function setWebAuthnImplementation(next: Partial<WebAuthnImplementation> | null): void {
+export function setWebAuthnImplementation(
+  next: Partial<WebAuthnImplementation> | null
+): void {
   webauthn = next ? { ...SimpleWebAuthn, ...next } : SimpleWebAuthn
 }
 
@@ -84,7 +94,10 @@ export function relyingParty(request: Request): RelyingParty {
   return { id: url.hostname, origin: url.origin }
 }
 
-export function invalidPasskey(status: 400 | 401 = 400, message = "Passkey verification failed"): HttpError {
+export function invalidPasskey(
+  status: 400 | 401 = 400,
+  message = "Passkey verification failed"
+): HttpError {
   return new HttpError(status, "passkey_invalid", message)
 }
 
@@ -116,7 +129,10 @@ export function toPasskeySummary(record: PasskeyRecord): PasskeySummary {
 /* -------------------------------------------------------------------------------------------- */
 /* Credential records                                                                          */
 
-async function readJsonObject<T>(bucket: R2Bucket, key: string): Promise<T | null> {
+async function readJsonObject<T>(
+  bucket: R2Bucket,
+  key: string
+): Promise<T | null> {
   const object = await bucket.get(key)
   if (!object) return null
   try {
@@ -126,12 +142,18 @@ async function readJsonObject<T>(bucket: R2Bucket, key: string): Promise<T | nul
   }
 }
 
-export async function getPasskey(bucket: R2Bucket, id: string): Promise<PasskeyRecord | null> {
+export async function getPasskey(
+  bucket: R2Bucket,
+  id: string
+): Promise<PasskeyRecord | null> {
   if (!isCredentialId(id)) return null
   return readJsonObject<PasskeyRecord>(bucket, credentialKey(id))
 }
 
-async function savePasskey(bucket: R2Bucket, record: PasskeyRecord): Promise<void> {
+async function savePasskey(
+  bucket: R2Bucket,
+  record: PasskeyRecord
+): Promise<void> {
   await bucket.put(credentialKey(record.id), JSON.stringify(record), {
     httpMetadata: { contentType: "application/json" },
   })
@@ -143,17 +165,31 @@ export async function listPasskeys(bucket: R2Bucket): Promise<PasskeyRecord[]> {
   let cursor: string | undefined
   do {
     // The delimiter keeps the challenges/ subtree out of the listing.
-    const listing = await bucket.list({ prefix: R2_KEYS.passkeys, delimiter: "/", cursor })
-    for (const object of listing.objects) if (object.key.endsWith(".json")) keys.push(object.key)
+    const listing = await bucket.list({
+      prefix: R2_KEYS.passkeys,
+      delimiter: "/",
+      cursor,
+    })
+    for (const object of listing.objects)
+      if (object.key.endsWith(".json")) keys.push(object.key)
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
-  const records = await mapLimit(keys, DEFAULT_CONCURRENCY, (key) => readJsonObject<PasskeyRecord>(bucket, key))
+  const records = await mapLimit(keys, DEFAULT_CONCURRENCY, (key) =>
+    readJsonObject<PasskeyRecord>(bucket, key)
+  )
   return records
-    .filter((record): record is PasskeyRecord => record !== null && isCredentialId(record.id))
+    .filter(
+      (record): record is PasskeyRecord =>
+        record !== null && isCredentialId(record.id)
+    )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-export async function renamePasskey(bucket: R2Bucket, id: string, name: unknown): Promise<PasskeyRecord> {
+export async function renamePasskey(
+  bucket: R2Bucket,
+  id: string,
+  name: unknown
+): Promise<PasskeyRecord> {
   const record = await getPasskey(bucket, id)
   if (!record) throw notFound("Passkey not found")
   const next = { ...record, name: cleanPasskeyName(name, record.name) }
@@ -161,7 +197,10 @@ export async function renamePasskey(bucket: R2Bucket, id: string, name: unknown)
   return next
 }
 
-export async function deletePasskey(bucket: R2Bucket, id: string): Promise<boolean> {
+export async function deletePasskey(
+  bucket: R2Bucket,
+  id: string
+): Promise<boolean> {
   if (!isCredentialId(id)) return false
   const key = credentialKey(id)
   const existed = (await bucket.head(key)) !== null
@@ -182,7 +221,11 @@ async function storeChallenge(
   purpose: ChallengePurpose,
   sessionId: string | null
 ): Promise<void> {
-  const record: ChallengeRecord = { purpose, expiresAt: Date.now() + CHALLENGE_TTL_MS, sessionId }
+  const record: ChallengeRecord = {
+    purpose,
+    expiresAt: Date.now() + CHALLENGE_TTL_MS,
+    sessionId,
+  }
   await bucket.put(await challengeKey(challenge), JSON.stringify(record), {
     httpMetadata: { contentType: "application/json" },
   })
@@ -195,7 +238,12 @@ async function consumeChallenge(
   purpose: ChallengePurpose,
   sessionId: string | null
 ): Promise<boolean> {
-  if (typeof challenge !== "string" || challenge.length < 16 || challenge.length > 512) return false
+  if (
+    typeof challenge !== "string" ||
+    challenge.length < 16 ||
+    challenge.length > 512
+  )
+    return false
   const key = await challengeKey(challenge)
   const record = await readJsonObject<ChallengeRecord>(bucket, key)
   if (!record) return false
@@ -205,28 +253,41 @@ async function consumeChallenge(
 }
 
 /** Cron: drop challenges nobody came back for. */
-export async function purgeStaleChallenges(bucket: R2Bucket, now = Date.now()): Promise<number> {
+export async function purgeStaleChallenges(
+  bucket: R2Bucket,
+  now = Date.now()
+): Promise<number> {
   const stale: string[] = []
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix: CHALLENGE_PREFIX, cursor })
     for (const object of listing.objects) {
-      if (now - object.uploaded.getTime() > CHALLENGE_TTL_MS * 2) stale.push(object.key)
+      if (now - object.uploaded.getTime() > CHALLENGE_TTL_MS * 2)
+        stale.push(object.key)
     }
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
-  for (let i = 0; i < stale.length; i += 1000) await bucket.delete(stale.slice(i, i + 1000))
+  for (let i = 0; i < stale.length; i += 1000)
+    await bucket.delete(stale.slice(i, i + 1000))
   return stale.length
 }
 
-registerMaintenance({ name: "passkey-challenges", run: (env) => purgeStaleChallenges(env.BUCKET) })
+registerMaintenance({
+  name: "passkey-challenges",
+  run: (env) => purgeStaleChallenges(env.BUCKET),
+})
 
 /* -------------------------------------------------------------------------------------------- */
 /* Ceremonies                                                                                   */
 
 /** Stable WebAuthn user handle for the single owner account. */
-async function ownerUserHandle(username: string): Promise<Uint8Array<ArrayBuffer>> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`davflare-owner:${username}`))
+async function ownerUserHandle(
+  username: string
+): Promise<Uint8Array<ArrayBuffer>> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`davflare-owner:${username}`)
+  )
   return new Uint8Array(digest).slice(0, 16)
 }
 
@@ -248,7 +309,10 @@ export async function registrationOptions(
       id: record.id,
       transports: record.transports,
     })),
-    authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+    authenticatorSelection: {
+      residentKey: "required",
+      userVerification: "preferred",
+    },
   })
   await storeChallenge(env.BUCKET, options.challenge, "register", sessionId)
   return options
@@ -260,17 +324,23 @@ export async function verifyRegistration(
   sessionId: string,
   input: { response: RegistrationResponseJSON; name?: unknown }
 ): Promise<PasskeyRecord> {
-  let verification: Awaited<ReturnType<WebAuthnImplementation["verifyRegistrationResponse"]>>
+  let verification: Awaited<
+    ReturnType<WebAuthnImplementation["verifyRegistrationResponse"]>
+  >
   try {
     verification = await webauthn.verifyRegistrationResponse({
       response: input.response,
-      expectedChallenge: (challenge) => consumeChallenge(env.BUCKET, challenge, "register", sessionId),
+      expectedChallenge: (challenge) =>
+        consumeChallenge(env.BUCKET, challenge, "register", sessionId),
       expectedOrigin: rp.origin,
       expectedRPID: rp.id,
       requireUserVerification: false,
     })
   } catch (error) {
-    throw invalidPasskey(400, error instanceof Error ? error.message : undefined)
+    throw invalidPasskey(
+      400,
+      error instanceof Error ? error.message : undefined
+    )
   }
   if (!verification.verified) throw invalidPasskey(400)
   const info = verification.registrationInfo
@@ -279,7 +349,8 @@ export async function verifyRegistration(
     name: cleanPasskeyName(input.name),
     publicKey: base64UrlEncode(info.credential.publicKey),
     counter: info.credential.counter,
-    transports: info.credential.transports ?? input.response.response.transports ?? [],
+    transports:
+      info.credential.transports ?? input.response.response.transports ?? [],
     deviceType: info.credentialDeviceType,
     backedUp: info.credentialBackedUp,
     aaguid: info.aaguid ?? null,
@@ -291,8 +362,14 @@ export async function verifyRegistration(
   return record
 }
 
-export async function loginOptions(env: Env, rp: RelyingParty): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  const options = await webauthn.generateAuthenticationOptions({ rpID: rp.id, userVerification: "preferred" })
+export async function loginOptions(
+  env: Env,
+  rp: RelyingParty
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const options = await webauthn.generateAuthenticationOptions({
+    rpID: rp.id,
+    userVerification: "preferred",
+  })
   await storeChallenge(env.BUCKET, options.challenge, "login", null)
   return options
 }
@@ -305,11 +382,14 @@ export async function verifyLogin(
 ): Promise<PasskeyRecord> {
   const record = await getPasskey(env.BUCKET, response.id)
   if (!record) throw invalidPasskey(401, "Unknown passkey")
-  let verification: Awaited<ReturnType<WebAuthnImplementation["verifyAuthenticationResponse"]>>
+  let verification: Awaited<
+    ReturnType<WebAuthnImplementation["verifyAuthenticationResponse"]>
+  >
   try {
     verification = await webauthn.verifyAuthenticationResponse({
       response,
-      expectedChallenge: (challenge) => consumeChallenge(env.BUCKET, challenge, "login", null),
+      expectedChallenge: (challenge) =>
+        consumeChallenge(env.BUCKET, challenge, "login", null),
       expectedOrigin: rp.origin,
       expectedRPID: rp.id,
       credential: {
@@ -321,7 +401,10 @@ export async function verifyLogin(
       requireUserVerification: false,
     })
   } catch (error) {
-    throw invalidPasskey(401, error instanceof Error ? error.message : undefined)
+    throw invalidPasskey(
+      401,
+      error instanceof Error ? error.message : undefined
+    )
   }
   if (!verification.verified) throw invalidPasskey(401)
   const next: PasskeyRecord = {

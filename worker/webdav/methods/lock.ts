@@ -8,7 +8,13 @@
  * - UNLOCK removes the lock named by `Lock-Token` (also when it is inherited from an ancestor).
  */
 import { isDirectoryMarker, type Storage } from "../../core/storage"
-import { createdResponse, davError, resourceHref, xmlResponse, type DavContext } from "../context"
+import {
+  createdResponse,
+  davError,
+  resourceHref,
+  xmlResponse,
+  type DavContext,
+} from "../context"
 import {
   assertCanWrite,
   determineLockDepth,
@@ -42,13 +48,22 @@ async function rewriteLocks(
     const object = await storage.head(key)
     if (!object) throw davError(404, "Not Found")
     const next = update(readLocks(object.customMetadata), object)
-    const written = await storage.rewriteMetadata(key, (meta) => withLocks(meta, next), { expected: object })
+    const written = await storage.rewriteMetadata(
+      key,
+      (meta) => withLocks(meta, next),
+      { expected: object }
+    )
     if (written) return next
   }
   throw davError(409, "Conflict")
 }
 
-function lockResponse(locks: readonly LockDetails[], token: string, status: 200 | 201, location?: Response): Response {
+function lockResponse(
+  locks: readonly LockDetails[],
+  token: string,
+  status: 200 | 201,
+  location?: Response
+): Response {
   const body = `<?xml version="1.0" encoding="utf-8"?>
 <d:prop xmlns:d="DAV:"><d:lockdiscovery>${lockDiscoveryXml(locks)}</d:lockdiscovery></d:prop>`
   const headers = new Headers({ "Lock-Token": `<urn:uuid:${token}>` })
@@ -61,7 +76,10 @@ export async function handleLock(ctx: DavContext): Promise<Response> {
   const { request, key, storage } = ctx
   if (key === "") throw davError(400, "Bad Request")
   const depthHeader = request.headers.get("Depth")
-  if (depthHeader !== null && !(VALID_LOCK_DEPTHS as readonly string[]).includes(depthHeader)) {
+  if (
+    depthHeader !== null &&
+    !(VALID_LOCK_DEPTHS as readonly string[]).includes(depthHeader)
+  ) {
     throw davError(400, "Bad Request")
   }
   const { timeout, expiresAt } = parseTimeout(request.headers.get("Timeout"))
@@ -69,7 +87,9 @@ export async function handleLock(ctx: DavContext): Promise<Response> {
   const shared = SHARED_RE.test(body)
   if (body !== "" && !WRITE_RE.test(body)) throw davError(400, "Bad Request")
   const owner = extractLockOwner(body)
-  const state = await assertCanWrite(ctx, key, { ignoreSharedLocksOnTarget: body !== "" && shared })
+  const state = await assertCanWrite(ctx, key, {
+    ignoreSharedLocksOnTarget: body !== "" && shared,
+  })
   const tokens = submittedTokens(request, requestIf(request))
 
   // Refresh: no body, and a submitted token names a lock covering the resource.
@@ -77,19 +97,30 @@ export async function handleLock(ctx: DavContext): Promise<Response> {
     const match = findSubmittedLock(state, tokens)
     if (match) {
       let refreshed: LockDetails | undefined
-      const locks = await rewriteLocks(storage, match.key, (current, object) => {
-        const existing = current.find((lock) => lock.token === match.lock.token)
-        if (!existing) throw davError(412, "Precondition Failed")
-        refreshed = {
-          ...existing,
-          owner: owner ?? existing.owner,
-          depth: depthHeader === null ? existing.depth : (depthHeader as LockDepth),
-          timeout,
-          expiresAt,
-          root: resourceHref(match.key, isDirectoryMarker(object)),
+      const locks = await rewriteLocks(
+        storage,
+        match.key,
+        (current, object) => {
+          const existing = current.find(
+            (lock) => lock.token === match.lock.token
+          )
+          if (!existing) throw davError(412, "Precondition Failed")
+          refreshed = {
+            ...existing,
+            owner: owner ?? existing.owner,
+            depth:
+              depthHeader === null
+                ? existing.depth
+                : (depthHeader as LockDepth),
+            timeout,
+            expiresAt,
+            root: resourceHref(match.key, isDirectoryMarker(object)),
+          }
+          return current.map((lock) =>
+            lock.token === existing.token ? refreshed! : lock
+          )
         }
-        return current.map((lock) => (lock.token === existing.token ? refreshed! : lock))
-      })
+      )
       return lockResponse(locks, refreshed!.token, 200)
     }
     if (!state.object) throw davError(400, "Bad Request")
@@ -120,7 +151,9 @@ export async function handleLock(ctx: DavContext): Promise<Response> {
       implied
         ? {
             httpMetadata: { contentType: "application/x-directory" },
-            customMetadata: withLocks({ resourcetype: "<collection />" }, [lock]),
+            customMetadata: withLocks({ resourcetype: "<collection />" }, [
+              lock,
+            ]),
           }
         : { customMetadata: withLocks({}, [lock]) }
     )
@@ -138,7 +171,11 @@ export async function handleLock(ctx: DavContext): Promise<Response> {
     root: resourceHref(key, isCollection),
   }
   const locks = await rewriteLocks(storage, key, (current) => {
-    if (scope === "exclusive" ? current.length > 0 : current.some((existing) => existing.scope === "exclusive")) {
+    if (
+      scope === "exclusive"
+        ? current.length > 0
+        : current.some((existing) => existing.scope === "exclusive")
+    ) {
       throw davError(423, "Locked")
     }
     return [...current, lock]
@@ -156,6 +193,8 @@ export async function handleUnlock(ctx: DavContext): Promise<Response> {
   const token = normalizeLockToken(header)
   const owner = findSubmittedLock(state, new Set([token]))
   if (!owner) throw davError(409, "Conflict")
-  await rewriteLocks(storage, owner.key, (current) => current.filter((lock) => lock.token !== token))
+  await rewriteLocks(storage, owner.key, (current) =>
+    current.filter((lock) => lock.token !== token)
+  )
   return new Response(null, { status: 204 })
 }

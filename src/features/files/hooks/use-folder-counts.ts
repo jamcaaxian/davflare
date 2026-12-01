@@ -5,7 +5,10 @@ import { filesApi } from "@/lib/api"
 /** `POST /api/counts` takes at most this many paths per call. */
 export const COUNTS_BATCH = 100
 
-type Waiter = { resolve: (count: number | null) => void; reject: (error: unknown) => void }
+type Waiter = {
+  resolve: (count: number | null) => void
+  reject: (error: unknown) => void
+}
 
 /**
  * Collects the folders that ask for a count within one tick (every card that just scrolled into
@@ -27,10 +30,13 @@ export function createCountsBatcher(
       const chunk = keys.slice(i, i + COUNTS_BATCH)
       fetchCounts(chunk).then(
         (counts) => {
-          for (const key of chunk) for (const waiter of batch.get(key)!) waiter.resolve(counts[key] ?? null)
+          for (const key of chunk)
+            for (const waiter of batch.get(key)!)
+              waiter.resolve(counts[key] ?? null)
         },
         (error: unknown) => {
-          for (const key of chunk) for (const waiter of batch.get(key)!) waiter.reject(error)
+          for (const key of chunk)
+            for (const waiter of batch.get(key)!) waiter.reject(error)
         }
       )
     }
@@ -49,7 +55,9 @@ export function createCountsBatcher(
   }
 }
 
-const batcher = createCountsBatcher(async (paths) => (await filesApi.counts(paths)).counts)
+const batcher = createCountsBatcher(
+  async (paths) => (await filesApi.counts(paths)).counts
+)
 
 /**
  * Direct child count of one folder, fetched lazily (only folders on screen ask) and cached.
@@ -65,6 +73,11 @@ export function folderCountQueryOptions(key: string) {
   })
 }
 
-export function useFolderCount(key: string, enabled = true): number | undefined {
-  return useQuery({ ...folderCountQueryOptions(key), enabled }).data ?? undefined
+export function useFolderCount(
+  key: string,
+  enabled = true
+): number | undefined {
+  return (
+    useQuery({ ...folderCountQueryOptions(key), enabled }).data ?? undefined
+  )
 }

@@ -30,12 +30,18 @@ describe("formatRelativeTime", () => {
   it("uses minutes, hours and calendar days", () => {
     expect(formatRelativeTime(now - 5 * 60_000, "en", now)).toMatch(/5 min/)
     expect(formatRelativeTime(now - 3 * 3_600_000, "en", now)).toMatch(/3 hr/)
-    expect(formatRelativeTime(new Date(2026, 10, 6, 9, 0).getTime(), "en", now)).toBe("yesterday")
-    expect(formatRelativeTime(new Date(2026, 10, 6, 9, 0).getTime(), "zh", now)).toBe("昨天")
+    expect(
+      formatRelativeTime(new Date(2026, 10, 6, 9, 0).getTime(), "en", now)
+    ).toBe("yesterday")
+    expect(
+      formatRelativeTime(new Date(2026, 10, 6, 9, 0).getTime(), "zh", now)
+    ).toBe("昨天")
   })
 
   it("falls back to a date after a week", () => {
-    expect(formatRelativeTime(new Date(2026, 9, 1).getTime(), "en", now)).toBe("Oct 1")
+    expect(formatRelativeTime(new Date(2026, 9, 1).getTime(), "en", now)).toBe(
+      "Oct 1"
+    )
   })
 
   it("handles missing values", () => {
@@ -55,7 +61,9 @@ describe("formatDate", () => {
 
 describe("toDate", () => {
   it("parses ISO strings and rejects empties", () => {
-    expect(toDate("2026-11-07T00:00:00Z")?.toISOString()).toBe("2026-11-07T00:00:00.000Z")
+    expect(toDate("2026-11-07T00:00:00Z")?.toISOString()).toBe(
+      "2026-11-07T00:00:00.000Z"
+    )
     expect(toDate("")).toBeNull()
     expect(toDate(undefined)).toBeNull()
   })

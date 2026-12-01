@@ -59,7 +59,8 @@ const TEXT = {
     preview: "Preview",
     copy: "Copy all",
     copied: "Copied",
-    truncated: "This is the beginning of a long text — download the file for all of it.",
+    truncated:
+      "This is the beginning of a long text — download the file for all of it.",
     size: "Size",
     sharedAt: "Shared",
     expiresAt: "Expires",
@@ -96,7 +97,11 @@ function typeLabel(contentType: string, lang: PageLang): string {
   return tone === "folder" ? types.other : types[tone]
 }
 
-function expiryLabel(expiresAt: string | null, lang: PageLang, now = Date.now()): string {
+function expiryLabel(
+  expiresAt: string | null,
+  lang: PageLang,
+  now = Date.now()
+): string {
   const t = TEXT[lang]
   if (!expiresAt) return t.never
   const ms = Date.parse(expiresAt) - now
@@ -126,7 +131,12 @@ export function previewKind(contentType: string): PreviewKind | null {
   return null
 }
 
-function previewMarkup(kind: PreviewKind, href: string, name: string, lang: PageLang): string {
+function previewMarkup(
+  kind: PreviewKind,
+  href: string,
+  name: string,
+  lang: PageLang
+): string {
   const src = escapeHtml(href)
   switch (kind) {
     case "image":
@@ -157,7 +167,10 @@ export interface LandingOptions {
   textTruncated?: boolean
 }
 
-export function renderShareLanding(options: LandingOptions, extraHeaders?: HeadersInit): Response {
+export function renderShareLanding(
+  options: LandingOptions,
+  extraHeaders?: HeadersInit
+): Response {
   const t = TEXT[options.lang]
   const nonce = newNonce()
   const tone = toneFor(options.contentType, options.isDir)
@@ -170,21 +183,29 @@ export function renderShareLanding(options: LandingOptions, extraHeaders?: Heade
   ].filter(Boolean) as string[]
 
   const badges = [
-    options.isDir ? `<span class="badge">${escapeHtml(t.folderBadge)}</span>` : "",
+    options.isDir
+      ? `<span class="badge">${escapeHtml(t.folderBadge)}</span>`
+      : "",
     `<span class="badge muted">${icon("clock")}${escapeHtml(expiryLabel(options.expiresAt, options.lang))}</span>`,
   ].join("")
 
   const preview = isText
     ? `<pre class="text" id="text">${escapeHtml(options.textBody!)}</pre>${
-        options.textTruncated ? `<p class="hint">${escapeHtml(t.truncated)}</p>` : ""
+        options.textTruncated
+          ? `<p class="hint">${escapeHtml(t.truncated)}</p>`
+          : ""
       }`
     : kind && options.previewHref
       ? `<div class="preview">${previewMarkup(kind, options.previewHref, options.name, options.lang)}</div>`
       : ""
 
   const meta = [
-    options.createdAt ? `<dt>${escapeHtml(t.sharedAt)}</dt><dd>${escapeHtml(formatPageDate(options.createdAt))}</dd>` : "",
-    options.expiresAt ? `<dt>${escapeHtml(t.expiresAt)}</dt><dd>${escapeHtml(formatPageDate(options.expiresAt))}</dd>` : "",
+    options.createdAt
+      ? `<dt>${escapeHtml(t.sharedAt)}</dt><dd>${escapeHtml(formatPageDate(options.createdAt))}</dd>`
+      : "",
+    options.expiresAt
+      ? `<dt>${escapeHtml(t.expiresAt)}</dt><dd>${escapeHtml(formatPageDate(options.expiresAt))}</dd>`
+      : "",
   ].join("")
 
   const download = `<a class="btn btn-primary" href="${escapeHtml(options.downloadHref)}" download>${icon("download")}<span>${escapeHtml(
@@ -196,7 +217,9 @@ export function renderShareLanding(options: LandingOptions, extraHeaders?: Heade
 
   const body = `<article class="card">
 <div class="hero">${toneTile(tone)}<div class="title"><h1>${escapeHtml(options.name)}</h1>${
-    subParts.length ? `<p class="sub">${subParts.map(escapeHtml).join('<span class="dot">·</span>')}</p>` : ""
+    subParts.length
+      ? `<p class="sub">${subParts.map(escapeHtml).join('<span class="dot">·</span>')}</p>`
+      : ""
   }</div></div>
 <div class="badges">${badges}</div>
 ${preview}
@@ -213,8 +236,13 @@ ${meta ? `<dl class="meta">${meta}</dl>` : ""}
     script: isText ? COPY_SCRIPT : undefined,
     footer: `${icon("shield")}<span>${escapeHtml(t.footer)}</span>`,
   })
-  const headers = pageHeaders(nonce, { directives: ["media-src 'self'", "frame-src 'self'"] })
-  if (extraHeaders) new Headers(extraHeaders).forEach((value, name) => headers.append(name, value))
+  const headers = pageHeaders(nonce, {
+    directives: ["media-src 'self'", "frame-src 'self'"],
+  })
+  if (extraHeaders)
+    new Headers(extraHeaders).forEach((value, name) =>
+      headers.append(name, value)
+    )
   return htmlResponse(html, 200, headers)
 }
 

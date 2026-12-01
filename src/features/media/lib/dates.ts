@@ -46,7 +46,10 @@ export function monthKey(date: Date): string {
 }
 
 /** Newest first, grouped by month then day. Items are sorted here (stable for equal dates). */
-export function groupByMonthAndDay<T>(items: readonly T[], dateOf: (item: T) => Date): MonthGroup<T>[] {
+export function groupByMonthAndDay<T>(
+  items: readonly T[],
+  dateOf: (item: T) => Date
+): MonthGroup<T>[] {
   const dated = items.map((item) => ({ item, date: dateOf(item) }))
   dated.sort((a, b) => b.date.getTime() - a.date.getTime())
   const months: MonthGroup<T>[] = []
@@ -54,13 +57,22 @@ export function groupByMonthAndDay<T>(items: readonly T[], dateOf: (item: T) => 
     const mKey = monthKey(date)
     let month = months[months.length - 1]
     if (!month || month.key !== mKey) {
-      month = { key: mKey, date: new Date(date.getFullYear(), date.getMonth(), 1), days: [], count: 0 }
+      month = {
+        key: mKey,
+        date: new Date(date.getFullYear(), date.getMonth(), 1),
+        days: [],
+        count: 0,
+      }
       months.push(month)
     }
     const dKey = dayKey(date)
     let day = month.days[month.days.length - 1]
     if (!day || day.key !== dKey) {
-      day = { key: dKey, date: new Date(date.getFullYear(), date.getMonth(), date.getDate()), items: [] }
+      day = {
+        key: dKey,
+        date: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
+        items: [],
+      }
       month.days.push(day)
     }
     day.items.push(item)

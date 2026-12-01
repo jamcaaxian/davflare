@@ -5,10 +5,17 @@ import { encodeKeyForUrl } from "@shared/paths"
 import { apiFetch } from "@/lib/api"
 
 import { readExif, type RawExif } from "../lib/exif"
-import { IMAGE_HEADER_BYTES, imageSize, type PixelSize } from "../lib/image-size"
+import {
+  IMAGE_HEADER_BYTES,
+  imageSize,
+  type PixelSize,
+} from "../lib/image-size"
 
 /** EXIF and pixel size from the first 256 KB of the file (one Range request). */
-export async function readHeader(key: string, signal?: AbortSignal): Promise<{ exif: RawExif | null; size: PixelSize | null }> {
+export async function readHeader(
+  key: string,
+  signal?: AbortSignal
+): Promise<{ exif: RawExif | null; size: PixelSize | null }> {
   const response = await apiFetch(`/webdav/${encodeKeyForUrl(key)}`, {
     signal,
     headers: { Accept: "*/*", Range: `bytes=0-${IMAGE_HEADER_BYTES - 1}` },
@@ -34,7 +41,6 @@ export async function readHeader(key: string, signal?: AbortSignal): Promise<{ e
   const exif = await readExif(bytes)
   return { exif, size: imageSize(bytes) }
 }
-
 
 /** The header of a photo, read once per version (shared by the info panel and the title). */
 export function headerQueryOptions(item: ListItem) {

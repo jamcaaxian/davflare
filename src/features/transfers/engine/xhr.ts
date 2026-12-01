@@ -23,7 +23,8 @@ export const xhrTransport: Transport = (request) =>
     }
     const xhr = new XMLHttpRequest()
     xhr.open(request.method, request.url, true)
-    for (const [name, value] of Object.entries(request.headers)) xhr.setRequestHeader(name, value)
+    for (const [name, value] of Object.entries(request.headers))
+      xhr.setRequestHeader(name, value)
 
     let lastActivity = Date.now()
     let stalled = false
@@ -68,7 +69,11 @@ export const xhrTransport: Transport = (request) =>
     })
     xhr.addEventListener("abort", () => {
       cleanup()
-      reject(stalled ? new TransferHttpError(0, "timeout", "No progress for a minute") : abortError())
+      reject(
+        stalled
+          ? new TransferHttpError(0, "timeout", "No progress for a minute")
+          : abortError()
+      )
     })
     xhr.send(request.body ?? null)
   })

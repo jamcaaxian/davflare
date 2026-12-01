@@ -12,7 +12,9 @@ import {
 
 describe("interpolate", () => {
   it("replaces known placeholders and leaves unknown ones", () => {
-    expect(interpolate("Hi {name}, {count} new", { name: "Ada", count: 3 })).toBe("Hi Ada, 3 new")
+    expect(
+      interpolate("Hi {name}, {count} new", { name: "Ada", count: 3 })
+    ).toBe("Hi Ada, 3 new")
     expect(interpolate("Keep {missing}", { name: "x" })).toBe("Keep {missing}")
     expect(interpolate("No vars")).toBe("No vars")
   })
@@ -44,7 +46,9 @@ describe("translate", () => {
   const key = (k: string) => k as MessageKey
 
   it("uses the requested or current locale", () => {
-    expect(translate(key("demo.hello"), { name: "Ada" }, "en")).toBe("Hello, Ada")
+    expect(translate(key("demo.hello"), { name: "Ada" }, "en")).toBe(
+      "Hello, Ada"
+    )
     setCurrentLocale("zh")
     expect(translate(key("demo.hello"), { name: "Ada" })).toBe("你好，Ada")
   })

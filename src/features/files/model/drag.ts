@@ -33,20 +33,29 @@ if (typeof window !== "undefined") {
   // the drag on the next drop anywhere, or on the first pointer/key event once it is over.
   const forget = () => {
     const state = useDragState.getState()
-    if (state.items || state.target) useDragState.setState({ items: null, target: null })
+    if (state.items || state.target)
+      useDragState.setState({ items: null, target: null })
   }
   window.addEventListener("drop", () => setTimeout(forget, 0), true)
   window.addEventListener("dragend", forget, true)
   window.addEventListener("pointerdown", forget, true)
-  window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") forget()
-  }, true)
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") forget()
+    },
+    true
+  )
 }
 
 /** True when `items` may be dropped into `folder` (not into themselves, not where they already are). */
-export function canDropInto(items: readonly ListItem[], folder: string): boolean {
+export function canDropInto(
+  items: readonly ListItem[],
+  folder: string
+): boolean {
   if (items.length === 0) return false
-  if (items.some((item) => item.isDir && isSameOrInside(folder, item.key))) return false
+  if (items.some((item) => item.isDir && isSameOrInside(folder, item.key)))
+    return false
   return !items.every((item) => parentKey(item.key) === folder)
 }
 
@@ -60,13 +69,19 @@ function dragImage(items: readonly ListItem[]): HTMLElement {
   badge.textContent = String(items.length)
   const label = document.createElement("span")
   label.className = "max-w-56 truncate"
-  label.textContent = items.length === 1 ? items[0].name : translate("files.dragCount", { count: items.length })
+  label.textContent =
+    items.length === 1
+      ? items[0].name
+      : translate("files.dragCount", { count: items.length })
   element.append(badge, label)
   document.body.append(element)
   return element
 }
 
-export function startItemDrag(event: React.DragEvent, items: readonly ListItem[]) {
+export function startItemDrag(
+  event: React.DragEvent,
+  items: readonly ListItem[]
+) {
   useDragState.getState().set(items)
   const transfer = event.dataTransfer
   transfer.effectAllowed = "copyMove"
@@ -84,7 +99,11 @@ export function endItemDrag() {
 /** Hands dropped files to the transfer queue and creates folders that came in empty. */
 export function uploadCollected(folder: string, collected: CollectedFiles) {
   if (collected.files.length) {
-    enqueueUpload({ folder, files: collected.files, relativePaths: collected.relativePaths })
+    enqueueUpload({
+      folder,
+      files: collected.files,
+      relativePaths: collected.relativePaths,
+    })
   }
   for (const directory of emptyDirectories(collected)) {
     void filesApi.mkdir(joinKey(folder, directory)).catch(() => undefined)

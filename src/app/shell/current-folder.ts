@@ -19,5 +19,7 @@ export function folderFromPathname(pathname: string): string {
 
 /** Where "New" / "Upload" act from the shell: the folder on screen, else the root. */
 export function useCurrentFolder(): string {
-  return useRouterState({ select: (state) => folderFromPathname(state.location.pathname) })
+  return useRouterState({
+    select: (state) => folderFromPathname(state.location.pathname),
+  })
 }

@@ -104,7 +104,12 @@ export function computeSummary(
   if (activeBatches.size > 0) {
     for (const id of order) {
       const task = tasks[id]
-      if (!task || !activeBatches.has(task.batchId) || task.status === "canceled") continue
+      if (
+        !task ||
+        !activeBatches.has(task.batchId) ||
+        task.status === "canceled"
+      )
+        continue
       if (task.bytesTotal > 0) {
         total += task.bytesTotal
         done += Math.min(task.bytesDone, task.bytesTotal)
@@ -114,8 +119,10 @@ export function computeSummary(
     }
   }
 
-  const progress = pending === 0 ? null : total > 0 ? Math.min(1, done / total) : 0
-  const eta = pending === 0 || unknownSize ? null : estimateSeconds(total - done, speed)
+  const progress =
+    pending === 0 ? null : total > 0 ? Math.min(1, done / total) : 0
+  const eta =
+    pending === 0 || unknownSize ? null : estimateSeconds(total - done, speed)
 
   return {
     pending,

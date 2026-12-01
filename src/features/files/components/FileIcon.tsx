@@ -17,7 +17,10 @@ import { fileKind, type FileKind } from "@/lib/file-kind"
 import type { MessageKey } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
-const ICONS: Record<Exclude<FileKind, "folder">, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+const ICONS: Record<
+  Exclude<FileKind, "folder">,
+  React.ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
   image: FileImageIcon,
   video: FileVideoIcon,
   audio: FileAudioIcon,
@@ -68,7 +71,11 @@ export const KIND_LABELS: Record<FileKind, MessageKey> = {
 /** Two-tone folder: lighter back panel, solid front. */
 export function FolderGlyph({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 40" aria-hidden="true" className={cn("text-kind-folder", className)}>
+    <svg
+      viewBox="0 0 48 40"
+      aria-hidden="true"
+      className={cn("text-kind-folder", className)}
+    >
       <path
         d="M4 8.5A4.5 4.5 0 0 1 8.5 4h9.3c1.2 0 2.3.5 3.2 1.3l2.4 2.4c.8.8 2 1.3 3.2 1.3h12.9A4.5 4.5 0 0 1 44 13.5V32a4.5 4.5 0 0 1-4.5 4.5h-31A4.5 4.5 0 0 1 4 32V8.5Z"
         fill="currentColor"
@@ -78,7 +85,11 @@ export function FolderGlyph({ className }: { className?: string }) {
         d="M4 15.5A4.5 4.5 0 0 1 8.5 11h31a4.5 4.5 0 0 1 4.5 4.5V32a4.5 4.5 0 0 1-4.5 4.5h-31A4.5 4.5 0 0 1 4 32V15.5Z"
         fill="currentColor"
       />
-      <path d="M8.5 11h31a4.5 4.5 0 0 1 4.4 3.6H4.1A4.5 4.5 0 0 1 8.5 11Z" fill="white" opacity="0.18" />
+      <path
+        d="M8.5 11h31a4.5 4.5 0 0 1 4.4 3.6H4.1A4.5 4.5 0 0 1 8.5 11Z"
+        fill="white"
+        opacity="0.18"
+      />
     </svg>
   )
 }
@@ -100,14 +111,22 @@ export function FileIcon({
   const tone = TONES[kind]
 
   if (variant === "inline") {
-    if (kind === "folder") return <FolderGlyph className={cn("size-5 shrink-0", className)} />
+    if (kind === "folder")
+      return <FolderGlyph className={cn("size-5 shrink-0", className)} />
     const Icon = ICONS[kind]
-    return <Icon className={cn("size-[1.125rem] shrink-0", tone.text, className)} strokeWidth={1.75} />
+    return (
+      <Icon
+        className={cn("size-[1.125rem] shrink-0", tone.text, className)}
+        strokeWidth={1.75}
+      />
+    )
   }
 
   if (kind === "folder") {
     return (
-      <div className={cn("flex size-full items-center justify-center", className)}>
+      <div
+        className={cn("flex size-full items-center justify-center", className)}
+      >
         <FolderGlyph className="w-[52%] drop-shadow-[0_6px_10px_oklch(0.45_0.12_248/0.18)]" />
       </div>
     )
@@ -115,7 +134,13 @@ export function FileIcon({
 
   const Icon = ICONS[kind]
   return (
-    <div className={cn("flex size-full items-center justify-center", tone.tile, className)}>
+    <div
+      className={cn(
+        "flex size-full items-center justify-center",
+        tone.tile,
+        className
+      )}
+    >
       <Icon className={cn("size-[34%]", tone.text)} strokeWidth={1.4} />
     </div>
   )

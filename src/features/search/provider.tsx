@@ -4,7 +4,11 @@ import type { ListItem } from "@shared/api"
 
 import { FileIcon, goToFolder, recordRecent } from "@/features/files"
 import { filesApi } from "@/lib/api"
-import { registerCommandGroup, registerCommandProvider, type CommandResult } from "@/lib/commands"
+import {
+  registerCommandGroup,
+  registerCommandProvider,
+  type CommandResult,
+} from "@/lib/commands"
 import { translate } from "@/lib/i18n"
 import { parentKey } from "@/lib/paths"
 
@@ -15,7 +19,9 @@ import { searchItemToListItem } from "./model"
 const PALETTE_LIMIT = 8
 
 export function searchHref(query: string, folder = ""): string {
-  const path = folder ? `/files/${folder.split("/").map(encodeURIComponent).join("/")}` : "/files"
+  const path = folder
+    ? `/files/${folder.split("/").map(encodeURIComponent).join("/")}`
+    : "/files"
   return `${path}?q=${encodeURIComponent(query)}`
 }
 
@@ -34,7 +40,12 @@ function locationLabel(item: ListItem): string {
 export function openSearchResult(item: ListItem) {
   recordRecent(item)
   if (item.isDir) goToFolder({ folder: item.key })
-  else goToFolder({ folder: parentKey(item.key), reveal: item.key, preview: item.key })
+  else
+    goToFolder({
+      folder: parentKey(item.key),
+      reveal: item.key,
+      preview: item.key,
+    })
 }
 
 registerCommandGroup({ id: "files", label: "search.groupFiles", order: 5 })
@@ -44,7 +55,11 @@ registerCommandProvider({
   group: "files",
   minQuery: 1,
   async search(query, { signal }) {
-    const response = await filesApi.search({ q: query, limit: PALETTE_LIMIT, signal })
+    const response = await filesApi.search({
+      q: query,
+      limit: PALETTE_LIMIT,
+      signal,
+    })
     const results: CommandResult[] = response.items.map((hit) => {
       const item = searchItemToListItem(hit)
       return {

@@ -37,11 +37,17 @@ export const filesApi = {
   },
 
   mkdir(path: string) {
-    return apiJson<MkdirResponse>("/api/mkdir", { method: "POST", json: { path } })
+    return apiJson<MkdirResponse>("/api/mkdir", {
+      method: "POST",
+      json: { path },
+    })
   },
 
   rename(body: RenameRequest) {
-    return apiJson<RenameResponse>("/api/rename", { method: "POST", json: body })
+    return apiJson<RenameResponse>("/api/rename", {
+      method: "POST",
+      json: body,
+    })
   },
 
   copy(body: RenameRequest) {
@@ -57,7 +63,10 @@ export const filesApi = {
   },
 
   backup(path: string) {
-    return apiJson<BackupResponse>("/api/backup", { method: "POST", query: { path } })
+    return apiJson<BackupResponse>("/api/backup", {
+      method: "POST",
+      query: { path },
+    })
   },
 
   /** `match` defaults to `filename` (substring of the file name, what the search box wants). */
@@ -70,11 +79,17 @@ export const filesApi = {
     signal?: AbortSignal
   }) {
     const { signal, match = "filename", ...query } = params
-    return apiJson<SearchResponse>("/api/search", { query: { ...query, match }, signal })
+    return apiJson<SearchResponse>("/api/search", {
+      query: { ...query, match },
+      signal,
+    })
   },
 
   counts(paths: string[]) {
-    return apiJson<CountsResponse>("/api/counts", { method: "POST", json: { paths } })
+    return apiJson<CountsResponse>("/api/counts", {
+      method: "POST",
+      json: { paths },
+    })
   },
 
   /** Streams a zip; the caller decides how to save it. */

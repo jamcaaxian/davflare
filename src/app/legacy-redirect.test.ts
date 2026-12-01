@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { legacyRedirectTarget } from "./legacy-redirect"
 
-const at = (hash: string, search = "", pathname = "/") => legacyRedirectTarget({ pathname, search, hash })
+const at = (hash: string, search = "", pathname = "/") =>
+  legacyRedirectTarget({ pathname, search, hash })
 
 describe("legacyRedirectTarget", () => {
   it("maps legacy pages", () => {
@@ -18,7 +19,9 @@ describe("legacyRedirectTarget", () => {
   it("maps folder hashes, keeping names with reserved words and odd characters", () => {
     expect(at("#/Photos/2024/")).toBe("/files/Photos/2024")
     expect(at("#/sites/")).toBe("/files/sites")
-    expect(at("#/a%20b/%E7%85%A7%E7%89%87/")).toBe("/files/a%20b/%E7%85%A7%E7%89%87")
+    expect(at("#/a%20b/%E7%85%A7%E7%89%87/")).toBe(
+      "/files/a%20b/%E7%85%A7%E7%89%87"
+    )
     expect(at("#/100%25/")).toBe("/files/100%25")
   })
 

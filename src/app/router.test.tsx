@@ -38,15 +38,23 @@ describe("routing", () => {
   it("keeps signed-in owners away from the login page", async () => {
     mockApi({ list: { "": [] } })
     const { router } = renderApp("/login?redirect=%2Fsettings")
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings"))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/settings")
+    )
   })
 
   it("validates files search params", () => {
-    expect(validateFilesSearch({ view: "list", q: "", preview: "a.jpg" })).toEqual({
+    expect(
+      validateFilesSearch({ view: "list", q: "", preview: "a.jpg" })
+    ).toEqual({
       view: "list",
       q: undefined,
       preview: "a.jpg",
     })
-    expect(validateFilesSearch({ view: "cards" })).toEqual({ view: undefined, q: undefined, preview: undefined })
+    expect(validateFilesSearch({ view: "cards" })).toEqual({
+      view: undefined,
+      q: undefined,
+      preview: undefined,
+    })
   })
 })

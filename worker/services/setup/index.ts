@@ -61,10 +61,16 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-async function withTimeout<T>(work: Promise<T>, ms = PROBE_TIMEOUT_MS): Promise<T> {
+async function withTimeout<T>(
+  work: Promise<T>,
+  ms = PROBE_TIMEOUT_MS
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${ms / 1000}s`)), ms)
+    timer = setTimeout(
+      () => reject(new Error(`timed out after ${ms / 1000}s`)),
+      ms
+    )
   })
   try {
     return await Promise.race([work, timeout])
@@ -74,14 +80,24 @@ async function withTimeout<T>(work: Promise<T>, ms = PROBE_TIMEOUT_MS): Promise<
 }
 
 /** Run one probe with a deadline and timing; an exception becomes a red check. */
-async function probe(id: SetupCheckId, run: () => Promise<SetupCheck>, docs?: SetupDocsSlug): Promise<SetupCheck> {
+async function probe(
+  id: SetupCheckId,
+  run: () => Promise<SetupCheck>,
+  docs?: SetupDocsSlug
+): Promise<SetupCheck> {
   const started = Date.now()
   let check: SetupCheck
   try {
     check = await withTimeout(run())
   } catch (error) {
     const detail = describeError(error)
-    check = result(id, "red", TITLES[id], t(`检查失败（${detail}）。`, `The check failed (${detail}).`), { docs })
+    check = result(
+      id,
+      "red",
+      TITLES[id],
+      t(`检查失败（${detail}）。`, `The check failed (${detail}).`),
+      { docs }
+    )
   }
   return { ...check, durationMs: Date.now() - started }
 }
@@ -146,7 +162,9 @@ export function checkHttps(request: Request): SetupCheck {
       )
     )
   }
-  const local = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(url.hostname) || url.hostname.endsWith(".localhost")
+  const local =
+    ["localhost", "127.0.0.1", "[::1]", "::1"].includes(url.hostname) ||
+    url.hostname.endsWith(".localhost")
   if (local) {
     return result(
       "https",
@@ -175,7 +193,9 @@ export async function checkR2(env: Env): Promise<SetupCheck> {
   const key = `${R2_KEYS.setupProbe}${Date.now().toString(36)}-${randomHex(6)}`
   const payload = `probe-${randomHex(8)}`
   try {
-    await env.BUCKET.put(key, payload, { httpMetadata: { contentType: "text/plain" } })
+    await env.BUCKET.put(key, payload, {
+      httpMetadata: { contentType: "text/plain" },
+    })
     const object = await env.BUCKET.get(key)
     const text = object ? await object.text() : null
     if (text !== payload) {
@@ -190,7 +210,12 @@ export async function checkR2(env: Env): Promise<SetupCheck> {
         { docs: "deploy" }
       )
     }
-    return result("r2", "green", TITLES.r2, t("写入、读取、删除均正常。", "Write, read and delete all work."))
+    return result(
+      "r2",
+      "green",
+      TITLES.r2,
+      t("写入、读取、删除均正常。", "Write, read and delete all work.")
+    )
   } catch (error) {
     return result(
       "r2",
@@ -207,7 +232,10 @@ export async function checkR2(env: Env): Promise<SetupCheck> {
   }
 }
 
-export async function checkAssets(env: Env, request: Request): Promise<SetupCheck> {
+export async function checkAssets(
+  env: Env,
+  request: Request
+): Promise<SetupCheck> {
   if (!env.ASSETS) {
     return result(
       "assets",
@@ -220,10 +248,20 @@ export async function checkAssets(env: Env, request: Request): Promise<SetupChec
       { docs: "deploy" }
     )
   }
-  const response = await env.ASSETS.fetch(new Request(new URL("/", request.url), { headers: { Accept: "text/html" } }))
+  const response = await env.ASSETS.fetch(
+    new Request(new URL("/", request.url), { headers: { Accept: "text/html" } })
+  )
   const body = response.ok ? await response.text() : ""
   if (response.ok && /<div id="root"/.test(body)) {
-    return result("assets", "green", TITLES.assets, t("网页界面已随 Worker 一起部署。", "The web app is deployed with the Worker."))
+    return result(
+      "assets",
+      "green",
+      TITLES.assets,
+      t(
+        "网页界面已随 Worker 一起部署。",
+        "The web app is deployed with the Worker."
+      )
+    )
   }
   return result(
     "assets",
@@ -240,14 +278,20 @@ export async function checkAssets(env: Env, request: Request): Promise<SetupChec
 const PROPFIND_BODY =
   '<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/></D:prop></D:propfind>'
 
-export async function checkWebdav(ctx: SetupContext, flags: FeatureFlags): Promise<SetupCheck> {
+export async function checkWebdav(
+  ctx: SetupContext,
+  flags: FeatureFlags
+): Promise<SetupCheck> {
   const authorization = ownerBasicHeader(ctx.env)
   if (!authorization) {
     return result(
       "webdav",
       "skipped",
       TITLES.webdav,
-      t("未配置登录凭据，跳过 WebDAV 检查。", "Owner credentials are not set, so WebDAV was not checked."),
+      t(
+        "未配置登录凭据，跳过 WebDAV 检查。",
+        "Owner credentials are not set, so WebDAV was not checked."
+      ),
       { docs: "webdav" }
     )
   }
@@ -266,7 +310,11 @@ export async function checkWebdav(ctx: SetupContext, flags: FeatureFlags): Promi
   const response = await ctx.dispatch(
     new Request(new URL("/webdav/", ctx.request.url), {
       method: "PROPFIND",
-      headers: { Authorization: authorization, Depth: "0", "Content-Type": "application/xml" },
+      headers: {
+        Authorization: authorization,
+        Depth: "0",
+        "Content-Type": "application/xml",
+      },
       body: PROPFIND_BODY,
     })
   )
@@ -276,7 +324,10 @@ export async function checkWebdav(ctx: SetupContext, flags: FeatureFlags): Promi
       "webdav",
       "green",
       TITLES.webdav,
-      t("PROPFIND 返回 207，WebDAV 客户端可以连接。", "PROPFIND answered 207; WebDAV clients can connect.")
+      t(
+        "PROPFIND 返回 207，WebDAV 客户端可以连接。",
+        "PROPFIND answered 207; WebDAV clients can connect."
+      )
     )
   }
   if (response.status === 501) {
@@ -284,7 +335,10 @@ export async function checkWebdav(ctx: SetupContext, flags: FeatureFlags): Promi
       "webdav",
       "warn",
       TITLES.webdav,
-      t("这个版本还没有包含 WebDAV 模块（返回 501）。", "This build does not include the WebDAV module yet (501)."),
+      t(
+        "这个版本还没有包含 WebDAV 模块（返回 501）。",
+        "This build does not include the WebDAV module yet (501)."
+      ),
       { docs: "webdav" }
     )
   }
@@ -301,7 +355,9 @@ export async function checkWebdav(ctx: SetupContext, flags: FeatureFlags): Promi
 }
 
 export function checkFlags(flags: FeatureFlags): SetupCheck {
-  const off = (Object.entries(flags) as [keyof FeatureFlags, boolean][]).filter(([, on]) => !on).map(([name]) => name)
+  const off = (Object.entries(flags) as [keyof FeatureFlags, boolean][])
+    .filter(([, on]) => !on)
+    .map(([name]) => name)
   return result(
     "flags",
     "green",
@@ -313,7 +369,11 @@ export function checkFlags(flags: FeatureFlags): SetupCheck {
   )
 }
 
-export function checkSitesHost(env: Env, flags: FeatureFlags, request: Request): SetupCheck {
+export function checkSitesHost(
+  env: Env,
+  flags: FeatureFlags,
+  request: Request
+): SetupCheck {
   const sitesHost = normalizeSitesHost(env.SITES_HOST)
   const needsHost = flags.sites || flags.imageHost
   if (!sitesHost) {
@@ -322,7 +382,10 @@ export function checkSitesHost(env: Env, flags: FeatureFlags, request: Request):
         "sitesHost",
         "skipped",
         TITLES.sitesHost,
-        t("站点和图床都已关闭，不需要 SITES_HOST。", "Sites and the image host are off, so SITES_HOST is not needed."),
+        t(
+          "站点和图床都已关闭，不需要 SITES_HOST。",
+          "Sites and the image host are off, so SITES_HOST is not needed."
+        ),
         { docs: "sites" }
       )
     }
@@ -350,7 +413,10 @@ export function checkSitesHost(env: Env, flags: FeatureFlags, request: Request):
       { docs: "sites" }
     )
   }
-  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(sitesHost) || !sitesHost.includes(".")) {
+  if (
+    !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(sitesHost) ||
+    !sitesHost.includes(".")
+  ) {
     return result(
       "sitesHost",
       "red",
@@ -379,13 +445,19 @@ interface ToolsListBody {
   error?: { message?: string }
 }
 
-export async function checkMcp(ctx: SetupContext, flags: FeatureFlags): Promise<SetupCheck> {
+export async function checkMcp(
+  ctx: SetupContext,
+  flags: FeatureFlags
+): Promise<SetupCheck> {
   if (!flags.mcp) {
     return result(
       "mcp",
       "skipped",
       TITLES.mcp,
-      t("MCP 开关已关闭。需要接入 AI 助手时在「设置 → 功能」里打开。", "The MCP switch is off. Turn it on under Settings → Features to connect AI assistants."),
+      t(
+        "MCP 开关已关闭。需要接入 AI 助手时在「设置 → 功能」里打开。",
+        "The MCP switch is off. Turn it on under Settings → Features to connect AI assistants."
+      ),
       { docs: "API" }
     )
   }
@@ -427,18 +499,26 @@ export async function checkMcp(ctx: SetupContext, flags: FeatureFlags): Promise<
         "mcp",
         "warn",
         TITLES.mcp,
-        t("这个版本还没有包含 MCP 模块（返回 501）。", "This build does not include the MCP module yet (501)."),
+        t(
+          "这个版本还没有包含 MCP 模块（返回 501）。",
+          "This build does not include the MCP module yet (501)."
+        ),
         { docs: "API" }
       )
     }
-    const body = (await response.json().catch(() => null)) as ToolsListBody | null
+    const body = (await response
+      .json()
+      .catch(() => null)) as ToolsListBody | null
     const tools = body?.result?.tools
     if (response.ok && Array.isArray(tools)) {
       return result(
         "mcp",
         "green",
         TITLES.mcp,
-        t(`tools/list 返回 ${tools.length} 个工具。`, `tools/list returned ${tools.length} tools.`),
+        t(
+          `tools/list 返回 ${tools.length} 个工具。`,
+          `tools/list returned ${tools.length} tools.`
+        ),
         { docs: "API" }
       )
     }
@@ -447,7 +527,10 @@ export async function checkMcp(ctx: SetupContext, flags: FeatureFlags): Promise<
       "mcp",
       "red",
       TITLES.mcp,
-      t(`MCP tools/list 失败（${detail}）。`, `MCP tools/list failed (${detail}).`),
+      t(
+        `MCP tools/list 失败（${detail}）。`,
+        `MCP tools/list failed (${detail}).`
+      ),
       { docs: "API" }
     )
   } finally {
@@ -457,13 +540,22 @@ export async function checkMcp(ctx: SetupContext, flags: FeatureFlags): Promise<
 
 export function mcpJsonSnippet(origin: string): string {
   return JSON.stringify(
-    { mcpServers: { davflare: { url: `${origin}/mcp`, headers: { Authorization: "Bearer <apiKey>" } } } },
+    {
+      mcpServers: {
+        davflare: {
+          url: `${origin}/mcp`,
+          headers: { Authorization: "Bearer <apiKey>" },
+        },
+      },
+    },
     null,
     2
   )
 }
 
-export async function runSetupChecks(ctx: SetupContext): Promise<SetupResponse> {
+export async function runSetupChecks(
+  ctx: SetupContext
+): Promise<SetupResponse> {
   const { env, request } = ctx
   const origin = new URL(request.url).origin
   const flags = await loadFeatureFlags(env.BUCKET)
@@ -475,7 +567,11 @@ export async function runSetupChecks(ctx: SetupContext): Promise<SetupResponse> 
     probe("assets", () => checkAssets(env, request), "deploy"),
     probe("webdav", () => checkWebdav(ctx, flags), "webdav"),
     probe("flags", async () => checkFlags(flags)),
-    probe("sitesHost", async () => checkSitesHost(env, flags, request), "sites"),
+    probe(
+      "sitesHost",
+      async () => checkSitesHost(env, flags, request),
+      "sites"
+    ),
     probe("mcp", () => checkMcp(ctx, flags), "API"),
   ])
 

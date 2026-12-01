@@ -30,7 +30,9 @@ type MetadataCarrier = {
   customMetadata?: Record<string, string>
 }
 
-export function isDirectoryMarker(object: MetadataCarrier | null | undefined): boolean {
+export function isDirectoryMarker(
+  object: MetadataCarrier | null | undefined
+): boolean {
   if (!object) return false
   return (
     object.customMetadata?.[META.resourcetype] === COLLECTION_RESOURCETYPE ||
@@ -38,10 +40,15 @@ export function isDirectoryMarker(object: MetadataCarrier | null | undefined): b
   )
 }
 
-export function directoryMarkerOptions(customMetadata: Record<string, string> = {}): R2PutOptions {
+export function directoryMarkerOptions(
+  customMetadata: Record<string, string> = {}
+): R2PutOptions {
   return {
     httpMetadata: { contentType: DIRECTORY_CONTENT_TYPE },
-    customMetadata: { ...customMetadata, [META.resourcetype]: COLLECTION_RESOURCETYPE },
+    customMetadata: {
+      ...customMetadata,
+      [META.resourcetype]: COLLECTION_RESOURCETYPE,
+    },
   }
 }
 
@@ -141,9 +148,16 @@ export interface TreeResult {
   deleted: number
 }
 
-const LIST_INCLUDE: R2ListOptions["include"] = ["httpMetadata", "customMetadata"]
+const LIST_INCLUDE: R2ListOptions["include"] = [
+  "httpMetadata",
+  "customMetadata",
+]
 
-function foldPage(listing: R2Objects, prefix: string, into: Map<string, Entry>): void {
+function foldPage(
+  listing: R2Objects,
+  prefix: string,
+  into: Map<string, Entry>
+): void {
   for (const object of listing.objects) {
     if (isInternalKey(object.key)) continue
     const name = object.key.slice(prefix.length)
@@ -163,7 +177,12 @@ function foldPage(listing: R2Objects, prefix: string, into: Map<string, Entry>):
     const existing = into.get(key)
     if (existing?.kind === "dir") continue
     // A plain object and a folder with the same name fold into one directory entry (legacy).
-    into.set(key, { kind: "dir", key, name, marker: existing?.kind === "file" ? existing.object : null })
+    into.set(key, {
+      kind: "dir",
+      key,
+      name,
+      marker: existing?.kind === "file" ? existing.object : null,
+    })
   }
 }
 
@@ -178,7 +197,10 @@ export class Storage {
     return this.bucket.head(key)
   }
 
-  get(key: string, options?: R2GetOptions): Promise<R2ObjectBody | R2Object | null> {
+  get(
+    key: string,
+    options?: R2GetOptions
+  ): Promise<R2ObjectBody | R2Object | null> {
     return this.bucket.get(key, options)
   }
 
@@ -187,13 +209,20 @@ export class Storage {
     if (key === "") return { kind: "dir", key, marker: null }
     const head = await this.bucket.head(key)
     if (head) {
-      return isDirectoryMarker(head) ? { kind: "dir", key, marker: head } : { kind: "file", key, object: head }
+      return isDirectoryMarker(head)
+        ? { kind: "dir", key, marker: head }
+        : { kind: "file", key, object: head }
     }
-    return (await this.hasChildren(key)) ? { kind: "dir", key, marker: null } : null
+    return (await this.hasChildren(key))
+      ? { kind: "dir", key, marker: null }
+      : null
   }
 
   async hasChildren(key: string): Promise<boolean> {
-    const listing = await this.bucket.list({ prefix: key ? `${key}/` : "", limit: 1 })
+    const listing = await this.bucket.list({
+      prefix: key ? `${key}/` : "",
+      limit: 1,
+    })
     return listing.objects.length > 0
   }
 
@@ -205,7 +234,10 @@ export class Storage {
    * One R2 page of direct children of `prefix` (`""` or `"a/b/"`). Internal keys are skipped and
    * markers fold with delimited prefixes. `limit` is passed through to R2.
    */
-  async listChildren(prefix: string, options: { cursor?: string; limit?: number } = {}): Promise<ListPage> {
+  async listChildren(
+    prefix: string,
+    options: { cursor?: string; limit?: number } = {}
+  ): Promise<ListPage> {
     const listing = await this.bucket.list({
       prefix,
       delimiter: "/",
@@ -215,7 +247,10 @@ export class Storage {
     })
     const entries = new Map<string, Entry>()
     foldPage(listing, prefix, entries)
-    return { entries: [...entries.values()], cursor: listing.truncated ? listing.cursor : undefined }
+    return {
+      entries: [...entries.values()],
+      cursor: listing.truncated ? listing.cursor : undefined,
+    }
   }
 
   /** Every direct child of `prefix`, merged across pages. */
@@ -223,7 +258,12 @@ export class Storage {
     const entries = new Map<string, Entry>()
     let cursor: string | undefined
     do {
-      const listing = await this.bucket.list({ prefix, delimiter: "/", cursor, include: LIST_INCLUDE })
+      const listing = await this.bucket.list({
+        prefix,
+        delimiter: "/",
+        cursor,
+        include: LIST_INCLUDE,
+      })
       foldPage(listing, prefix, entries)
       cursor = listing.truncated ? listing.cursor : undefined
     } while (cursor)
@@ -243,7 +283,11 @@ export class Storage {
     let cursor: string | undefined
     let count = 0
     do {
-      const listing = await this.bucket.list({ prefix, cursor, include: options.include ?? LIST_INCLUDE })
+      const listing = await this.bucket.list({
+        prefix,
+        cursor,
+        include: options.include ?? LIST_INCLUDE,
+      })
       for (const object of listing.objects) {
         if (isInternalKey(object.key)) continue
         if (++count > limit) throw tooManyObjects(limit)
@@ -254,30 +298,47 @@ export class Storage {
   }
 
   /** All descendants of directory `dirKey` (its marker excluded), collected before any mutation. */
-  async collectTree(dirKey: string, limit = MAX_TREE_OBJECTS): Promise<R2Object[]> {
+  async collectTree(
+    dirKey: string,
+    limit = MAX_TREE_OBJECTS
+  ): Promise<R2Object[]> {
     const objects: R2Object[] = []
-    for await (const object of this.walk(dirKey ? `${dirKey}/` : "", { limit })) objects.push(object)
+    for await (const object of this.walk(dirKey ? `${dirKey}/` : "", { limit }))
+      objects.push(object)
     return objects
   }
 
-  async putDirectoryMarker(key: string, customMetadata?: Record<string, string>): Promise<R2Object> {
-    return this.bucket.put(key, new Uint8Array(), directoryMarkerOptions(customMetadata))
+  async putDirectoryMarker(
+    key: string,
+    customMetadata?: Record<string, string>
+  ): Promise<R2Object> {
+    return this.bucket.put(
+      key,
+      new Uint8Array(),
+      directoryMarkerOptions(customMetadata)
+    )
   }
 
   /** Create markers for missing ancestors of `key` (not for `key` itself). Existing objects are left alone. */
   async ensureParents(key: string): Promise<void> {
     const ancestors = ancestorKeys(key)
     if (ancestors.length === 0) return
-    const heads = await mapLimit(ancestors, DEFAULT_CONCURRENCY, (ancestor) => this.bucket.head(ancestor))
+    const heads = await mapLimit(ancestors, DEFAULT_CONCURRENCY, (ancestor) =>
+      this.bucket.head(ancestor)
+    )
     const missing = ancestors.filter((_, index) => heads[index] === null)
-    await mapLimit(missing, DEFAULT_CONCURRENCY, (ancestor) => this.putDirectoryMarker(ancestor))
+    await mapLimit(missing, DEFAULT_CONCURRENCY, (ancestor) =>
+      this.putDirectoryMarker(ancestor)
+    )
   }
 
   /**
    * mkdir semantics: `"created"` (marker written, parents too), `"directory"` (marker existed),
    * `"prefix"` (virtual directory existed) or `"file"` (a file has that key).
    */
-  async ensureDirectory(key: string): Promise<"created" | "directory" | "prefix" | "file"> {
+  async ensureDirectory(
+    key: string
+  ): Promise<"created" | "directory" | "prefix" | "file"> {
     const head = await this.bucket.head(key)
     if (head) return isDirectoryMarker(head) ? "directory" : "file"
     if (await this.hasChildren(key)) return "prefix"
@@ -303,9 +364,12 @@ export class Storage {
   ): Promise<R2Object | null> {
     if (options.ensureParents) await this.ensureParents(key)
     const customMetadata = { ...options.customMetadata }
-    if (options.mtime !== undefined) customMetadata[META.mtime] = String(options.mtime)
+    if (options.mtime !== undefined)
+      customMetadata[META.mtime] = String(options.mtime)
     const result = await this.bucket.put(key, body, {
-      httpMetadata: { contentType: options.contentType || "application/octet-stream" },
+      httpMetadata: {
+        contentType: options.contentType || "application/octet-stream",
+      },
       customMetadata,
       onlyIf: options.onlyIf,
     })
@@ -331,11 +395,15 @@ export class Storage {
     if (source === null) return null
     const expected = options.expected ?? source
     const meta: Record<string, string> = { ...source.customMetadata }
-    if (!meta[META.mtime] && !isDirectoryMarker(source)) meta[META.mtime] = String(source.uploaded.getTime())
+    if (!meta[META.mtime] && !isDirectoryMarker(source))
+      meta[META.mtime] = String(source.uploaded.getTime())
     return this.bucket.put(key, source.body, {
       httpMetadata: source.httpMetadata,
       customMetadata: update(meta),
-      onlyIf: { etagMatches: expected.etag, uploadedBefore: new Date(expected.uploaded.getTime() + 1) },
+      onlyIf: {
+        etagMatches: expected.etag,
+        uploadedBefore: new Date(expected.uploaded.getTime() + 1),
+      },
     })
   }
 
@@ -346,7 +414,10 @@ export class Storage {
   async copyObject(
     from: string,
     to: string,
-    options: { customMetadata?: Record<string, string>; httpMetadata?: R2HTTPMetadata } = {}
+    options: {
+      customMetadata?: Record<string, string>
+      httpMetadata?: R2HTTPMetadata
+    } = {}
   ): Promise<R2Object | null> {
     const source = await this.bucket.get(from)
     if (source === null) return null
@@ -360,12 +431,21 @@ export class Storage {
   }
 
   /** Copy one file (`overwrite` replaces an existing file; directories are refused). */
-  async copyFile(from: string, to: string, options: { overwrite?: boolean } = {}): Promise<R2Object> {
-    const [source, target] = await Promise.all([this.bucket.head(from), this.bucket.head(to)])
+  async copyFile(
+    from: string,
+    to: string,
+    options: { overwrite?: boolean } = {}
+  ): Promise<R2Object> {
+    const [source, target] = await Promise.all([
+      this.bucket.head(from),
+      this.bucket.head(to),
+    ])
     if (!source) throw notFound("文件不存在")
-    if (isDirectoryMarker(source)) throw badRequest("只能操作文件，不能操作目录", "is_directory")
+    if (isDirectoryMarker(source))
+      throw badRequest("只能操作文件，不能操作目录", "is_directory")
     if (target && !options.overwrite) throw conflict("目标已存在")
-    if (target && isDirectoryMarker(target)) throw conflict("目标已存在且为目录，无法覆盖")
+    if (target && isDirectoryMarker(target))
+      throw conflict("目标已存在且为目录，无法覆盖")
     const result = await this.copyObject(from, to)
     if (!result) throw notFound("文件不存在")
     await this.ensureParents(to)
@@ -373,7 +453,11 @@ export class Storage {
   }
 
   /** Move one file: copy, then delete the source and release its thumbnail ref. */
-  async moveFile(from: string, to: string, options: { overwrite?: boolean } = {}): Promise<R2Object> {
+  async moveFile(
+    from: string,
+    to: string,
+    options: { overwrite?: boolean } = {}
+  ): Promise<R2Object> {
     const source = await this.bucket.head(from)
     const result = await this.copyFile(from, to, options)
     if (source) await this.deleteObjects([source])
@@ -398,11 +482,13 @@ export class Storage {
       this.bucket.head(from),
       this.stat(to),
     ])
-    const sourceIsMarker = sourceMarker !== null && isDirectoryMarker(sourceMarker)
+    const sourceIsMarker =
+      sourceMarker !== null && isDirectoryMarker(sourceMarker)
     if (!sourceIsMarker && sources.length === 0) throw notFound("目录不存在")
     if (target && !options.overwrite) throw conflict("目标已存在")
 
-    const targets = target?.kind === "dir" ? await this.collectTree(to, limit) : []
+    const targets =
+      target?.kind === "dir" ? await this.collectTree(to, limit) : []
     if (sources.length + targets.length > limit) throw tooManyObjects(limit)
 
     const written = new Set<string>()
@@ -436,12 +522,19 @@ export class Storage {
     return { copied: sources.length + 1, deleted }
   }
 
-  moveTree(from: string, to: string, options: TreeOptions = {}): Promise<TreeResult> {
+  moveTree(
+    from: string,
+    to: string,
+    options: TreeOptions = {}
+  ): Promise<TreeResult> {
     return this.copyTree(from, to, { ...options, move: true })
   }
 
   /** Delete a directory tree (descendants and marker). Returns the number of objects removed. */
-  async deleteTree(dirKey: string, options: { limit?: number } = {}): Promise<number> {
+  async deleteTree(
+    dirKey: string,
+    options: { limit?: number } = {}
+  ): Promise<number> {
     const [descendants, marker] = await Promise.all([
       this.collectTree(dirKey, options.limit ?? MAX_TREE_OBJECTS),
       this.bucket.head(dirKey),
@@ -481,8 +574,12 @@ export class Storage {
     if (refs.length === 0) return
     await this.deleteKeys(refs)
     await mapLimit([...digests], DEFAULT_CONCURRENCY, async (digest) => {
-      const remaining = await this.bucket.list({ prefix: thumbnailRefKey(digest, ""), limit: 1 })
-      if (remaining.objects.length === 0) await this.bucket.delete(thumbnailObjectKey(digest))
+      const remaining = await this.bucket.list({
+        prefix: thumbnailRefKey(digest, ""),
+        limit: 1,
+      })
+      if (remaining.objects.length === 0)
+        await this.bucket.delete(thumbnailObjectKey(digest))
     })
   }
 }

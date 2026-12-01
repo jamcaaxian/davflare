@@ -19,7 +19,10 @@ export function sortItems(
   order: SortOrder,
   locale: Locale
 ): ListItem[] {
-  const collator = new Intl.Collator(intlLocale(locale), { numeric: true, sensitivity: "base" })
+  const collator = new Intl.Collator(intlLocale(locale), {
+    numeric: true,
+    sensitivity: "base",
+  })
   const direction = order === "asc" ? 1 : -1
   const byName = (a: ListItem, b: ListItem) => collator.compare(a.name, b.name)
 
@@ -33,7 +36,9 @@ export function sortItems(
         const kindA = fileKind(a)
         const kindB = fileKind(b)
         if (kindA !== kindB) return kindA.localeCompare(kindB)
-        return extension(a.name).localeCompare(extension(b.name)) || byName(a, b)
+        return (
+          extension(a.name).localeCompare(extension(b.name)) || byName(a, b)
+        )
       }
       default:
         return byName(a, b)

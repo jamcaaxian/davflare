@@ -6,7 +6,13 @@ import type { ListItem } from "@shared/api"
 
 import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { ItemRow, ItemRowGroup, openItem } from "@/features/files"
@@ -17,7 +23,13 @@ import { basename } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
 import { Highlight } from "./HighlightedText"
-import { applyFilter, countByFilter, SEARCH_FILTERS, searchItemToListItem, type SearchFilter } from "./model"
+import {
+  applyFilter,
+  countByFilter,
+  SEARCH_FILTERS,
+  searchItemToListItem,
+  type SearchFilter,
+} from "./model"
 
 const PAGE_SIZE = 100
 
@@ -25,7 +37,14 @@ function useSearch(query: string, folder: string) {
   const prefix = folder ? `${folder}/` : undefined
   return useInfiniteQuery({
     queryKey: ["search", query, prefix ?? ""],
-    queryFn: ({ pageParam, signal }) => filesApi.search({ q: query, limit: PAGE_SIZE, cursor: pageParam, prefix, signal }),
+    queryFn: ({ pageParam, signal }) =>
+      filesApi.search({
+        q: query,
+        limit: PAGE_SIZE,
+        cursor: pageParam,
+        prefix,
+        signal,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? last.nextCursor : undefined),
     enabled: query.trim().length > 0,
@@ -34,24 +53,41 @@ function useSearch(query: string, folder: string) {
 }
 
 /** Full search results for `?q=` on a files URL: scope (this folder / everything) and kind filters. */
-export function SearchResults({ query, folder }: { query: string; folder: string }) {
+export function SearchResults({
+  query,
+  folder,
+}: {
+  query: string
+  folder: string
+}) {
   const t = useT()
   const navigate = useNavigate()
   const search = useSearch(query, folder)
   const [filter, setFilter] = React.useState<SearchFilter>("all")
 
   const items = React.useMemo(
-    () => (search.data?.pages ?? []).flatMap((page) => page.items.map(searchItemToListItem)),
+    () =>
+      (search.data?.pages ?? []).flatMap((page) =>
+        page.items.map(searchItemToListItem)
+      ),
     [search.data]
   )
   const counts = React.useMemo(() => countByFilter(items), [items])
-  const visible = React.useMemo(() => applyFilter(items, filter), [items, filter])
+  const visible = React.useMemo(
+    () => applyFilter(items, filter),
+    [items, filter]
+  )
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = search
 
   // Infinite scroll: load the next page when the end of the list comes near.
   const [sentinel, setSentinel] = React.useState<HTMLDivElement | null>(null)
   React.useEffect(() => {
-    if (!sentinel || !hasNextPage || typeof IntersectionObserver === "undefined") return
+    if (
+      !sentinel ||
+      !hasNextPage ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage()
@@ -74,7 +110,11 @@ export function SearchResults({ query, folder }: { query: string; folder: string
   )
 
   const setScope = (scope: "here" | "all", origin: string) =>
-    void navigate({ to: "/files/$", params: { _splat: scope === "all" ? "" : origin }, search: { q: query } })
+    void navigate({
+      to: "/files/$",
+      params: { _splat: scope === "all" ? "" : origin },
+      search: { q: query },
+    })
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-32 sm:px-6 md:pt-8 md:pb-14 lg:px-10">
@@ -87,25 +127,42 @@ export function SearchResults({ query, folder }: { query: string; folder: string
             value="here"
             onValueChange={(value) => setScope(value, folder)}
             options={[
-              { value: "here", label: t("search.scopeHere", { folder: basename(folder) }) },
+              {
+                value: "here",
+                label: t("search.scopeHere", { folder: basename(folder) }),
+              },
               { value: "all", label: t("search.scopeAll") },
             ]}
           />
         ) : (
-          <p className="text-[0.8125rem] font-medium text-muted-foreground">{t("search.scopeAll")}</p>
+          <p className="text-[0.8125rem] font-medium text-muted-foreground">
+            {t("search.scopeAll")}
+          </p>
         )}
-        <p className="numeric text-[0.8125rem] text-muted-foreground" aria-live="polite">
+        <p
+          className="numeric text-[0.8125rem] text-muted-foreground"
+          aria-live="polite"
+        >
           {search.isPending && search.fetchStatus !== "idle"
             ? t("search.searching")
             : search.isSuccess
-              ? t("search.resultCount", { count: items.length, more: hasNextPage ? 1 : 0 })
+              ? t("search.resultCount", {
+                  count: items.length,
+                  more: hasNextPage ? 1 : 0,
+                })
               : null}
         </p>
       </div>
 
       {items.length > 0 ? (
-        <div role="tablist" aria-label={t("search.filterLabel")} className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-          {SEARCH_FILTERS.filter((entry) => entry.id === "all" || counts[entry.id] > 0).map((entry) => (
+        <div
+          role="tablist"
+          aria-label={t("search.filterLabel")}
+          className="-mx-4 mt-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+        >
+          {SEARCH_FILTERS.filter(
+            (entry) => entry.id === "all" || counts[entry.id] > 0
+          ).map((entry) => (
             <button
               key={entry.id}
               type="button"
@@ -113,7 +170,7 @@ export function SearchResults({ query, folder }: { query: string; folder: string
               aria-selected={filter === entry.id}
               onClick={() => setFilter(entry.id)}
               className={cn(
-                "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium outline-none transition-[background-color,color,box-shadow] duration-150",
+                "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-[background-color,color,box-shadow] duration-150 outline-none",
                 "focus-visible:ring-2 focus-visible:ring-ring/40",
                 filter === entry.id
                   ? "bg-primary text-primary-foreground shadow-card"
@@ -121,7 +178,12 @@ export function SearchResults({ query, folder }: { query: string; folder: string
               )}
             >
               {t(entry.label)}
-              <span className={cn("numeric text-xs", filter === entry.id ? "opacity-70" : "opacity-60")}>
+              <span
+                className={cn(
+                  "numeric text-xs",
+                  filter === entry.id ? "opacity-70" : "opacity-60"
+                )}
+              >
                 {counts[entry.id]}
               </span>
             </button>
@@ -139,9 +201,13 @@ export function SearchResults({ query, folder }: { query: string; folder: string
                 <SearchXIcon className="size-6" />
               </EmptyMedia>
               <EmptyTitle>{t("search.errorTitle")}</EmptyTitle>
-              <EmptyDescription>{t("search.errorDescription")}</EmptyDescription>
+              <EmptyDescription>
+                {t("search.errorDescription")}
+              </EmptyDescription>
             </EmptyHeader>
-            <Button onClick={() => void search.refetch()}>{t("common.retry")}</Button>
+            <Button onClick={() => void search.refetch()}>
+              {t("common.retry")}
+            </Button>
           </Empty>
         ) : items.length === 0 ? (
           <Empty className="min-h-[18rem] rounded-4xl border border-dashed bg-surface/60">
@@ -150,10 +216,15 @@ export function SearchResults({ query, folder }: { query: string; folder: string
                 <SearchIcon className="size-6" />
               </EmptyMedia>
               <EmptyTitle>{t("search.noResultsTitle")}</EmptyTitle>
-              <EmptyDescription>{t("search.noResultsDescription")}</EmptyDescription>
+              <EmptyDescription>
+                {t("search.noResultsDescription")}
+              </EmptyDescription>
             </EmptyHeader>
             {folder ? (
-              <Button variant="secondary" onClick={() => setScope("all", folder)}>
+              <Button
+                variant="secondary"
+                onClick={() => setScope("all", folder)}
+              >
                 {t("search.searchEverywhere")}
               </Button>
             ) : null}
@@ -165,7 +236,13 @@ export function SearchResults({ query, folder }: { query: string; folder: string
         ) : (
           <ItemRowGroup>
             {visible.map((item, index) => (
-              <ResultRow key={item.key} item={item} query={query} siblings={visible} index={index} />
+              <ResultRow
+                key={item.key}
+                item={item}
+                query={query}
+                siblings={visible}
+                index={index}
+              />
             ))}
           </ItemRowGroup>
         )}
@@ -176,7 +253,9 @@ export function SearchResults({ query, folder }: { query: string; folder: string
             {t("search.loadingMore")}
           </p>
         ) : search.isSuccess && items.length > 0 && !hasNextPage ? (
-          <p className="mt-5 text-center text-xs text-muted-foreground/80">{t("search.endOfResults")}</p>
+          <p className="mt-5 text-center text-xs text-muted-foreground/80">
+            {t("search.endOfResults")}
+          </p>
         ) : null}
       </div>
     </div>
@@ -184,7 +263,13 @@ export function SearchResults({ query, folder }: { query: string; folder: string
 }
 
 /** The query box; typing refines the results (debounced, the URL follows). */
-function SearchField({ query, onCommit }: { query: string; onCommit: (query: string) => void }) {
+function SearchField({
+  query,
+  onCommit,
+}: {
+  query: string
+  onCommit: (query: string) => void
+}) {
   const t = useT()
   const [value, setValue] = React.useState(query)
   // Follow the URL when it changes from elsewhere (⌘K "See all"), not when it echoes our typing.
@@ -199,7 +284,8 @@ function SearchField({ query, onCommit }: { query: string; onCommit: (query: str
   const change = (next: string) => {
     setValue(next)
     window.clearTimeout(timer.current)
-    if (next.trim()) timer.current = window.setTimeout(() => onCommit(next.trim()), 320)
+    if (next.trim())
+      timer.current = window.setTimeout(() => onCommit(next.trim()), 320)
   }
 
   return (
@@ -229,13 +315,19 @@ function SearchField({ query, onCommit }: { query: string; onCommit: (query: str
         spellCheck={false}
         enterKeyHint="search"
         className={cn(
-          "h-12 w-full rounded-full bg-surface pr-14 pl-11 text-[0.9375rem] shadow-card ring-1 ring-foreground/[0.06] outline-none transition-shadow duration-150",
+          "h-12 w-full rounded-full bg-surface pr-14 pl-11 text-[0.9375rem] shadow-card ring-1 ring-foreground/[0.06] transition-shadow duration-150 outline-none",
           "placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/40 dark:ring-foreground/[0.1] [&::-webkit-search-cancel-button]:hidden"
         )}
       />
       <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
         {value ? (
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("search.clear")} onClick={() => onCommit("")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("search.clear")}
+            onClick={() => onCommit("")}
+          >
             <XIcon />
           </Button>
         ) : null}
@@ -259,13 +351,25 @@ const ResultRow = React.memo(function ResultRow({
   const locale = useLocale()
   const meta = item.isDir
     ? t("search.folder")
-    : [formatBytes(item.size, locale), formatRelativeTime(item.uploaded, locale)].filter(Boolean).join(" · ")
+    : [
+        formatBytes(item.size, locale),
+        formatRelativeTime(item.uploaded, locale),
+      ]
+        .filter(Boolean)
+        .join(" · ")
   const open = React.useCallback(
-    (target: ListItem, origin: HTMLElement) => openItem(target, { siblings, origin }),
+    (target: ListItem, origin: HTMLElement) =>
+      openItem(target, { siblings, origin }),
     [siblings]
   )
   return (
-    <ItemRow item={item} index={index} meta={meta} onOpen={open} title={<Highlight text={item.name} query={query} />} />
+    <ItemRow
+      item={item}
+      index={index}
+      meta={meta}
+      onOpen={open}
+      title={<Highlight text={item.name} query={query} />}
+    />
   )
 })
 
@@ -276,7 +380,10 @@ function ResultsSkeleton() {
         <div key={index} className="flex items-center gap-3.5 px-2 py-2">
           <Skeleton className="size-11 rounded-xl" />
           <div className="flex-1 space-y-2">
-            <Skeleton className="h-3.5 rounded-full" style={{ width: `${34 + ((index * 23) % 36)}%` }} />
+            <Skeleton
+              className="h-3.5 rounded-full"
+              style={{ width: `${34 + ((index * 23) % 36)}%` }}
+            />
             <Skeleton className="h-3 w-1/4 rounded-full" />
           </div>
         </div>

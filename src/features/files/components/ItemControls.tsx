@@ -3,7 +3,11 @@ import { CheckIcon, EllipsisIcon } from "lucide-react"
 import type { ListItem } from "@shared/api"
 
 import { FileActionMenuItems } from "@/components/file-action-menu"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -57,7 +61,13 @@ function coarsePointer(): boolean {
 }
 
 /** "⋯" on an item: the same menu as right-click, for discoverability (a sheet on phones). */
-export function ItemMenuButton({ item, className }: { item: ListItem; className?: string }) {
+export function ItemMenuButton({
+  item,
+  className,
+}: {
+  item: ListItem
+  className?: string
+}) {
   const t = useT()
   const interaction = useItemInteraction()
   const [open, setOpen] = React.useState(false)
@@ -89,7 +99,10 @@ export function ItemMenuButton({ item, className }: { item: ListItem; className?
       </DropdownMenuTrigger>
       {open && interaction ? (
         <DropdownMenuContent align="end" className="w-60">
-          <FileActionMenuItems ctx={interaction.menuContext(item)} kind="dropdown" />
+          <FileActionMenuItems
+            ctx={interaction.menuContext(item)}
+            kind="dropdown"
+          />
         </DropdownMenuContent>
       ) : null}
     </DropdownMenu>

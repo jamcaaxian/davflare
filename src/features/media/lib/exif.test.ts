@@ -10,7 +10,8 @@ function jpegWithExif(): Uint8Array {
   const date = ascii("2026:11:24 06:42:10")
   const tiff: number[] = []
   const u16 = (v: number) => tiff.push(v & 0xff, (v >> 8) & 0xff)
-  const u32 = (v: number) => tiff.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff)
+  const u32 = (v: number) =>
+    tiff.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff)
   const entry = (tag: number, type: number, count: number, value: number) => {
     u16(tag)
     u16(type)
@@ -40,14 +41,35 @@ function jpegWithExif(): Uint8Array {
   tiff.push(...date)
   const body = [...ascii("Exif"), 0, ...tiff]
   const length = body.length + 2
-  return new Uint8Array([0xff, 0xd8, 0xff, 0xe1, length >> 8, length & 0xff, ...body, 0xff, 0xd9])
+  return new Uint8Array([
+    0xff,
+    0xd8,
+    0xff,
+    0xe1,
+    length >> 8,
+    length & 0xff,
+    ...body,
+    0xff,
+    0xd9,
+  ])
 }
 
 describe("readExif", () => {
   it("reads the fields the app uses from a JPEG header (lite exifr build)", async () => {
     const raw = await readExif(jpegWithExif())
-    expect(raw).toMatchObject({ Make: "FUJIFILM", Model: "X100VI", FNumber: 2.8, ISO: 400, DateTimeOriginal: "2026:11:24 06:42:10" })
-    expect(exifToMeta(raw)).toMatchObject({ camera: "FUJIFILM X100VI", fNumber: 2.8, iso: 400, taken: "2026-11-24T06:42:10" })
+    expect(raw).toMatchObject({
+      Make: "FUJIFILM",
+      Model: "X100VI",
+      FNumber: 2.8,
+      ISO: 400,
+      DateTimeOriginal: "2026:11:24 06:42:10",
+    })
+    expect(exifToMeta(raw)).toMatchObject({
+      camera: "FUJIFILM X100VI",
+      fNumber: 2.8,
+      iso: 400,
+      taken: "2026-11-24T06:42:10",
+    })
   })
 
   it("returns null for files without EXIF", async () => {

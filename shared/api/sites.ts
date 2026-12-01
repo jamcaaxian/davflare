@@ -18,10 +18,19 @@
  */
 
 /** "static" = no manifest (folder publish, zip deploy, hand-made files). */
-export type SiteKind = "static" | "nav" | "album" | "dir" | "docs" | "podcast" | "downloads" | "bookshelf"
+export type SiteKind =
+  | "static"
+  | "nav"
+  | "album"
+  | "dir"
+  | "docs"
+  | "podcast"
+  | "downloads"
+  | "bookshelf"
 
 /** Kinds that write a manifest (`.davflare-manifest.json` / legacy `.davflare-album.json`). */
-export type ManifestSiteKind = "album" | "dir" | "docs" | "podcast" | "downloads" | "bookshelf"
+export type ManifestSiteKind =
+  "album" | "dir" | "docs" | "podcast" | "downloads" | "bookshelf"
 
 export type SiteLang = "zh" | "en"
 
@@ -169,7 +178,14 @@ export interface BatchCopyResponse {
 }
 
 export type DocsPublishBody =
-  | { phase: "plan"; pages: string[]; images?: string[]; sources: string[]; lang?: SiteLang; title?: string }
+  | {
+      phase: "plan"
+      pages: string[]
+      images?: string[]
+      sources: string[]
+      lang?: SiteLang
+      title?: string
+    }
   | { phase: "put"; planId: string; pages: { name: string; html: string }[] }
   | { phase: "copy"; planId: string; files: string[] }
   | { phase: "finish"; planId: string }
@@ -215,7 +231,9 @@ export interface DeleteSiteResponse {
 }
 
 /** POST /api/sites body (exactly one action besides `slug`). */
-export interface SitesPostBody extends Partial<Omit<SiteConfigRequest, "slug">> {
+export interface SitesPostBody extends Partial<
+  Omit<SiteConfigRequest, "slug">
+> {
   slug: string
   source?: string
   nav?: NavPayload

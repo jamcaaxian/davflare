@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { chunkLayout, mergeMountedRows, navigateGrid, type NavRow } from "./grid-nav"
+import {
+  chunkLayout,
+  mergeMountedRows,
+  navigateGrid,
+  type NavRow,
+} from "./grid-nav"
 
 const KEYS = Array.from({ length: 12 }, (_, index) => `p${index}`)
 

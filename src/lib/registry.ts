@@ -31,7 +31,8 @@ export function createRegistry<T extends { id: string }>() {
     }
   }
 
-  const useAll = (): readonly T[] => React.useSyncExternalStore(subscribe, getAll, getAll)
+  const useAll = (): readonly T[] =>
+    React.useSyncExternalStore(subscribe, getAll, getAll)
 
   return { register, getAll, subscribe, useAll }
 }

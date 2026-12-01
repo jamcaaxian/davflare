@@ -16,7 +16,10 @@ import { TtlCache } from "../../core/cache"
 
 export const ALBUM_MANIFEST_NAME = ".davflare-album.json"
 export const SITE_MANIFEST_NAME = ".davflare-manifest.json"
-export const SITE_MANIFEST_NAMES = [SITE_MANIFEST_NAME, ALBUM_MANIFEST_NAME] as const
+export const SITE_MANIFEST_NAMES = [
+  SITE_MANIFEST_NAME,
+  ALBUM_MANIFEST_NAME,
+] as const
 export const SITE_MANIFEST_MAX_ENTRIES = 4000
 
 export type ManifestKind = ManifestSiteKind | "nav"
@@ -30,8 +33,16 @@ export function isManifestName(rel: string): boolean {
 }
 
 export function isSafeManifestRel(rel: string): boolean {
-  if (!rel || rel.length > 500 || rel.startsWith("/") || rel.includes("\\") || rel.includes("\u0000")) return false
-  if (rel.split("/").some((part) => !part || part === "." || part === "..")) return false
+  if (
+    !rel ||
+    rel.length > 500 ||
+    rel.startsWith("/") ||
+    rel.includes("\\") ||
+    rel.includes("\u0000")
+  )
+    return false
+  if (rel.split("/").some((part) => !part || part === "." || part === ".."))
+    return false
   return !rel.includes("_$flaredrive$")
 }
 
@@ -42,19 +53,29 @@ export interface ParsedManifest {
   cover?: string
 }
 
-export function parseSiteManifest(text: string, maxEntries = SITE_MANIFEST_MAX_ENTRIES): ParsedManifest {
+export function parseSiteManifest(
+  text: string,
+  maxEntries = SITE_MANIFEST_MAX_ENTRIES
+): ParsedManifest {
   let data: unknown
   try {
     data = JSON.parse(text)
   } catch {
     return { kind: null, files: [] }
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) return { kind: null, files: [] }
-  const record = data as { kind?: unknown; files?: unknown; title?: unknown; cover?: unknown }
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    return { kind: null, files: [] }
+  const record = data as {
+    kind?: unknown
+    files?: unknown
+    title?: unknown
+    cover?: unknown
+  }
   const files: string[] = []
   const seen = new Set<string>()
   for (const item of Array.isArray(record.files) ? record.files : []) {
-    if (typeof item !== "string" || !isSafeManifestRel(item) || seen.has(item)) continue
+    if (typeof item !== "string" || !isSafeManifestRel(item) || seen.has(item))
+      continue
     seen.add(item)
     files.push(item)
     if (files.length >= maxEntries) break
@@ -63,11 +84,17 @@ export function parseSiteManifest(text: string, maxEntries = SITE_MANIFEST_MAX_E
     kind: typeof record.kind === "string" ? record.kind : null,
     files,
     ...(typeof record.title === "string" ? { title: record.title } : {}),
-    ...(typeof record.cover === "string" && isSafeManifestRel(record.cover) ? { cover: record.cover } : {}),
+    ...(typeof record.cover === "string" && isSafeManifestRel(record.cover)
+      ? { cover: record.cover }
+      : {}),
   }
 }
 
-export function serializeSiteManifest(kind: ManifestKind, files: string[], extra: { title?: string; cover?: string | null } = {}): string {
+export function serializeSiteManifest(
+  kind: ManifestKind,
+  files: string[],
+  extra: { title?: string; cover?: string | null } = {}
+): string {
   return JSON.stringify({
     version: 1,
     kind,
@@ -77,7 +104,15 @@ export function serializeSiteManifest(kind: ManifestKind, files: string[], extra
   })
 }
 
-const STRICTNESS: Record<string, number> = { docs: 1, album: 2, podcast: 2, downloads: 2, bookshelf: 2, nav: 2, dir: 3 }
+const STRICTNESS: Record<string, number> = {
+  docs: 1,
+  album: 2,
+  podcast: 2,
+  downloads: 2,
+  bookshelf: 2,
+  nav: 2,
+  dir: 3,
+}
 
 function stricterKind(a: string | null, b: string | null): string | null {
   if (!a) return b
@@ -89,7 +124,13 @@ function stricterKind(a: string | null, b: string | null): string | null {
 function kindFromText(text: string): string {
   try {
     const data = JSON.parse(text) as { kind?: unknown } | null
-    if (data && typeof data === "object" && typeof data.kind === "string" && data.kind) return data.kind
+    if (
+      data &&
+      typeof data === "object" &&
+      typeof data.kind === "string" &&
+      data.kind
+    )
+      return data.kind
   } catch {
     // fall through
   }
@@ -97,13 +138,17 @@ function kindFromText(text: string): string {
 }
 
 /** Paths the previous publish owns: both manifests' entries plus the manifest files themselves. */
-export async function loadOwnedSiteRels(bucket: R2Bucket, prefix: string): Promise<string[]> {
+export async function loadOwnedSiteRels(
+  bucket: R2Bucket,
+  prefix: string
+): Promise<string[]> {
   const owned = new Set<string>()
   for (const name of SITE_MANIFEST_NAMES) {
     const object = await bucket.get(`${prefix}${name}`)
     if (!object) continue
     owned.add(name)
-    for (const rel of parseSiteManifest(await object.text()).files) owned.add(rel)
+    for (const rel of parseSiteManifest(await object.text()).files)
+      owned.add(rel)
   }
   return [...owned]
 }
@@ -112,15 +157,25 @@ export async function loadOwnedSiteRels(bucket: R2Bucket, prefix: string): Promi
  * Written before anything is copied: from this moment the site is served as a generated site, so a
  * half-finished or abandoned publish never exposes executable files. Keeps a stricter existing kind.
  */
-export async function writeEarlySiteManifest(bucket: R2Bucket, prefix: string, kind: ManifestKind, files: string[]): Promise<void> {
+export async function writeEarlySiteManifest(
+  bucket: R2Bucket,
+  prefix: string,
+  kind: ManifestKind,
+  files: string[]
+): Promise<void> {
   const name = manifestNameFor(kind)
   let effective: string = kind
   const existing = await bucket.get(`${prefix}${name}`)
-  if (existing) effective = stricterKind(kindFromText(await existing.text()), kind) ?? kind
+  if (existing)
+    effective = stricterKind(kindFromText(await existing.text()), kind) ?? kind
   const list = [...new Set([...files.filter(isSafeManifestRel), name])]
-  await bucket.put(`${prefix}${name}`, JSON.stringify({ version: 1, kind: effective, files: list }), {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
-  })
+  await bucket.put(
+    `${prefix}${name}`,
+    JSON.stringify({ version: 1, kind: effective, files: list }),
+    {
+      httpMetadata: { contentType: "application/json; charset=utf-8" },
+    }
+  )
   invalidateServePolicy(prefix)
 }
 
@@ -141,14 +196,21 @@ export function invalidateServePolicy(prefix: string): void {
   policyCache.delete(prefix)
 }
 
-async function readServePolicy(bucket: R2Bucket, prefix: string): Promise<SiteServePolicy> {
+async function readServePolicy(
+  bucket: R2Bucket,
+  prefix: string
+): Promise<SiteServePolicy> {
   try {
     const [generic, album] = await Promise.all([
       bucket.get(`${prefix}${SITE_MANIFEST_NAME}`),
       bucket.get(`${prefix}${ALBUM_MANIFEST_NAME}`),
     ])
-    const times = [generic?.uploaded, album?.uploaded].filter((value): value is Date => value instanceof Date)
-    const updatedAt = times.length ? new Date(Math.max(...times.map((value) => value.getTime()))) : null
+    const times = [generic?.uploaded, album?.uploaded].filter(
+      (value): value is Date => value instanceof Date
+    )
+    const updatedAt = times.length
+      ? new Date(Math.max(...times.map((value) => value.getTime())))
+      : null
     let kind: string | null = null
     let docsPages: ReadonlySet<string> = NO_PAGES
     let title: string | undefined
@@ -165,22 +227,38 @@ async function readServePolicy(bucket: R2Bucket, prefix: string): Promise<SiteSe
       const parsed = parseSiteManifest(text)
       title ??= parsed.title
       cover ??= parsed.cover
-      if (kind === "docs") docsPages = new Set(parsed.files.filter((rel) => /\.html?$/i.test(rel)))
+      if (kind === "docs")
+        docsPages = new Set(parsed.files.filter((rel) => /\.html?$/i.test(rel)))
     }
-    return { kind, docsPages, updatedAt, ...(title ? { title } : {}), ...(cover ? { cover } : {}) }
+    return {
+      kind,
+      docsPages,
+      updatedAt,
+      ...(title ? { title } : {}),
+      ...(cover ? { cover } : {}),
+    }
   } catch {
     return { kind: "dir", docsPages: NO_PAGES, updatedAt: null }
   }
 }
 
-export function loadServePolicy(bucket: R2Bucket, prefix: string): Promise<SiteServePolicy> {
+export function loadServePolicy(
+  bucket: R2Bucket,
+  prefix: string
+): Promise<SiteServePolicy> {
   return policyCache.getOrLoad(prefix, () => readServePolicy(bucket, prefix))
 }
 
 /** Public kind for listings: manifest kind, or "static" when there is none. */
 export function siteKindOf(policy: SiteServePolicy): SiteKind {
   const kind = policy.kind
-  return kind === "album" || kind === "dir" || kind === "docs" || kind === "podcast" || kind === "downloads" || kind === "bookshelf" || kind === "nav"
+  return kind === "album" ||
+    kind === "dir" ||
+    kind === "docs" ||
+    kind === "podcast" ||
+    kind === "downloads" ||
+    kind === "bookshelf" ||
+    kind === "nav"
     ? kind
     : kind
       ? "dir"
@@ -188,10 +266,15 @@ export function siteKindOf(policy: SiteServePolicy): SiteKind {
 }
 
 /** Must this site-relative path be served as a download (see the module comment)? */
-export function siteFileForcesDownload(kind: string | null, rel: string, docsPages?: ReadonlySet<string>): boolean {
+export function siteFileForcesDownload(
+  kind: string | null,
+  rel: string,
+  docsPages?: ReadonlySet<string>
+): boolean {
   if (!kind || rel === "index.html") return false
   if (kind === "podcast" && rel === "feed.xml") return false
   if (!isActiveSiteFile(rel)) return false
-  if (kind === "docs" && /\.html?$/i.test(rel) && docsPages?.has(rel)) return false
+  if (kind === "docs" && /\.html?$/i.test(rel) && docsPages?.has(rel))
+    return false
   return true
 }

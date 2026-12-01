@@ -10,7 +10,14 @@ import {
   type TokenScope,
 } from "@shared/api/tokens"
 import { normalizeKey } from "@shared/paths"
-import { createToken, deleteToken, generateRawKey, listTokens, requireOwner, toTokenSummary } from "../core/auth"
+import {
+  createToken,
+  deleteToken,
+  generateRawKey,
+  listTokens,
+  requireOwner,
+  toTokenSummary,
+} from "../core/auth"
 import { badRequest, json, noContent, pathError } from "../core/http"
 import { isRecord, readJson } from "../core/validate"
 import { createRouter } from "../hono"
@@ -20,15 +27,24 @@ export const keysRoutes = createRouter()
 keysRoutes.get("/", async (c) => {
   requireOwner(c.get("principal"))
   const tokens = await listTokens(c.env.BUCKET)
-  tokens.sort((a, b) => String(b.record.createdAt || "").localeCompare(String(a.record.createdAt || "")))
+  tokens.sort((a, b) =>
+    String(b.record.createdAt || "").localeCompare(
+      String(a.record.createdAt || "")
+    )
+  )
   return json(tokens.map((token) => toTokenSummary(token.record)))
 })
 
 function parseScopes(raw: unknown): TokenScope[] | undefined {
   if (raw === undefined || raw === null) return undefined
-  if (!Array.isArray(raw) || raw.length === 0) throw badRequest("scopes 不合法", "bad_request")
+  if (!Array.isArray(raw) || raw.length === 0)
+    throw badRequest("scopes 不合法", "bad_request")
   const scopes = [...new Set(raw)]
-  if (!scopes.every((scope): scope is TokenScope => TOKEN_SCOPES.includes(scope as TokenScope))) {
+  if (
+    !scopes.every((scope): scope is TokenScope =>
+      TOKEN_SCOPES.includes(scope as TokenScope)
+    )
+  ) {
     throw badRequest("scopes 不合法", "bad_request")
   }
   return scopes
@@ -54,7 +70,9 @@ keysRoutes.post("/", async (c) => {
   const body = await readJson(c.req.raw, 16 * 1024)
   if (!isRecord(body)) throw badRequest()
 
-  const name = String(body.name ?? "").trim().slice(0, 64)
+  const name = String(body.name ?? "")
+    .trim()
+    .slice(0, 64)
   if (!name) throw badRequest("请填写密钥名称")
 
   let rawKey = String(body.key ?? "").trim()
@@ -73,7 +91,9 @@ keysRoutes.post("/", async (c) => {
       : null
 
   const kind = parseKind(body.kind)
-  const scopes = parseScopes(body.scopes) ?? (kind === "device" ? (["webdav"] as TokenScope[]) : undefined)
+  const scopes =
+    parseScopes(body.scopes) ??
+    (kind === "device" ? (["webdav"] as TokenScope[]) : undefined)
   const record = await createToken(c.env.BUCKET, {
     name,
     rawKey,
@@ -84,7 +104,10 @@ keysRoutes.post("/", async (c) => {
     root: parseRoot(body.root),
     kind,
   })
-  const payload: CreateTokenResponse = { ...toTokenSummary(record), key: rawKey }
+  const payload: CreateTokenResponse = {
+    ...toTokenSummary(record),
+    key: rawKey,
+  }
   return json(payload)
 })
 

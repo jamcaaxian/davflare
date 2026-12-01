@@ -21,8 +21,12 @@ export type SearchMatch = "contains" | "name" | "filename"
 
 /** `limit` as sent (query string or number): an integer clamped to 1–500, default 100 (legacy). */
 export function searchLimit(raw: string | number | null | undefined): number {
-  const requested = Number(raw === undefined || raw === null || raw === "" ? "100" : raw)
-  return Number.isFinite(requested) ? Math.min(Math.max(Math.trunc(requested), 1), 500) : 100
+  const requested = Number(
+    raw === undefined || raw === null || raw === "" ? "100" : raw
+  )
+  return Number.isFinite(requested)
+    ? Math.min(Math.max(Math.trunc(requested), 1), 500)
+    : 100
 }
 
 export interface SearchInput {
@@ -47,10 +51,16 @@ export function encodeSearchCursor(lastKey: string): string {
   return `${CURSOR_TAG}${base64UrlEncode(encoder.encode(lastKey))}`
 }
 
-function decodeSearchCursor(cursor: string): { startAfter: string } | { cursor: string } {
+function decodeSearchCursor(
+  cursor: string
+): { startAfter: string } | { cursor: string } {
   if (cursor.startsWith(CURSOR_TAG)) {
     try {
-      return { startAfter: decoder.decode(base64UrlDecode(cursor.slice(CURSOR_TAG.length))) }
+      return {
+        startAfter: decoder.decode(
+          base64UrlDecode(cursor.slice(CURSOR_TAG.length))
+        ),
+      }
     } catch {
       return { startAfter: "" }
     }
@@ -60,7 +70,8 @@ function decodeSearchCursor(cursor: string): { startAfter: string } | { cursor: 
 
 function matcher(query: string, match: SearchMatch): (key: string) => boolean {
   const needle = query.toLowerCase()
-  const fileName = (key: string) => key.slice(key.lastIndexOf("/") + 1).toLowerCase()
+  const fileName = (key: string) =>
+    key.slice(key.lastIndexOf("/") + 1).toLowerCase()
   if (match === "name") return (key) => fileName(key) === needle
   if (match === "filename") return (key) => fileName(key).includes(needle)
   return (key) => key.toLowerCase().includes(needle)
@@ -77,19 +88,29 @@ function toItem(object: R2Object): SearchItem {
   }
 }
 
-export async function searchObjects(env: Env, input: SearchInput): Promise<SearchResponse> {
+export async function searchObjects(
+  env: Env,
+  input: SearchInput
+): Promise<SearchResponse> {
   const query = input.query.trim()
-  if (!query || isInternalKey(input.prefix.replace(/\/+$/, ""))) return { items: [], hasMore: false }
+  if (!query || isInternalKey(input.prefix.replace(/\/+$/, "")))
+    return { items: [], hasMore: false }
   const matches = matcher(query, input.match)
   const items: SearchItem[] = []
 
-  let position = input.cursor ? decodeSearchCursor(input.cursor) : { startAfter: "" }
+  let position = input.cursor
+    ? decodeSearchCursor(input.cursor)
+    : { startAfter: "" }
   for (;;) {
     const listing = await env.BUCKET.list({
       prefix: input.prefix || undefined,
       limit: SCAN_PAGE,
       include: ["httpMetadata", "customMetadata"],
-      ...("cursor" in position ? { cursor: position.cursor } : position.startAfter ? { startAfter: position.startAfter } : {}),
+      ...("cursor" in position
+        ? { cursor: position.cursor }
+        : position.startAfter
+          ? { startAfter: position.startAfter }
+          : {}),
     })
     const objects = listing.objects
     for (let index = 0; index < objects.length; index++) {
@@ -98,7 +119,9 @@ export async function searchObjects(env: Env, input: SearchInput): Promise<Searc
       items.push(toItem(object))
       if (items.length >= input.limit) {
         const more = index < objects.length - 1 || listing.truncated
-        return more ? { items, hasMore: true, nextCursor: encodeSearchCursor(object.key) } : { items, hasMore: false }
+        return more
+          ? { items, hasMore: true, nextCursor: encodeSearchCursor(object.key) }
+          : { items, hasMore: false }
       }
     }
     if (!listing.truncated) return { items, hasMore: false }

@@ -33,12 +33,26 @@ import { AudioSlide } from "./AudioSlide"
 import { BottomToolbar, NavArrows, TopBar, type ChromeActions } from "./Chrome"
 import { OtherSlide, PdfSlide } from "./DocumentSlides"
 import { Filmstrip } from "./Filmstrip"
-import { coverImageRect, fitImageRect, frameStyle, interpolateFrame, intersect, isOnScreen, toRect, type FlightFrame } from "./flight"
+import {
+  coverImageRect,
+  fitImageRect,
+  frameStyle,
+  interpolateFrame,
+  intersect,
+  isOnScreen,
+  toRect,
+  type FlightFrame,
+} from "./flight"
 import { ImageSlide } from "./ImageSlide"
 import { InfoPanel } from "./InfoPanel"
 import { imageSources } from "./sources"
 import { TextSlide } from "./TextSlide"
-import type { ChromeInsets, SlideEvents, SlideHandle, SlideProps } from "./types"
+import type {
+  ChromeInsets,
+  SlideEvents,
+  SlideHandle,
+  SlideProps,
+} from "./types"
 import { VideoSlide } from "./VideoSlide"
 
 export interface LightboxRequest {
@@ -62,7 +76,12 @@ const GAP = 28
 const IDLE_MS = 2600
 const HISTORY_MARK = "davflareLightbox"
 const SPRING = { type: "spring", stiffness: 420, damping: 42, mass: 1 } as const
-const FLIGHT_SPRING = { type: "spring", stiffness: 380, damping: 36, mass: 1 } as const
+const FLIGHT_SPRING = {
+  type: "spring",
+  stiffness: 380,
+  damping: 36,
+  mass: 1,
+} as const
 
 /** Remembered for the session, like a viewer preference. */
 let infoRemembered = false
@@ -78,7 +97,9 @@ interface Flight {
   base: { width: number; height: number }
 }
 
-function slideFor(kind: ReturnType<typeof previewKind>): React.ComponentType<SlideProps> {
+function slideFor(
+  kind: ReturnType<typeof previewKind>
+): React.ComponentType<SlideProps> {
   switch (kind) {
     case "image":
       return ImageSlide
@@ -103,10 +124,20 @@ function isImmersive(item: ListItem | undefined): boolean {
 }
 
 /** The picture a tile shows for `key` (outside the viewer), with its corner radius. */
-function findOrigin(key: string, root: HTMLElement | null, hint?: HTMLElement | null): { element: HTMLElement; image: HTMLImageElement | null; radius: number } | null {
+function findOrigin(
+  key: string,
+  root: HTMLElement | null,
+  hint?: HTMLElement | null
+): {
+  element: HTMLElement
+  image: HTMLImageElement | null
+  radius: number
+} | null {
   let host: HTMLElement | null = hint && hint.isConnected ? hint : null
   if (!host) {
-    for (const candidate of document.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)) {
+    for (const candidate of document.querySelectorAll<HTMLElement>(
+      `[data-key="${CSS.escape(key)}"]`
+    )) {
       if (!root?.contains(candidate)) {
         host = candidate
         break
@@ -115,26 +146,45 @@ function findOrigin(key: string, root: HTMLElement | null, hint?: HTMLElement | 
   }
   if (!host) return null
   const image =
-    [...host.querySelectorAll<HTMLImageElement>("img:not([aria-hidden])")].find((img) => img.complete && img.naturalWidth > 0) ??
-    (host instanceof HTMLImageElement ? host : null)
+    [...host.querySelectorAll<HTMLImageElement>("img:not([aria-hidden])")].find(
+      (img) => img.complete && img.naturalWidth > 0
+    ) ?? (host instanceof HTMLImageElement ? host : null)
   let radius = 0
-  for (let node: HTMLElement | null = image ?? host; node && node !== host.parentElement; node = node.parentElement) {
-    radius = Math.max(radius, parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0)
+  for (
+    let node: HTMLElement | null = image ?? host;
+    node && node !== host.parentElement;
+    node = node.parentElement
+  ) {
+    radius = Math.max(
+      radius,
+      parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0
+    )
   }
   return { element: host, image, radius }
 }
 
 /** Popups that may take focus from the viewer: menus, dialogs on top of it, toasts. */
 function inOverlay(element: Element, root: HTMLElement): boolean {
-  const overlay = element.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-sonner-toaster]")
+  const overlay = element.closest(
+    "[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-sonner-toaster]"
+  )
   return overlay !== null && overlay !== root
 }
 
 function isEditable(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']"))
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      !!target.closest("input, textarea, select, [contenteditable='true']"))
+  )
 }
 
-export default function Lightbox({ request, open, onClose, onExited }: LightboxProps) {
+export default function Lightbox({
+  request,
+  open,
+  onClose,
+  onExited,
+}: LightboxProps) {
   const t = useT()
   const reducedMotion = useReducedMotion() ?? false
   const compact = useIsMobile()
@@ -159,7 +209,9 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
   const [zoomed, setZoomed] = React.useState(false)
   const [dragging, setDragging] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const [pendingLeave, setPendingLeave] = React.useState<(() => void) | null>(null)
+  const [pendingLeave, setPendingLeave] = React.useState<(() => void) | null>(
+    null
+  )
 
   const rootRef = React.useRef<HTMLDivElement>(null)
   const backdropRef = React.useRef<HTMLDivElement>(null)
@@ -187,11 +239,17 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
   /* —— Track (prev | current | next) ——————————————————————————————————————————————— */
 
   const offset = React.useRef(0)
-  const trackAnimation = React.useRef<{ stop: () => void; finish: () => void } | null>(null)
+  const trackAnimation = React.useRef<{
+    stop: () => void
+    finish: () => void
+  } | null>(null)
 
   const applyTrack = React.useCallback(() => {
     const track = trackRef.current
-    if (track) track.style.transform = offset.current ? `translate3d(${offset.current}px, 0, 0)` : ""
+    if (track)
+      track.style.transform = offset.current
+        ? `translate3d(${offset.current}px, 0, 0)`
+        : ""
   }, [])
 
   const animateTrack = React.useCallback(
@@ -236,7 +294,9 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
   const pendingOffset = React.useRef<number | null>(null)
   const commitIndex = React.useCallback((next: number, from: number) => {
     pendingOffset.current = from
-    setList((current) => (current.index === next ? current : { ...current, index: next }))
+    setList((current) =>
+      current.index === next ? current : { ...current, index: next }
+    )
     setZoomed(false)
   }, [])
 
@@ -264,7 +324,9 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         animateTrack(0)
         return
       }
-      guard(() => commitIndex(next, offset.current + direction * (size.width + GAP)))
+      guard(() =>
+        commitIndex(next, offset.current + direction * (size.width + GAP))
+      )
     },
     [animateTrack, commitIndex, guard]
   )
@@ -300,7 +362,8 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     guard(() => {
       const id = historyId.current
       // Our history entry is on top: going back closes (and keeps Back/Forward truthful).
-      if (id !== null && window.history.state?.[HISTORY_MARK] === id) window.history.back()
+      if (id !== null && window.history.state?.[HISTORY_MARK] === id)
+        window.history.back()
       else onCloseRef.current()
     })
   }, [guard])
@@ -309,10 +372,14 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
   React.useEffect(() => {
     if (historyId.current === null) {
       historyId.current = ++historySeq
-      window.history.pushState({ ...(window.history.state ?? {}), [HISTORY_MARK]: historyId.current }, "")
+      window.history.pushState(
+        { ...(window.history.state ?? {}), [HISTORY_MARK]: historyId.current },
+        ""
+      )
     }
     const onPop = () => {
-      if (window.history.state?.[HISTORY_MARK] !== historyId.current) onCloseRef.current()
+      if (window.history.state?.[HISTORY_MARK] !== historyId.current)
+        onCloseRef.current()
     }
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
@@ -320,26 +387,39 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
 
   // Going to another page (a link, the palette) closes the viewer; search changes on the same page
   // (the browser dropping `?preview=` after opening us) do not.
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
   const openedAt = React.useRef(pathname)
   React.useEffect(() => {
     if (pathname !== openedAt.current) onCloseRef.current()
   }, [pathname])
 
-  const runFlight = React.useCallback((spec: Flight, onFrame: (t: number) => void, done: () => void) => {
-    setFlight(spec)
-    const node = () => flightRef.current
-    const paint = (p: number) => {
-      const el = node()
-      if (!el) return
-      const style = frameStyle(interpolateFrame(spec.from, spec.to, p), spec.base)
-      el.style.transform = style.transform
-      el.style.clipPath = style.clipPath
-      onFrame(Math.min(1, Math.max(0, p)))
-    }
-    const controls = animate(0, 1, { ...FLIGHT_SPRING, restDelta: 0.001, onUpdate: paint, onComplete: done })
-    return () => controls.stop()
-  }, [])
+  const runFlight = React.useCallback(
+    (spec: Flight, onFrame: (t: number) => void, done: () => void) => {
+      setFlight(spec)
+      const node = () => flightRef.current
+      const paint = (p: number) => {
+        const el = node()
+        if (!el) return
+        const style = frameStyle(
+          interpolateFrame(spec.from, spec.to, p),
+          spec.base
+        )
+        el.style.transform = style.transform
+        el.style.clipPath = style.clipPath
+        onFrame(Math.min(1, Math.max(0, p)))
+      }
+      const controls = animate(0, 1, {
+        ...FLIGHT_SPRING,
+        restDelta: 0.001,
+        onUpdate: paint,
+        onComplete: done,
+      })
+      return () => controls.stop()
+    },
+    []
+  )
 
   // Enter: fly from the tile that was clicked, or fade in.
   React.useLayoutEffect(() => {
@@ -348,7 +428,9 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     if (!stageNode || !backdrop) return
     const stageRect = toRect(stageNode.getBoundingClientRect())
     const first = latest.current.list.items[latest.current.list.index]!
-    const origin = isImmersive(first) ? findOrigin(first.key, rootRef.current, request.origin) : null
+    const origin = isImmersive(first)
+      ? findOrigin(first.key, rootRef.current, request.origin)
+      : null
     const thumbnail = first.etag ? imageSources(first).grid : null
     const src = origin?.image?.currentSrc || null
     let restore: (() => void) | null = null
@@ -368,7 +450,11 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
       stop = runFlight(
         {
           src,
-          from: { image: coverImageRect(tile, aspect), clip: tile, radius: origin.radius },
+          from: {
+            image: coverImageRect(tile, aspect),
+            clip: tile,
+            radius: origin.radius,
+          },
           to: { image: target, clip: target, radius: 0 },
           base: { width: target.width, height: target.height },
         },
@@ -386,11 +472,19 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     } else {
       const controls = animate(
         stageNode,
-        reducedMotion ? { opacity: [0, 1] } : { opacity: [0, 1], scale: [0.97, 1] },
+        reducedMotion
+          ? { opacity: [0, 1] }
+          : { opacity: [0, 1], scale: [0.97, 1] },
         { duration: reducedMotion ? 0.12 : 0.24, ease: [0.23, 1, 0.32, 1] }
       )
-      const fade = animate(backdrop, { opacity: [0, 1] }, { duration: reducedMotion ? 0.12 : 0.2 })
-      void controls.finished.then(() => setPhase((current) => (current === "entering" ? "open" : current)))
+      const fade = animate(
+        backdrop,
+        { opacity: [0, 1] },
+        { duration: reducedMotion ? 0.12 : 0.2 }
+      )
+      void controls.finished.then(() =>
+        setPhase((current) => (current === "entering" ? "open" : current))
+      )
       stop = () => {
         controls.stop()
         fade.stop()
@@ -417,19 +511,33 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     const stageNode = stageRef.current
     const finish = () => {
       const id = historyId.current
-      if (id !== null && window.history.state?.[HISTORY_MARK] === id) window.history.back()
+      if (id !== null && window.history.state?.[HISTORY_MARK] === id)
+        window.history.back()
       onExitedRef.current()
     }
     if (!backdrop || !stageNode) return finish()
     const current = latest.current.list.items[latest.current.list.index]
-    const picture = current && isImmersive(current) ? handle.current?.flight?.() : null
-    let origin = current && picture ? findOrigin(current.key, rootRef.current) : null
+    const picture =
+      current && isImmersive(current) ? handle.current?.flight?.() : null
+    let origin =
+      current && picture ? findOrigin(current.key, rootRef.current) : null
     if (origin) {
       const box = origin.element.getBoundingClientRect()
-      if (!isOnScreen(toRect(box), { width: window.innerWidth, height: window.innerHeight })) {
+      if (
+        !isOnScreen(toRect(box), {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        })
+      ) {
         origin.element.scrollIntoView({ block: "nearest" })
         const again = toRect(origin.element.getBoundingClientRect())
-        if (!isOnScreen(again, { width: window.innerWidth, height: window.innerHeight })) origin = null
+        if (
+          !isOnScreen(again, {
+            width: window.innerWidth,
+            height: window.innerHeight,
+          })
+        )
+          origin = null
       }
     }
     const tileImage = origin?.image
@@ -444,8 +552,16 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
       runFlight(
         {
           src: picture.src,
-          from: { image: imageRect, clip: intersect(imageRect, stageRect) ?? imageRect, radius: 0 },
-          to: { image: coverImageRect(tile, picture.aspect), clip: tile, radius: origin.radius },
+          from: {
+            image: imageRect,
+            clip: intersect(imageRect, stageRect) ?? imageRect,
+            radius: 0,
+          },
+          to: {
+            image: coverImageRect(tile, picture.aspect),
+            clip: tile,
+            radius: origin.radius,
+          },
           // A zoomed photo can be many screens large: size the element at fit, scale it up instead.
           base: fitImageRect(stageRect, picture.aspect),
         },
@@ -460,8 +576,17 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
       return
     }
     const reduce = latest.current.reducedMotion
-    void animate(rootRef.current!, { opacity: [1, 0] }, { duration: reduce ? 0.1 : 0.18, ease: "easeOut" }).finished.then(finish)
-    if (!reduce) animate(stageNode, { scale: [1, 0.96] }, { duration: 0.18, ease: "easeOut" })
+    void animate(
+      rootRef.current!,
+      { opacity: [1, 0] },
+      { duration: reduce ? 0.1 : 0.18, ease: "easeOut" }
+    ).finished.then(finish)
+    if (!reduce)
+      animate(
+        stageNode,
+        { scale: [1, 0.96] },
+        { duration: 0.18, ease: "easeOut" }
+      )
   }, [open, runFlight])
 
   /* —— Keep the list true to the folder (renamed, moved, trashed) ———————————————————————— */
@@ -472,8 +597,13 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         if (event.type !== "updated" || event.action.type !== "success") return
         const [scope, folder] = event.query.queryKey as [unknown, unknown]
         if (scope !== "folder" || typeof folder !== "string") return
-        const data = event.query.state.data as InfiniteData<ListResponse, unknown> | undefined
-        if (!data?.pages.length || data.pages[data.pages.length - 1]!.nextCursor) return
+        const data = event.query.state.data as
+          InfiniteData<ListResponse, unknown> | undefined
+        if (
+          !data?.pages.length ||
+          data.pages[data.pages.length - 1]!.nextCursor
+        )
+          return
         const listed = data.pages.flatMap((page) => page.items)
         const byKey = new Map(listed.map((entry) => [entry.key, entry]))
         setList((current) => {
@@ -484,7 +614,11 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
           /** A renamed file: the one new name with the same content (identical copies stay ambiguous). */
           const renamed = (entry: ListItem) => {
             const candidates = listed.filter(
-              (other) => !other.isDir && other.etag === entry.etag && !known.has(other.key) && !claimed.has(other.key)
+              (other) =>
+                !other.isDir &&
+                other.etag === entry.etag &&
+                !known.has(other.key) &&
+                !claimed.has(other.key)
             )
             if (candidates.length !== 1) return undefined
             claimed.add(candidates[0]!.key)
@@ -496,18 +630,27 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
               next.push(entry)
               continue
             }
-            const replacement = byKey.get(entry.key) ?? (entry.etag ? renamed(entry) : undefined)
+            const replacement =
+              byKey.get(entry.key) ?? (entry.etag ? renamed(entry) : undefined)
             if (!replacement) {
               changed = true
               continue
             }
-            const updated = replacement.etag === entry.etag && replacement.key === entry.key && replacement.size === entry.size ? entry : { ...entry, ...replacement }
+            const updated =
+              replacement.etag === entry.etag &&
+              replacement.key === entry.key &&
+              replacement.size === entry.size
+                ? entry
+                : { ...entry, ...replacement }
             if (updated !== entry) changed = true
             next.push(updated)
           }
           if (!changed) return current
           const kept = next.findIndex((entry) => entry.key === currentKey)
-          return { items: next, index: kept >= 0 ? kept : Math.min(current.index, next.length - 1) }
+          return {
+            items: next,
+            index: kept >= 0 ? kept : Math.min(current.index, next.length - 1),
+          }
         })
       }),
     [queryClient]
@@ -522,7 +665,8 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
   const immersive = isImmersive(item)
   const lastActivity = React.useRef(0)
   const overChrome = React.useRef(false)
-  const autoHide = hoverDevice && immersive && phase === "open" && !menuOpen && !pendingLeave
+  const autoHide =
+    hoverDevice && immersive && phase === "open" && !menuOpen && !pendingLeave
 
   /** Pointer or keyboard activity: the chrome comes back and the idle clock restarts. */
   const wake = React.useCallback(() => {
@@ -534,7 +678,8 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     let timer: ReturnType<typeof setTimeout>
     const tick = () => {
       const idle = performance.now() - lastActivity.current
-      if (overChrome.current || idle < IDLE_MS) timer = setTimeout(tick, Math.max(200, IDLE_MS - idle))
+      if (overChrome.current || idle < IDLE_MS)
+        timer = setTimeout(tick, Math.max(200, IDLE_MS - idle))
       else setChromeShown(false)
     }
     lastActivity.current = Math.max(lastActivity.current, performance.now())
@@ -542,7 +687,10 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     return () => clearTimeout(timer)
   }, [autoHide, chromeShown])
 
-  const chromeVisible = phase === "open" && !dragging && (immersive ? chromeShown && !(zoomed && !hoverDevice) : true)
+  const chromeVisible =
+    phase === "open" &&
+    !dragging &&
+    (immersive ? chromeShown && !(zoomed && !hoverDevice) : true)
 
   /* —— Slide events ————————————————————————————————————————————————————————————————— */
 
@@ -556,14 +704,18 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
           return
         }
         const { list: now } = latest.current
-        const atEdge = (dx > 0 && now.index === 0) || (dx < 0 && now.index === now.items.length - 1)
+        const atEdge =
+          (dx > 0 && now.index === 0) ||
+          (dx < 0 && now.index === now.items.length - 1)
         offset.current = atEdge ? dx * 0.3 : dx
         applyTrack()
       },
       onSwipe: (direction) => navigate(direction),
       onDismissProgress: (progress) => {
         const backdrop = backdropRef.current
-        if (backdrop) backdrop.style.opacity = progress === null ? "" : String(1 - progress * 0.9)
+        if (backdrop)
+          backdrop.style.opacity =
+            progress === null ? "" : String(1 - progress * 0.9)
         setDragging(progress !== null)
       },
       onDismiss: () => close(),
@@ -610,7 +762,13 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
       onClose: close,
       onInfo: () => setInfoOpen((value) => !value),
       onShare: () => openShareDialog(item),
-      onDownload: () => downloadFile({ key: item.key, name: item.name, size: item.size, contentType: item.contentType }),
+      onDownload: () =>
+        downloadFile({
+          key: item.key,
+          name: item.name,
+          size: item.size,
+          contentType: item.contentType,
+        }),
       onDelete: () => {
         const target = item
         void trashItems([target]).then((ok) => {
@@ -622,14 +780,11 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     [close, item, remove]
   )
 
-  const showInFolder = React.useCallback(
-    (target: ListItem) => {
-      // Leave our history entry in place: the folder navigation pushes after it.
-      onCloseRef.current()
-      goToFolder({ folder: parentKey(target.key), reveal: target.key })
-    },
-    []
-  )
+  const showInFolder = React.useCallback((target: ListItem) => {
+    // Leave our history entry in place: the folder navigation pushes after it.
+    onCloseRef.current()
+    goToFolder({ folder: parentKey(target.key), reveal: target.key })
+  }, [])
 
   React.useEffect(() => {
     infoRemembered = infoOpen
@@ -666,7 +821,12 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
           close()
           break
         case " ":
-          if ((event.target as HTMLElement | null)?.closest?.("button, a, [role='option']")) handled = false
+          if (
+            (event.target as HTMLElement | null)?.closest?.(
+              "button, a, [role='option']"
+            )
+          )
+            handled = false
           else if (!handle.current?.togglePlay?.()) close()
           break
         case "+":
@@ -712,7 +872,8 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
     root?.focus({ preventScroll: true })
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as Element | null
-      if (!root || !target || root.contains(target) || inOverlay(target, root)) return
+      if (!root || !target || root.contains(target) || inOverlay(target, root))
+        return
       root.focus({ preventScroll: true })
     }
     document.addEventListener("focusin", onFocusIn)
@@ -737,10 +898,18 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
   /* —— Render ————————————————————————————————————————————————————————————————————— */
 
   const showFilmstrip = items.length > 1 && !(compact && infoOpen)
-  const insets: ChromeInsets = { top: topSize.height, bottom: compact && infoOpen ? 0 : bottomSize.height }
+  const insets: ChromeInsets = {
+    top: topSize.height,
+    bottom: compact && infoOpen ? 0 : bottomSize.height,
+  }
   const slideWidth = stage.width
   const slides: number[] = []
-  for (let i = Math.max(0, index - 1); i <= Math.min(items.length - 1, index + 1); i++) slides.push(i)
+  for (
+    let i = Math.max(0, index - 1);
+    i <= Math.min(items.length - 1, index + 1);
+    i++
+  )
+    slides.push(i)
 
   return createPortal(
     <div
@@ -758,13 +927,18 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         // Keep Tab inside the viewer.
         const root = rootRef.current
         if (!root) return
-        const focusable = [...root.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], textarea, input, [tabindex='0']")].filter(
-          (node) => node.offsetParent !== null
-        )
+        const focusable = [
+          ...root.querySelectorAll<HTMLElement>(
+            "button:not([disabled]), a[href], textarea, input, [tabindex='0']"
+          ),
+        ].filter((node) => node.offsetParent !== null)
         if (focusable.length === 0) return
         const first = focusable[0]!
         const last = focusable[focusable.length - 1]!
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === root)) {
+        if (
+          event.shiftKey &&
+          (document.activeElement === first || document.activeElement === root)
+        ) {
           event.preventDefault()
           last.focus()
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -780,7 +954,11 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         ref={setStage}
         className={cn(
           "relative min-h-0 min-w-0 flex-1 overflow-hidden",
-          immersive && hoverDevice && !chromeVisible && phase === "open" && "cursor-none",
+          immersive &&
+            hoverDevice &&
+            !chromeVisible &&
+            phase === "open" &&
+            "cursor-none",
           zoomed && hoverDevice && "cursor-grab active:cursor-grabbing"
         )}
       >
@@ -793,7 +971,10 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
                   <div
                     key={entry.key}
                     className="absolute inset-y-0"
-                    style={{ left: (i - index) * (slideWidth + GAP), width: slideWidth }}
+                    style={{
+                      left: (i - index) * (slideWidth + GAP),
+                      width: slideWidth,
+                    }}
                   >
                     <Slide
                       item={entry}
@@ -827,10 +1008,19 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
             className={cn(
               "absolute inset-x-0 top-0",
               chromeVisible && "pointer-events-auto",
-              immersive ? "bg-gradient-to-b from-black/55 via-black/25 to-transparent" : ""
+              immersive
+                ? "bg-gradient-to-b from-black/55 via-black/25 to-transparent"
+                : ""
             )}
           >
-            <TopBar item={item} index={index} total={items.length} compact={compact} infoOpen={infoOpen} actions={actions} />
+            <TopBar
+              item={item}
+              index={index}
+              total={items.length}
+              compact={compact}
+              infoOpen={infoOpen}
+              actions={actions}
+            />
           </div>
 
           {hoverDevice && !compact && chromeVisible ? (
@@ -850,17 +1040,27 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
             className={cn(
               "absolute inset-x-0 bottom-0",
               chromeVisible && "pointer-events-auto",
-              immersive ? "bg-gradient-to-t from-black/55 via-black/20 to-transparent" : ""
+              immersive
+                ? "bg-gradient-to-t from-black/55 via-black/20 to-transparent"
+                : ""
             )}
           >
             {showFilmstrip ? (
               <div className={cn("pt-6", compact ? "pb-1" : "pb-4")}>
-                <Filmstrip items={items} index={index} onSelect={jumpTo} compact={compact} reducedMotion={reducedMotion} />
+                <Filmstrip
+                  items={items}
+                  index={index}
+                  onSelect={jumpTo}
+                  compact={compact}
+                  reducedMotion={reducedMotion}
+                />
               </div>
             ) : (
               <div className={compact ? "h-2" : "h-4"} />
             )}
-            {compact && !infoOpen ? <BottomToolbar infoOpen={infoOpen} actions={actions} /> : null}
+            {compact && !infoOpen ? (
+              <BottomToolbar infoOpen={infoOpen} actions={actions} />
+            ) : null}
           </div>
         </div>
 
@@ -868,11 +1068,12 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
           ref={hudRef}
           aria-hidden
           data-visible="false"
-          className="dark numeric pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background/70 px-3.5 py-1.5 text-sm font-semibold text-foreground opacity-0 shadow-float backdrop-blur-md transition-opacity duration-200 data-[visible=true]:opacity-100"
+          className="dark pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background/70 px-3.5 py-1.5 numeric text-sm font-semibold text-foreground opacity-0 shadow-float backdrop-blur-md transition-opacity duration-200 data-[visible=true]:opacity-100"
         />
 
         <p className="sr-only" aria-live="polite">
-          {t("media.position", { index: index + 1, total: items.length })} · {item.name}
+          {t("media.position", { index: index + 1, total: items.length })} ·{" "}
+          {item.name}
         </p>
       </div>
 
@@ -880,17 +1081,40 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
         {infoOpen && phase !== "leaving" ? (
           <motion.aside
             key="info"
-            initial={reducedMotion ? { opacity: 0 } : compact ? { y: "100%" } : { x: "100%" }}
+            initial={
+              reducedMotion
+                ? { opacity: 0 }
+                : compact
+                  ? { y: "100%" }
+                  : { x: "100%" }
+            }
             animate={{ x: 0, y: 0, opacity: 1 }}
-            exit={reducedMotion ? { opacity: 0 } : compact ? { y: "100%" } : { x: "100%" }}
+            exit={
+              reducedMotion
+                ? { opacity: 0 }
+                : compact
+                  ? { y: "100%" }
+                  : { x: "100%" }
+            }
             transition={{ type: "spring", stiffness: 420, damping: 42 }}
             className={cn(
               "relative z-10 shrink-0 overflow-hidden shadow-panel",
-              compact ? "h-[52%] rounded-t-4xl" : "w-[22rem] border-l border-border"
+              compact
+                ? "h-[52%] rounded-t-4xl"
+                : "w-[22rem] border-l border-border"
             )}
           >
-            {compact ? <span aria-hidden className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-muted-foreground/30" /> : null}
-            <InfoPanel item={item} onClose={() => setInfoOpen(false)} onShowInFolder={showInFolder} />
+            {compact ? (
+              <span
+                aria-hidden
+                className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-muted-foreground/30"
+              />
+            ) : null}
+            <InfoPanel
+              item={item}
+              onClose={() => setInfoOpen(false)}
+              onShowInFolder={showInFolder}
+            />
           </motion.aside>
         ) : null}
       </AnimatePresence>
@@ -900,17 +1124,31 @@ export default function Lightbox({ request, open, onClose, onExited }: LightboxP
           ref={flightRef}
           aria-hidden
           className="pointer-events-none fixed top-0 left-0 z-10 origin-top-left overflow-hidden will-change-transform"
-          style={{ width: flight.base.width, height: flight.base.height, ...frameStyle(flight.from, flight.base) }}
+          style={{
+            width: flight.base.width,
+            height: flight.base.height,
+            ...frameStyle(flight.from, flight.base),
+          }}
         >
-          <img src={flight.src} alt="" draggable={false} className="size-full object-cover" />
+          <img
+            src={flight.src}
+            alt=""
+            draggable={false}
+            className="size-full object-cover"
+          />
         </div>
       ) : null}
 
-      <AlertDialog open={pendingLeave !== null} onOpenChange={(next) => (next ? undefined : setPendingLeave(null))}>
+      <AlertDialog
+        open={pendingLeave !== null}
+        onOpenChange={(next) => (next ? undefined : setPendingLeave(null))}
+      >
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>{t("media.discardTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("media.discardDescription", { name: item.name })}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {t("media.discardDescription", { name: item.name })}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("media.keepEditing")}</AlertDialogCancel>

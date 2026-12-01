@@ -5,15 +5,23 @@ import { getApiConfig } from "@/lib/api"
 /* —— Visibility: one shared IntersectionObserver per root margin ——————————————————————— */
 
 type Visibility = (visible: boolean) => void
-const observers = new Map<string, { observer: IntersectionObserver; callbacks: Map<Element, Visibility> }>()
+const observers = new Map<
+  string,
+  { observer: IntersectionObserver; callbacks: Map<Element, Visibility> }
+>()
 
-function observe(element: Element, rootMargin: string, callback: Visibility): () => void {
+function observe(
+  element: Element,
+  rootMargin: string,
+  callback: Visibility
+): () => void {
   let shared = observers.get(rootMargin)
   if (!shared) {
     const callbacks = new Map<Element, Visibility>()
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) callbacks.get(entry.target)?.(entry.isIntersecting)
+        for (const entry of entries)
+          callbacks.get(entry.target)?.(entry.isIntersecting)
       },
       { rootMargin }
     )
@@ -30,7 +38,9 @@ function observe(element: Element, rootMargin: string, callback: Visibility): ()
 }
 
 /** Whether the element is within `rootMargin` of the viewport (always true without IntersectionObserver). */
-export function useInView<T extends Element>(rootMargin = "400px"): [React.RefCallback<T>, boolean] {
+export function useInView<T extends Element>(
+  rootMargin = "400px"
+): [React.RefCallback<T>, boolean] {
   const supported = typeof IntersectionObserver !== "undefined"
   const [visible, setVisible] = React.useState(!supported)
   const cleanup = React.useRef<(() => void) | null>(null)
@@ -38,7 +48,8 @@ export function useInView<T extends Element>(rootMargin = "400px"): [React.RefCa
     (element: T | null) => {
       cleanup.current?.()
       cleanup.current = null
-      if (element && supported) cleanup.current = observe(element, rootMargin, setVisible)
+      if (element && supported)
+        cleanup.current = observe(element, rootMargin, setVisible)
     },
     [rootMargin, supported]
   )
@@ -47,13 +58,18 @@ export function useInView<T extends Element>(rootMargin = "400px"): [React.RefCa
 
 /* —— Offset of a virtualised list inside the app scroll container ————————————————————— */
 
-export function useScrollMargin(element: HTMLElement | null, scroller: HTMLElement | null): number {
+export function useScrollMargin(
+  element: HTMLElement | null,
+  scroller: HTMLElement | null
+): number {
   const [margin, setMargin] = React.useState(0)
   React.useLayoutEffect(() => {
     if (!element || !scroller) return
     const measure = () => {
       const next = Math.round(
-        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+        element.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop
       )
       setMargin((previous) => (previous === next ? previous : next))
     }
@@ -81,8 +97,16 @@ export function useMediaSrc(url: string | null): string | null {
     if (!embed || !url) return
     const controller = new AbortController()
     let created: string | null = null
-    fetch(url, { headers: getApiConfig().headers(), credentials: "omit", signal: controller.signal })
-      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
+    fetch(url, {
+      headers: getApiConfig().headers(),
+      credentials: "omit",
+      signal: controller.signal,
+    })
+      .then((response) =>
+        response.ok
+          ? response.blob()
+          : Promise.reject(new Error(String(response.status)))
+      )
       .then((blob) => {
         created = URL.createObjectURL(blob)
         setObjectUrl(created)
@@ -102,7 +126,8 @@ export function useMediaSrc(url: string | null): string | null {
 export function useMediaQuery(query: string): boolean {
   const subscribe = React.useCallback(
     (onChange: () => void) => {
-      if (typeof window === "undefined" || !window.matchMedia) return () => undefined
+      if (typeof window === "undefined" || !window.matchMedia)
+        return () => undefined
       const list = window.matchMedia(query)
       list.addEventListener("change", onChange)
       return () => list.removeEventListener("change", onChange)
@@ -111,7 +136,10 @@ export function useMediaQuery(query: string): boolean {
   )
   return React.useSyncExternalStore(
     subscribe,
-    () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false),
+    () =>
+      typeof window !== "undefined" && window.matchMedia
+        ? window.matchMedia(query).matches
+        : false,
     () => false
   )
 }

@@ -51,10 +51,14 @@ export function PageHeader({
 
   React.useEffect(() => {
     const heading = headingRef.current
-    if (!heading || !scroller || typeof IntersectionObserver === "undefined") return
-    const observer = new IntersectionObserver(([entry]) => setCollapsed(!entry.isIntersecting), {
-      root: scroller,
-    })
+    if (!heading || !scroller || typeof IntersectionObserver === "undefined")
+      return
+    const observer = new IntersectionObserver(
+      ([entry]) => setCollapsed(!entry.isIntersecting),
+      {
+        root: scroller,
+      }
+    )
     observer.observe(heading)
     return () => observer.disconnect()
   }, [scroller])
@@ -85,7 +89,9 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      ) : null}
     </header>
   )
 }
@@ -111,7 +117,10 @@ export function PlaceholderPage({
       <PageHeader title={title} description={description} />
       <Empty className="min-h-[22rem] rounded-4xl border border-dashed bg-surface/60">
         <EmptyHeader>
-          <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-brand-soft text-brand-strong">
+          <EmptyMedia
+            variant="icon"
+            className="size-12 rounded-2xl bg-brand-soft text-brand-strong"
+          >
             <Icon className="size-6" />
           </EmptyMedia>
           <EmptyTitle>{t("common.comingSoon")}</EmptyTitle>

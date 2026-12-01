@@ -5,7 +5,10 @@ import { unquoteEtag } from "@shared/api/thumbs"
 import { createDialogStore } from "@/lib/dialog-store"
 
 import { LightboxBoundary } from "./components/LightboxBoundary"
-import { PhotoGrid as PhotoGridView, type PhotoGridProps } from "./components/PhotoGrid"
+import {
+  PhotoGrid as PhotoGridView,
+  type PhotoGridProps,
+} from "./components/PhotoGrid"
 import { isThumbnailable } from "./lib/kinds"
 import { enqueueLocalThumbnail } from "./lib/queue"
 
@@ -15,7 +18,10 @@ import { enqueueLocalThumbnail } from "./lib/queue"
  */
 
 export { useMediaSrc } from "./lib/hooks"
-export { FileThumbnail, type FileThumbnailProps } from "./components/FileThumbnail"
+export {
+  FileThumbnail,
+  type FileThumbnailProps,
+} from "./components/FileThumbnail"
 export type { PhotoGridProps } from "./components/PhotoGrid"
 
 export interface PreviewRequest {
@@ -53,7 +59,8 @@ export function closePreview(): void {
  */
 export function PhotoGrid(props: PhotoGridProps): React.ReactNode {
   return React.createElement(PhotoGridView, {
-    onOpen: (item, origin, items) => openPreview({ item, items, folder: props.folder, origin }),
+    onOpen: (item, origin, items) =>
+      openPreview({ item, items, folder: props.folder, origin }),
     ...props,
   })
 }
@@ -72,7 +79,10 @@ export interface UploadedFile {
  * (`PUT /api/thumbs/:etag/:size`, `POST /api/photos/meta`), so no device ever downloads the original
  * just to build a thumbnail. Never throws; the queue throttles the expensive decoding.
  */
-export async function handleUploadedFile(file: File, uploaded: UploadedFile): Promise<void> {
+export async function handleUploadedFile(
+  file: File,
+  uploaded: UploadedFile
+): Promise<void> {
   try {
     const item = { name: uploaded.key, contentType: file.type }
     if (!isThumbnailable(item) || !uploaded.etag) return
@@ -99,12 +109,23 @@ export function MediaHost(): React.ReactNode {
 
   // Fetch the viewer's code once the app is idle, so the first open is instant.
   React.useEffect(() => {
-    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback
+    const idle = (
+      globalThis as {
+        requestIdleCallback?: (
+          cb: () => void,
+          options?: { timeout: number }
+        ) => number
+      }
+    ).requestIdleCallback
     // A failed prefetch is reported by Vite (`vite:preloadError`); opening it handles the error.
     const prefetch = () => void loadLightbox().catch(() => undefined)
-    const handle = idle ? idle(prefetch, { timeout: 2500 }) : window.setTimeout(prefetch, 2000)
+    const handle = idle
+      ? idle(prefetch, { timeout: 2500 })
+      : window.setTimeout(prefetch, 2000)
     return () => {
-      const cancel = (globalThis as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback
+      const cancel = (
+        globalThis as { cancelIdleCallback?: (id: number) => void }
+      ).cancelIdleCallback
       if (idle && cancel) cancel(handle)
       else window.clearTimeout(handle)
     }

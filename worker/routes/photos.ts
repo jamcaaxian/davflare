@@ -12,7 +12,12 @@ import {
 } from "@shared/api/photos"
 import { isThumbEtag, unquoteEtag } from "@shared/api/thumbs"
 import { joinKey, normalizeFolderPrefix, normalizeKey } from "@shared/paths"
-import { assertWithinRoot, principalRoot, requireScope, requireWritable } from "../core/auth"
+import {
+  assertWithinRoot,
+  principalRoot,
+  requireScope,
+  requireWritable,
+} from "../core/auth"
 import { badRequest, expectKey, json } from "../core/http"
 import { isRecord, parseIntParam, readJson } from "../core/validate"
 import { createRouter } from "../hono"
@@ -29,11 +34,16 @@ photosRoutes.get("/", async (c) => {
   const rawPrefix = url.searchParams.get("prefix")
   const root = principalRoot(principal)
   // A confined token walks its own root by default.
-  const prefix = rawPrefix ? expectKey(normalizeFolderPrefix(rawPrefix)) : root ? `${root}/` : ""
+  const prefix = rawPrefix
+    ? expectKey(normalizeFolderPrefix(rawPrefix))
+    : root
+      ? `${root}/`
+      : ""
   assertWithinRoot(principal, prefix.replace(/\/$/, ""))
 
   const limit = parseIntParam(url.searchParams.get("limit"), 1, PHOTOS_PAGE_MAX)
-  if (limit === undefined) throw badRequest(`limit 需为 1-${PHOTOS_PAGE_MAX} 的整数`)
+  if (limit === undefined)
+    throw badRequest(`limit 需为 1-${PHOTOS_PAGE_MAX} 的整数`)
 
   const body: PhotosResponse = await scanMedia(c.env.BUCKET, prefix, {
     cursor: url.searchParams.get("cursor"),
@@ -47,7 +57,12 @@ photosRoutes.get("/", async (c) => {
 const MAX_TEXT = 200
 
 function finite(value: unknown, min: number, max: number): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : undefined
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max
+    ? value
+    : undefined
 }
 
 function text(value: unknown): string | undefined {
@@ -59,7 +74,12 @@ function text(value: unknown): string | undefined {
 /** ISO 8601 date-time, with or without an offset (floating local time). */
 function isoDate(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 40) return undefined
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/.test(value)) return undefined
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/.test(
+      value
+    )
+  )
+    return undefined
   return Number.isNaN(new Date(value).getTime()) ? undefined : value
 }
 
@@ -103,7 +123,11 @@ photosRoutes.post("/meta", async (c) => {
   requireWritable(principal)
 
   const body = await readJson(c.req.raw, 2 * 1024 * 1024)
-  if (!isRecord(body) || typeof body.dir !== "string" || !isRecord(body.entries)) {
+  if (
+    !isRecord(body) ||
+    typeof body.dir !== "string" ||
+    !isRecord(body.entries)
+  ) {
     throw badRequest("Expected { dir, entries }")
   }
   const dir = body.dir === "" ? "" : expectKey(normalizeKey(body.dir))
@@ -111,7 +135,10 @@ photosRoutes.post("/meta", async (c) => {
 
   const names = Object.keys(body.entries)
   if (names.length > PHOTO_META_MAX_ENTRIES) {
-    throw badRequest(`At most ${PHOTO_META_MAX_ENTRIES} entries per request`, "too_many_entries")
+    throw badRequest(
+      `At most ${PHOTO_META_MAX_ENTRIES} entries per request`,
+      "too_many_entries"
+    )
   }
   const entries: Record<string, PhotoMetaEntry> = {}
   for (const name of names) {
@@ -122,6 +149,8 @@ photosRoutes.post("/meta", async (c) => {
     if (entry) entries[name] = entry
   }
 
-  const response: PhotoMetaResponse = { updated: await mergePhotoIndex(c.env.BUCKET, dir, entries) }
+  const response: PhotoMetaResponse = {
+    updated: await mergePhotoIndex(c.env.BUCKET, dir, entries),
+  }
   return json(response)
 })

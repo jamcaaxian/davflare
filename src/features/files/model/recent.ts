@@ -31,9 +31,13 @@ export function groupRecent(
   now = Date.now()
 ): Array<{ bucket: RecentBucket; entries: RecentEntry[] }> {
   const order: RecentBucket[] = ["today", "yesterday", "thisWeek", "earlier"]
-  const groups = new Map<RecentBucket, RecentEntry[]>(order.map((bucket) => [bucket, []]))
+  const groups = new Map<RecentBucket, RecentEntry[]>(
+    order.map((bucket) => [bucket, []])
+  )
   for (const entry of [...entries].sort((a, b) => b.openedAt - a.openedAt)) {
     groups.get(recentBucket(entry.openedAt, now))!.push(entry)
   }
-  return order.filter((bucket) => groups.get(bucket)!.length > 0).map((bucket) => ({ bucket, entries: groups.get(bucket)! }))
+  return order
+    .filter((bucket) => groups.get(bucket)!.length > 0)
+    .map((bucket) => ({ bucket, entries: groups.get(bucket)! }))
 }

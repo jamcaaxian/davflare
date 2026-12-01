@@ -41,7 +41,10 @@ const NO_STORE_HEADERS = {
 export function collectJson(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...NO_STORE_HEADERS },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...NO_STORE_HEADERS,
+    },
   })
 }
 
@@ -51,7 +54,9 @@ export function collectError(code: CollectErrorCode, status: number): Response {
 
 const JSON_BODY_MAX = 16 * 1024
 
-async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
+async function readJsonBody(
+  request: Request
+): Promise<Record<string, unknown> | null> {
   const length = Number(request.headers.get("Content-Length") || "0")
   if (length > JSON_BODY_MAX) return null
   let text: string
@@ -63,7 +68,9 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   if (text.length > JSON_BODY_MAX) return null
   try {
     const parsed: unknown = JSON.parse(text)
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null
   } catch {
     return null
   }
@@ -79,13 +86,19 @@ function statusError(record: CollectRecord, now: number): Response | null {
 type LimitCheck = CollectErrorCode | null
 
 /** At create: completed + in-flight + this declared size. */
-function checkCreateLimits(record: CollectRecord, size: number, now: number): LimitCheck {
+function checkCreateLimits(
+  record: CollectRecord,
+  size: number,
+  now: number
+): LimitCheck {
   if (size > record.limits.maxFileBytes) return "file_too_large"
   const live = livePending(record, now)
   if (live.length >= COLLECT_MAX_PENDING) return "too_many_pending"
-  if (record.usage.files + live.length + 1 > record.limits.maxFiles) return "too_many_files"
+  if (record.usage.files + live.length + 1 > record.limits.maxFiles)
+    return "too_many_files"
   const pendingBytes = live.reduce((sum, entry) => sum + entry.size, 0)
-  if (record.usage.bytes + pendingBytes + size > record.limits.maxTotalBytes) return "quota_exceeded"
+  if (record.usage.bytes + pendingBytes + size > record.limits.maxTotalBytes)
+    return "quota_exceeded"
   return null
 }
 
@@ -93,11 +106,19 @@ function limitStatus(code: CollectErrorCode): number {
   return code === "too_many_pending" ? 429 : 413
 }
 
-async function abortStale(bucket: R2Bucket, stale: Array<[string, string]>): Promise<void> {
-  for (const [uploadId, staging] of stale) await abortCollectUpload(bucket, staging, uploadId)
+async function abortStale(
+  bucket: R2Bucket,
+  stale: Array<[string, string]>
+): Promise<void> {
+  for (const [uploadId, staging] of stale)
+    await abortCollectUpload(bucket, staging, uploadId)
 }
 
-async function dropPending(bucket: R2Bucket, token: string, uploadId: string): Promise<void> {
+async function dropPending(
+  bucket: R2Bucket,
+  token: string,
+  uploadId: string
+): Promise<void> {
   await mutateCollect(bucket, token, (fresh) => {
     if (!hasOwn(fresh.pending, uploadId)) return { write: false, result: null }
     delete fresh.pending[uploadId]
@@ -114,7 +135,8 @@ export async function handleCollectCreate(
   const body = await readJsonBody(request)
   if (!body) return collectError("bad_request", 400)
   const size = Number(body.size)
-  if (!Number.isSafeInteger(size) || size < 0) return collectError("bad_request", 400)
+  if (!Number.isSafeInteger(size) || size < 0)
+    return collectError("bad_request", 400)
   if (size === 0) return collectError("empty_file", 400)
   const contentType = safeCollectContentType(body.type)
 
@@ -127,10 +149,13 @@ export async function handleCollectCreate(
   if (blocked) return blocked
   const limit = checkCreateLimits(record, size, now)
   if (limit) return collectError(limit, limitStatus(limit))
-  if (!(await collectFolderExists(bucket, record.folder))) return collectError("folder_gone", 410)
+  if (!(await collectFolderExists(bucket, record.folder)))
+    return collectError("folder_gone", 410)
 
   const staging = collectStagingKey(token)
-  const upload = await bucket.createMultipartUpload(staging, { httpMetadata: { contentType } })
+  const upload = await bucket.createMultipartUpload(staging, {
+    httpMetadata: { contentType },
+  })
   const at = new Date(now).toISOString()
   let stale: Array<[string, string]> = []
   const mutation = await mutateCollect<LimitCheck>(bucket, token, (fresh) => {
@@ -145,14 +170,21 @@ export async function handleCollectCreate(
   if (!mutation.ok || mutation.result !== null) {
     await abortCollectUpload(bucket, staging, upload.uploadId)
     if (!mutation.ok) {
-      return mutation.reason === "missing" ? collectError("not_found", 404) : collectError("busy", 503)
+      return mutation.reason === "missing"
+        ? collectError("not_found", 404)
+        : collectError("busy", 503)
     }
     const code = mutation.result ?? "expired"
-    if (code === "expired" || code === "disabled") return collectError(code, 410)
+    if (code === "expired" || code === "disabled")
+      return collectError(code, 410)
     return collectError(code, limitStatus(code))
   }
   await abortStale(bucket, stale)
-  return collectJson({ uploadId: upload.uploadId, partSize: COLLECT_PART_SIZE, partCount: collectPartCount(size) })
+  return collectJson({
+    uploadId: upload.uploadId,
+    partSize: COLLECT_PART_SIZE,
+    partCount: collectPartCount(size),
+  })
 }
 
 /**
@@ -170,9 +202,11 @@ async function touchPending(
   const seen = new Date(now).toISOString()
   try {
     await mutateCollect(bucket, token, (fresh) => {
-      if (!hasOwn(fresh.pending, uploadId)) return { write: false, result: null }
+      if (!hasOwn(fresh.pending, uploadId))
+        return { write: false, result: null }
       const entry = fresh.pending[uploadId]!
-      if (now - pendingLastActive(entry) < COLLECT_PENDING_TOUCH_MS) return { write: false, result: null }
+      if (now - pendingLastActive(entry) < COLLECT_PENDING_TOUCH_MS)
+        return { write: false, result: null }
       entry.seen = seen
       return { write: true, result: null }
     })
@@ -190,12 +224,17 @@ export async function handleCollectPart(
   const url = new URL(request.url)
   const uploadId = url.searchParams.get("uploadId")
   const partNumber = Number(url.searchParams.get("partNumber"))
-  if (!isValidUploadId(uploadId) || !Number.isInteger(partNumber) || partNumber < 1) {
+  if (
+    !isValidUploadId(uploadId) ||
+    !Number.isInteger(partNumber) ||
+    partNumber < 1
+  ) {
     return collectError("bad_request", 400)
   }
   // Content-Length first: oversized parts are refused before spending subrequests.
   const lengthHeader = request.headers.get("Content-Length")
-  if (lengthHeader === null || !/^\d+$/.test(lengthHeader.trim())) return collectError("length_required", 411)
+  if (lengthHeader === null || !/^\d+$/.test(lengthHeader.trim()))
+    return collectError("length_required", 411)
   const length = Number(lengthHeader)
   if (length > COLLECT_PART_SIZE) return collectError("part_too_large", 413)
   if (!request.body || length === 0) return collectError("bad_part", 400)
@@ -205,14 +244,21 @@ export async function handleCollectPart(
   const { record } = loaded
   const blocked = statusError(record, now)
   if (blocked) return blocked
-  if (!hasOwn(record.pending, uploadId) || !isPendingLive(record.pending[uploadId]!, now)) {
+  if (
+    !hasOwn(record.pending, uploadId) ||
+    !isPendingLive(record.pending[uploadId]!, now)
+  ) {
     return collectError("unknown_upload", 404)
   }
   const pending = record.pending[uploadId]!
-  if (partNumber > collectPartCount(pending.size)) return collectError("bad_part", 400)
-  if (length !== expectedPartLength(pending.size, partNumber)) return collectError("bad_part", 400)
+  if (partNumber > collectPartCount(pending.size))
+    return collectError("bad_part", 400)
+  if (length !== expectedPartLength(pending.size, partNumber))
+    return collectError("bad_part", 400)
   try {
-    const part = await bucket.resumeMultipartUpload(pending.staging, uploadId).uploadPart(partNumber, request.body)
+    const part = await bucket
+      .resumeMultipartUpload(pending.staging, uploadId)
+      .uploadPart(partNumber, request.body)
     await touchPending(bucket, token, uploadId, pending, now)
     return collectJson({ partNumber: part.partNumber, etag: part.etag })
   } catch {
@@ -221,15 +267,22 @@ export async function handleCollectPart(
 }
 
 function parseParts(raw: unknown, maxParts: number): R2UploadedPart[] | null {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > maxParts) return null
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > maxParts)
+    return null
   const parts: R2UploadedPart[] = []
   for (const item of raw) {
     if (!item || typeof item !== "object") return null
     const partNumber = Number((item as Record<string, unknown>).partNumber)
     const etag = (item as Record<string, unknown>).etag
-    if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > maxParts) return null
+    if (
+      !Number.isInteger(partNumber) ||
+      partNumber < 1 ||
+      partNumber > maxParts
+    )
+      return null
     if (typeof etag !== "string" || !etag || etag.length > 256) return null
-    if (parts.length && partNumber <= parts[parts.length - 1]!.partNumber) return null
+    if (parts.length && partNumber <= parts[parts.length - 1]!.partNumber)
+      return null
     parts.push({ partNumber, etag })
   }
   return parts
@@ -297,7 +350,8 @@ export async function handleCollectComplete(
   now = Date.now()
 ): Promise<Response> {
   const body = await readJsonBody(request)
-  if (!body || !isValidUploadId(body.uploadId)) return collectError("bad_request", 400)
+  if (!body || !isValidUploadId(body.uploadId))
+    return collectError("bad_request", 400)
   const uploadId = body.uploadId
 
   const loaded = await loadCollect(bucket, token)
@@ -305,7 +359,10 @@ export async function handleCollectComplete(
   const { record } = loaded
   const blocked = statusError(record, now)
   if (blocked) return blocked
-  if (!hasOwn(record.pending, uploadId) || !isPendingLive(record.pending[uploadId]!, now)) {
+  if (
+    !hasOwn(record.pending, uploadId) ||
+    !isPendingLive(record.pending[uploadId]!, now)
+  ) {
     return collectError("unknown_upload", 404)
   }
   const pending = record.pending[uploadId]!
@@ -314,7 +371,11 @@ export async function handleCollectComplete(
 
   let size: number
   try {
-    size = (await bucket.resumeMultipartUpload(pending.staging, uploadId).complete(parts)).size
+    size = (
+      await bucket
+        .resumeMultipartUpload(pending.staging, uploadId)
+        .complete(parts)
+    ).size
   } catch {
     // missing part / etag mismatch: keep the pending entry, the client aborts next
     return collectError("incomplete_upload", 400)
@@ -324,24 +385,34 @@ export async function handleCollectComplete(
   if (size !== pending.size || size > record.limits.maxFileBytes) {
     await bucket.delete(pending.staging)
     await dropPending(bucket, token, uploadId)
-    return size > record.limits.maxFileBytes ? collectError("file_too_large", 413) : collectError("size_mismatch", 400)
+    return size > record.limits.maxFileBytes
+      ? collectError("file_too_large", 413)
+      : collectError("size_mismatch", 400)
   }
 
   // Reserve the actual size and drop the pending entry: concurrent completes cannot overshoot.
   let stale: Array<[string, string]> = []
-  const reserve = await mutateCollect<CollectErrorCode | null>(bucket, token, (fresh) => {
-    if (!hasOwn(fresh.pending, uploadId)) return { write: false, result: "unknown_upload" }
-    const status = collectStatus(fresh, now)
-    if (status !== "active") return { write: false, result: status }
-    if (size > fresh.limits.maxFileBytes) return { write: false, result: "file_too_large" }
-    if (fresh.usage.files + 1 > fresh.limits.maxFiles) return { write: false, result: "too_many_files" }
-    if (fresh.usage.bytes + size > fresh.limits.maxTotalBytes) return { write: false, result: "quota_exceeded" }
-    delete fresh.pending[uploadId]
-    stale = prunePending(fresh, now)
-    fresh.usage.files += 1
-    fresh.usage.bytes += size
-    return { write: true, result: null }
-  })
+  const reserve = await mutateCollect<CollectErrorCode | null>(
+    bucket,
+    token,
+    (fresh) => {
+      if (!hasOwn(fresh.pending, uploadId))
+        return { write: false, result: "unknown_upload" }
+      const status = collectStatus(fresh, now)
+      if (status !== "active") return { write: false, result: status }
+      if (size > fresh.limits.maxFileBytes)
+        return { write: false, result: "file_too_large" }
+      if (fresh.usage.files + 1 > fresh.limits.maxFiles)
+        return { write: false, result: "too_many_files" }
+      if (fresh.usage.bytes + size > fresh.limits.maxTotalBytes)
+        return { write: false, result: "quota_exceeded" }
+      delete fresh.pending[uploadId]
+      stale = prunePending(fresh, now)
+      fresh.usage.files += 1
+      fresh.usage.bytes += size
+      return { write: true, result: null }
+    }
+  )
   if (!reserve.ok || reserve.result !== null) {
     await bucket.delete(pending.staging)
     if (!reserve.ok) {
@@ -350,11 +421,16 @@ export async function handleCollectComplete(
       return collectError("busy", 503)
     }
     const code = reserve.result
-    if (code === "file_too_large" || code === "too_many_files" || code === "quota_exceeded") {
+    if (
+      code === "file_too_large" ||
+      code === "too_many_files" ||
+      code === "quota_exceeded"
+    ) {
       await dropPending(bucket, token, uploadId)
       return collectError(code, 413)
     }
-    if (code === "disabled" || code === "expired") return collectError(code, 410)
+    if (code === "disabled" || code === "expired")
+      return collectError(code, 410)
     return collectError("unknown_upload", 404)
   }
 
@@ -377,17 +453,30 @@ export async function handleCollectComplete(
   }
 
   const after = await loadCollect(bucket, token)
-  const remaining = after ? collectRemaining(after.record, now) : { files: 0, bytes: 0 }
-  return collectJson({ ok: true, size, remainingFiles: remaining.files, remainingBytes: remaining.bytes })
+  const remaining = after
+    ? collectRemaining(after.record, now)
+    : { files: 0, bytes: 0 }
+  return collectJson({
+    ok: true,
+    size,
+    remainingFiles: remaining.files,
+    remainingBytes: remaining.bytes,
+  })
 }
 
-export async function handleCollectAbort(bucket: R2Bucket, token: string, request: Request): Promise<Response> {
+export async function handleCollectAbort(
+  bucket: R2Bucket,
+  token: string,
+  request: Request
+): Promise<Response> {
   const body = await readJsonBody(request)
-  if (!body || !isValidUploadId(body.uploadId)) return collectError("bad_request", 400)
+  if (!body || !isValidUploadId(body.uploadId))
+    return collectError("bad_request", 400)
   const uploadId = body.uploadId
   const loaded = await loadCollect(bucket, token)
   if (!loaded) return collectError("not_found", 404)
-  if (!hasOwn(loaded.record.pending, uploadId)) return collectError("unknown_upload", 404)
+  if (!hasOwn(loaded.record.pending, uploadId))
+    return collectError("unknown_upload", 404)
   const pending = loaded.record.pending[uploadId]!
   await abortCollectUpload(bucket, pending.staging, uploadId)
   await bucket.delete(pending.staging)

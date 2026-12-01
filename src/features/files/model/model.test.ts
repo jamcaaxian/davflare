@@ -2,8 +2,20 @@ import { describe, expect, it } from "vitest"
 
 import { highlightSegments } from "@/features/search/highlight"
 
-import { collectEntries, emptyDirectories, isExternalFileDrag, snapshotDrop, type DropEntry } from "./drop"
-import { chunkLayout, listLayout, navigateGrid, typeAheadMatch, type NavRow } from "./grid-nav"
+import {
+  collectEntries,
+  emptyDirectories,
+  isExternalFileDrag,
+  snapshotDrop,
+  type DropEntry,
+} from "./drop"
+import {
+  chunkLayout,
+  listLayout,
+  navigateGrid,
+  typeAheadMatch,
+  type NavRow,
+} from "./grid-nav"
 import { planPaste } from "./paste-plan"
 import {
   clearSelection,
@@ -34,7 +46,12 @@ describe("selection model", () => {
     expect(keys(state.selected)).toEqual(["b", "d"])
     state = clickSelect(state, "d", { toggle: true }, ORDER)
     expect(keys(state.selected)).toEqual(["b"])
-    state = clickSelect(clickSelect(EMPTY_SELECTION, "b", {}, ORDER), "e", { range: true }, ORDER)
+    state = clickSelect(
+      clickSelect(EMPTY_SELECTION, "b", {}, ORDER),
+      "e",
+      { range: true },
+      ORDER
+    )
     expect(keys(state.selected)).toEqual(["b", "c", "d", "e"])
     // ranges work backwards and keep the anchor
     state = clickSelect(state, "a", { range: true }, ORDER)
@@ -76,7 +93,11 @@ describe("selection model", () => {
   it("select all, marquee and pruning", () => {
     const all = selectAll(EMPTY_SELECTION, ORDER)
     expect(all.selected.size).toBe(5)
-    expect(keys(marqueeSelection(new Set(["a"]), ["c", "d"], true))).toEqual(["a", "c", "d"])
+    expect(keys(marqueeSelection(new Set(["a"]), ["c", "d"], true))).toEqual([
+      "a",
+      "c",
+      "d",
+    ])
     expect(keys(marqueeSelection(new Set(["a"]), ["c"], false))).toEqual(["c"])
     const pruned = pruneSelection(all, new Set(["a", "c"]))
     expect(keys(pruned.selected)).toEqual(["a", "c"])
@@ -122,7 +143,9 @@ describe("grid navigation", () => {
 
   it("lists and chunked layouts", () => {
     expect(navigateGrid(listLayout(["a", "b", "c"]), "a", "down")).toBe("b")
-    expect(navigateGrid(chunkLayout(["a", "b", "c", "d"], 2), "a", "down")).toBe("c")
+    expect(
+      navigateGrid(chunkLayout(["a", "b", "c", "d"], 2), "a", "down")
+    ).toBe("c")
   })
 
   it("type-ahead finds names, cycles on repeated letters", () => {
@@ -203,13 +226,27 @@ describe("drop collection", () => {
   it("walks folders recursively with relative paths and skips OS clutter", async () => {
     const collected = await collectEntries(
       [
-        dir("Trip", [file("a.jpg"), dir("day 2", [file("b.jpg"), file(".DS_Store")]), dir("empty", [])]),
+        dir("Trip", [
+          file("a.jpg"),
+          dir("day 2", [file("b.jpg"), file(".DS_Store")]),
+          dir("empty", []),
+        ]),
         file("notes.txt"),
       ],
       [new File(["y"], "loose.png")]
     )
-    expect(collected.relativePaths).toEqual(["loose.png", "Trip/a.jpg", "Trip/day 2/b.jpg", "notes.txt"])
-    expect(collected.files.map((each) => each.name)).toEqual(["loose.png", "a.jpg", "b.jpg", "notes.txt"])
+    expect(collected.relativePaths).toEqual([
+      "loose.png",
+      "Trip/a.jpg",
+      "Trip/day 2/b.jpg",
+      "notes.txt",
+    ])
+    expect(collected.files.map((each) => each.name)).toEqual([
+      "loose.png",
+      "a.jpg",
+      "b.jpg",
+      "notes.txt",
+    ])
     expect(collected.directories).toEqual(["Trip", "Trip/day 2", "Trip/empty"])
     expect(emptyDirectories(collected)).toEqual(["Trip/empty"])
   })
@@ -234,14 +271,21 @@ describe("search highlighting", () => {
       { text: "to ", match: false },
       { text: "trip", match: true },
     ])
-    expect(highlightSegments("name", "  ")).toEqual([{ text: "name", match: false }])
+    expect(highlightSegments("name", "  ")).toEqual([
+      { text: "name", match: false },
+    ])
   })
 })
 
 describe("drop snapshot", () => {
   it("takes entries during the event and walks them afterwards", async () => {
     const photo = new File(["x"], "a.jpg")
-    const entry: DropEntry = { name: "a.jpg", isFile: true, isDirectory: false, file: (ok) => ok(photo) }
+    const entry: DropEntry = {
+      name: "a.jpg",
+      isFile: true,
+      isDirectory: false,
+      file: (ok) => ok(photo),
+    }
     const transfer = {
       items: [
         { kind: "string", webkitGetAsEntry: () => null, getAsFile: () => null },
@@ -258,10 +302,19 @@ describe("drop snapshot", () => {
 
   it("falls back to plain files and tells OS drags from ours", async () => {
     const loose = new File(["y"], "b.png")
-    const collected = await snapshotDrop({ items: [], files: [loose] } as unknown as DataTransfer)()
+    const collected = await snapshotDrop({
+      items: [],
+      files: [loose],
+    } as unknown as DataTransfer)()
     expect(collected.files).toEqual([loose])
-    expect(isExternalFileDrag({ types: ["Files"] } as unknown as DataTransfer)).toBe(true)
-    expect(isExternalFileDrag({ types: ["application/x-davflare-items", "text/plain"] } as unknown as DataTransfer)).toBe(false)
+    expect(
+      isExternalFileDrag({ types: ["Files"] } as unknown as DataTransfer)
+    ).toBe(true)
+    expect(
+      isExternalFileDrag({
+        types: ["application/x-davflare-items", "text/plain"],
+      } as unknown as DataTransfer)
+    ).toBe(false)
     expect(isExternalFileDrag(null)).toBe(false)
   })
 })

@@ -2,7 +2,11 @@ import * as React from "react"
 import type { ListItem } from "@shared/api"
 
 import { FileActionMenuItems } from "@/components/file-action-menu"
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import {
   getRegisteredFileActions,
   resolveFileActions,
@@ -34,14 +38,21 @@ export function FileBrowserContextMenu({
   children: React.ReactNode
   className?: string
 }) {
-  const empty = React.useMemo<FileActionContext>(() => ({ folder, items: [], surface: "create" }), [folder])
+  const empty = React.useMemo<FileActionContext>(
+    () => ({ folder, items: [], surface: "create" }),
+    [folder]
+  )
   const [ctx, setCtx] = React.useState<FileActionContext>(empty)
   const pending = React.useRef<FileActionContext>(empty)
   const [open, setOpen] = React.useState(false)
 
   function target(event: React.SyntheticEvent): FileActionContext {
-    const element = (event.target as HTMLElement).closest<HTMLElement>("[data-key]")
-    const item = element?.dataset.key ? byKey.get(element.dataset.key) : undefined
+    const element = (event.target as HTMLElement).closest<HTMLElement>(
+      "[data-key]"
+    )
+    const item = element?.dataset.key
+      ? byKey.get(element.dataset.key)
+      : undefined
     if (!item) {
       onEmptySpace?.()
       return empty
@@ -56,7 +67,12 @@ export function FileBrowserContextMenu({
       open={open}
       onOpenChange={(next) => {
         if (next && pointerType.current === "touch") return
-        if (next && resolveFileActions(getRegisteredFileActions(), pending.current).length === 0) return
+        if (
+          next &&
+          resolveFileActions(getRegisteredFileActions(), pending.current)
+            .length === 0
+        )
+          return
         setOpen(next)
       }}
     >

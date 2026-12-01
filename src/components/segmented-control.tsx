@@ -2,7 +2,11 @@ import * as React from "react"
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group"
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 export interface SegmentedOption<T extends string> {
@@ -40,7 +44,10 @@ export function SegmentedControl<T extends string>({
         const picked = next[0] as T | undefined
         if (picked) onValueChange(picked)
       }}
-      className={cn("inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5", className)}
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5",
+        className
+      )}
     >
       {options.map((option) => {
         const Icon = option.icon
@@ -53,7 +60,9 @@ export function SegmentedControl<T extends string>({
               "inline-flex items-center justify-center gap-1.5 rounded-full font-medium text-muted-foreground outline-none select-none",
               "transition-[color,background-color,box-shadow] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
               "data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-[0_1px_2px_oklch(0_0_0/0.08),0_0_0_0.5px_oklch(0_0_0/0.05)] dark:data-[pressed]:bg-accent",
-              size === "sm" ? "h-6 px-2 text-xs [&_svg]:size-3.5" : "h-7 px-2.5 text-[0.8125rem] [&_svg]:size-4",
+              size === "sm"
+                ? "h-6 px-2 text-xs [&_svg]:size-3.5"
+                : "h-7 px-2.5 text-[0.8125rem] [&_svg]:size-4",
               iconOnly && (size === "sm" ? "w-7 px-0" : "w-8 px-0")
             )}
           >

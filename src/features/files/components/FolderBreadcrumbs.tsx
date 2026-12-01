@@ -46,7 +46,8 @@ export function FolderBreadcrumbs({ folder }: { folder: string }) {
   const head = collapsed ? crumbs.slice(0, 1) : crumbs.slice(0, -1)
   const hidden = collapsed ? crumbs.slice(1, -2) : []
   const tail = collapsed ? crumbs.slice(-2, -1) : []
-  const nextOf = (crumb: FolderCrumb) => crumbs[crumbs.indexOf(crumb) + 1]?.key ?? null
+  const nextOf = (crumb: FolderCrumb) =>
+    crumbs[crumbs.indexOf(crumb) + 1]?.key ?? null
 
   return (
     <>
@@ -56,31 +57,55 @@ export function FolderBreadcrumbs({ folder }: { folder: string }) {
             to="/files/$"
             params={{ _splat: parent.key }}
             aria-label={parent.name}
-            className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "-ml-1 shrink-0")}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "-ml-1 shrink-0"
+            )}
           >
             <ChevronLeftIcon />
           </Link>
         ) : null}
-        <span className="truncate text-[0.9375rem] font-semibold tracking-tight">{current.name}</span>
+        <span className="truncate text-[0.9375rem] font-semibold tracking-tight">
+          {current.name}
+        </span>
       </div>
 
       <Breadcrumb className="hidden min-w-0 md:block">
         <BreadcrumbList className="flex-nowrap gap-0.5 sm:gap-0.5">
           {head.map((crumb) => (
-            <Crumb key={crumb.key} crumb={crumb} next={collapsed ? null : nextOf(crumb)} />
+            <Crumb
+              key={crumb.key}
+              crumb={crumb}
+              next={collapsed ? null : nextOf(crumb)}
+            />
           ))}
           {collapsed ? (
             <>
               <BreadcrumbItem>
                 <DropdownMenu>
                   <DropdownMenuTrigger
-                    render={<Button variant="ghost" size="icon-sm" className="size-7" aria-label={t("common.more")} />}
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="size-7"
+                        aria-label={t("common.more")}
+                      />
+                    }
                   >
                     <BreadcrumbEllipsis className="size-4" />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-auto max-w-80">
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-auto max-w-80"
+                  >
                     {hidden.map((crumb) => (
-                      <DropdownMenuItem key={crumb.key} render={<Link to="/files/$" params={{ _splat: crumb.key }} />}>
+                      <DropdownMenuItem
+                        key={crumb.key}
+                        render={
+                          <Link to="/files/$" params={{ _splat: crumb.key }} />
+                        }
+                      >
                         <FolderGlyph className="size-4" />
                         <span className="truncate">{crumb.name}</span>
                       </DropdownMenuItem>
@@ -88,16 +113,26 @@ export function FolderBreadcrumbs({ folder }: { folder: string }) {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </BreadcrumbItem>
-              <ChildrenMenu folder={hidden[hidden.length - 1]?.key ?? ""} name={hidden[hidden.length - 1]?.name ?? ""} active={tail[0]?.key ?? null} />
+              <ChildrenMenu
+                folder={hidden[hidden.length - 1]?.key ?? ""}
+                name={hidden[hidden.length - 1]?.name ?? ""}
+                active={tail[0]?.key ?? null}
+              />
             </>
           ) : null}
           {tail.map((crumb) => (
             <Crumb key={crumb.key} crumb={crumb} next={current.key} />
           ))}
           <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage className="truncate pl-1 font-semibold tracking-tight">{current.name}</BreadcrumbPage>
+            <BreadcrumbPage className="truncate pl-1 font-semibold tracking-tight">
+              {current.name}
+            </BreadcrumbPage>
           </BreadcrumbItem>
-          <ChildrenMenu folder={current.key} name={current.name} active={null} />
+          <ChildrenMenu
+            folder={current.key}
+            name={current.name}
+            active={null}
+          />
         </BreadcrumbList>
       </Breadcrumb>
     </>
@@ -111,7 +146,7 @@ function Crumb({ crumb, next }: { crumb: FolderCrumb; next: string | null }) {
       <BreadcrumbItem className="min-w-0" {...drop.handlers}>
         <BreadcrumbLink
           className={cn(
-            "max-w-48 truncate rounded-lg px-1 py-0.5 font-medium outline-none transition-[background-color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring/40",
+            "max-w-48 truncate rounded-lg px-1 py-0.5 font-medium transition-[background-color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
             drop.active && "bg-brand-soft text-foreground ring-2 ring-brand"
           )}
           render={<Link to="/files/$" params={{ _splat: crumb.key }} />}
@@ -125,7 +160,15 @@ function Crumb({ crumb, next }: { crumb: FolderCrumb; next: string | null }) {
 }
 
 /** The "›" after a crumb: lists the folders inside it, marking the one on the path. */
-function ChildrenMenu({ folder, name, active }: { folder: string; name: string; active: string | null }) {
+function ChildrenMenu({
+  folder,
+  name,
+  active,
+}: {
+  folder: string
+  name: string
+  active: string | null
+}) {
   const t = useT()
   const locale = useLocale()
   const [open, setOpen] = React.useState(false)
@@ -139,25 +182,39 @@ function ChildrenMenu({ folder, name, active }: { folder: string; name: string; 
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger
           aria-label={t("files.showSubfolders", { name })}
-          className="flex size-6 items-center justify-center rounded-lg text-muted-foreground/70 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 data-popup-open:bg-muted data-popup-open:text-foreground"
+          className="flex size-6 items-center justify-center rounded-lg text-muted-foreground/70 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 data-popup-open:bg-muted data-popup-open:text-foreground"
         >
-          <ChevronRightIcon className={cn("size-3.5 transition-transform duration-150 ease-out-strong", open && "rotate-90")} />
+          <ChevronRightIcon
+            className={cn(
+              "size-3.5 transition-transform duration-150 ease-out-strong",
+              open && "rotate-90"
+            )}
+          />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-[min(24rem,60svh)] w-auto min-w-52 max-w-80">
-          <DropdownMenuLabel className="truncate">{t("files.showSubfolders", { name })}</DropdownMenuLabel>
+        <DropdownMenuContent
+          align="start"
+          className="max-h-[min(24rem,60svh)] w-auto max-w-80 min-w-52"
+        >
+          <DropdownMenuLabel className="truncate">
+            {t("files.showSubfolders", { name })}
+          </DropdownMenuLabel>
           {query.isPending ? (
             <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
               <Spinner className="size-3.5" />
               {t("files.loadingFolders")}
             </div>
           ) : children.length === 0 ? (
-            <div className="px-3 py-2 text-sm text-muted-foreground">{t("files.noSubfolders")}</div>
+            <div className="px-3 py-2 text-sm text-muted-foreground">
+              {t("files.noSubfolders")}
+            </div>
           ) : (
             children.map((child) => (
               <DropdownMenuItem
                 key={child.key}
                 render={<Link to="/files/$" params={{ _splat: child.key }} />}
-                className={cn(child.key === active && "bg-accent/60 font-semibold")}
+                className={cn(
+                  child.key === active && "bg-accent/60 font-semibold"
+                )}
               >
                 <FolderGlyph className="size-4" />
                 <span className="truncate">{child.name}</span>

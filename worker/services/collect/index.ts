@@ -119,25 +119,40 @@ export function parseCollectRecord(raw: unknown): CollectRecord | null {
   const data = raw as Record<string, unknown>
   if (data.kind !== "collect") return null
   const folder = typeof data.folder === "string" ? data.folder : ""
-  if (!folder || isInternalKey(folder) || folder.startsWith("/") || folder.endsWith("/")) return null
+  if (
+    !folder ||
+    isInternalKey(folder) ||
+    folder.startsWith("/") ||
+    folder.endsWith("/")
+  )
+    return null
   const expiresAt = typeof data.expiresAt === "string" ? data.expiresAt : ""
   if (!Number.isFinite(Date.parse(expiresAt))) return null
   const limits = (data.limits || {}) as Record<string, unknown>
   const usage = (data.usage || {}) as Record<string, unknown>
   const pendingRaw =
-    data.pending && typeof data.pending === "object" && !Array.isArray(data.pending)
+    data.pending &&
+    typeof data.pending === "object" &&
+    !Array.isArray(data.pending)
       ? (data.pending as Record<string, unknown>)
       : {}
   const pending: Record<string, CollectPending> = {}
   for (const id of Object.keys(pendingRaw)) {
     const entry = pendingRaw[id] as Record<string, unknown> | null
     if (!entry || typeof entry !== "object") continue
-    if (typeof entry.staging !== "string" || !entry.staging.startsWith(R2_KEYS.collectStaging)) continue
+    if (
+      typeof entry.staging !== "string" ||
+      !entry.staging.startsWith(R2_KEYS.collectStaging)
+    )
+      continue
     pending[id] = {
       staging: entry.staging,
       name: typeof entry.name === "string" ? entry.name : "file",
       size: finiteNonNegative(entry.size, 0),
-      contentType: typeof entry.contentType === "string" ? entry.contentType : "application/octet-stream",
+      contentType:
+        typeof entry.contentType === "string"
+          ? entry.contentType
+          : "application/octet-stream",
       at: typeof entry.at === "string" ? entry.at : new Date(0).toISOString(),
       ...(typeof entry.seen === "string" ? { seen: entry.seen } : {}),
     }
@@ -146,7 +161,8 @@ export function parseCollectRecord(raw: unknown): CollectRecord | null {
     kind: "collect",
     version: 1,
     folder,
-    note: typeof data.note === "string" ? data.note.slice(0, COLLECT_NOTE_MAX) : "",
+    note:
+      typeof data.note === "string" ? data.note.slice(0, COLLECT_NOTE_MAX) : "",
     createdAt: typeof data.createdAt === "string" ? data.createdAt : "",
     expiresAt,
     disabledAt: typeof data.disabledAt === "string" ? data.disabledAt : null,
@@ -163,7 +179,10 @@ export function parseCollectRecord(raw: unknown): CollectRecord | null {
   }
 }
 
-export function collectStatus(record: CollectRecord, now = Date.now()): CollectStatus {
+export function collectStatus(
+  record: CollectRecord,
+  now = Date.now()
+): CollectStatus {
   if (record.disabledAt) return "disabled"
   if (Date.parse(record.expiresAt) <= now) return "expired"
   return "active"
@@ -176,18 +195,29 @@ export function pendingLastActive(entry: CollectPending): number {
 }
 
 /** Still holding a slot: started under 24 h ago and active within the last hour. */
-export function isPendingLive(entry: CollectPending, now = Date.now()): boolean {
+export function isPendingLive(
+  entry: CollectPending,
+  now = Date.now()
+): boolean {
   const at = Date.parse(entry.at)
   if (!Number.isFinite(at) || now - at >= COLLECT_PENDING_TTL_MS) return false
   return now - pendingLastActive(entry) < COLLECT_PENDING_IDLE_MS
 }
 
-export function livePending(record: CollectRecord, now = Date.now()): CollectPending[] {
-  return Object.values(record.pending).filter((entry) => isPendingLive(entry, now))
+export function livePending(
+  record: CollectRecord,
+  now = Date.now()
+): CollectPending[] {
+  return Object.values(record.pending).filter((entry) =>
+    isPendingLive(entry, now)
+  )
 }
 
 /** Drop dead pending entries; returns [uploadId, staging] pairs to abort once the record is saved. */
-export function prunePending(record: CollectRecord, now = Date.now()): Array<[string, string]> {
+export function prunePending(
+  record: CollectRecord,
+  now = Date.now()
+): Array<[string, string]> {
   const pruned: Array<[string, string]> = []
   for (const id of Object.keys(record.pending)) {
     if (!isPendingLive(record.pending[id]!, now)) {
@@ -201,15 +231,25 @@ export function prunePending(record: CollectRecord, now = Date.now()): Array<[st
 /** Quota left after completed and in-flight uploads (shown on the page). */
 export function collectRemaining(record: CollectRecord, now = Date.now()) {
   const live = livePending(record, now)
-  const files = Math.max(0, record.limits.maxFiles - record.usage.files - live.length)
+  const files = Math.max(
+    0,
+    record.limits.maxFiles - record.usage.files - live.length
+  )
   const bytes = Math.max(
     0,
-    record.limits.maxTotalBytes - record.usage.bytes - live.reduce((sum, entry) => sum + entry.size, 0)
+    record.limits.maxTotalBytes -
+      record.usage.bytes -
+      live.reduce((sum, entry) => sum + entry.size, 0)
   )
   return { files, bytes }
 }
 
-export function collectView(token: string, record: CollectRecord, origin: string, now = Date.now()): CollectView {
+export function collectView(
+  token: string,
+  record: CollectRecord,
+  origin: string,
+  now = Date.now()
+): CollectView {
   const folder = record.folder
   return {
     token,
@@ -250,14 +290,19 @@ export async function saveCollectRecord(
   record: CollectRecord,
   onlyIf?: R2Conditional
 ): Promise<boolean> {
-  const result = await bucket.put(collectRecordKey(token), JSON.stringify(record), {
-    httpMetadata: { contentType: "application/json" },
-    ...(onlyIf ? { onlyIf } : {}),
-  })
+  const result = await bucket.put(
+    collectRecordKey(token),
+    JSON.stringify(record),
+    {
+      httpMetadata: { contentType: "application/json" },
+      ...(onlyIf ? { onlyIf } : {}),
+    }
+  )
   return result !== null
 }
 
-export type MutateResult<T> = { ok: true; result: T } | { ok: false; reason: "missing" | "conflict" }
+export type MutateResult<T> =
+  { ok: true; result: T } | { ok: false; reason: "missing" | "conflict" }
 
 /**
  * Read → modify → conditional write (etagMatches), retried on conflict. Every counter change goes
@@ -276,7 +321,11 @@ export async function mutateCollect<T>(
     if (!loaded) return { ok: false, reason: "missing" }
     const { write, result } = fn(loaded.record)
     if (!write) return { ok: true, result }
-    if (await saveCollectRecord(bucket, token, loaded.record, { etagMatches: loaded.etag })) {
+    if (
+      await saveCollectRecord(bucket, token, loaded.record, {
+        etagMatches: loaded.etag,
+      })
+    ) {
       return { ok: true, result }
     }
   }
@@ -284,7 +333,10 @@ export async function mutateCollect<T>(
 }
 
 /** The destination still exists (marker object or prefix-only folder). */
-export async function collectFolderExists(bucket: R2Bucket, folder: string): Promise<boolean> {
+export async function collectFolderExists(
+  bucket: R2Bucket,
+  folder: string
+): Promise<boolean> {
   const head = await bucket.head(folder)
   if (head !== null) return isDirectoryMarker(head)
   const listing = await bucket.list({ prefix: `${folder}/`, limit: 1 })
@@ -294,7 +346,11 @@ export async function collectFolderExists(bucket: R2Bucket, folder: string): Pro
 /** Collect links may not target the public sites tree or internal keys. */
 export function isForbiddenCollectFolder(folder: string): boolean {
   const sitesRoot = SITES_PREFIX.replace(/\/$/, "")
-  return folder === sitesRoot || folder.startsWith(SITES_PREFIX) || isInternalKey(folder)
+  return (
+    folder === sitesRoot ||
+    folder.startsWith(SITES_PREFIX) ||
+    isInternalKey(folder)
+  )
 }
 
 // Control, C1, soft hyphen, zero-width/invisible fillers and bidi overrides ("gpj.exe" spoofing).
@@ -302,12 +358,14 @@ const STRIP_CHARS_RE =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0\ufff9-\ufffb]/g
 // Lone surrogates become U+FFFD in UTF-8 keys, so head and put could see different keys.
-const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
+const LONE_SURROGATE_RE =
+  /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
 // Windows-reserved characters, so a download lands on any OS.
 const RESERVED_CHARS_RE = /[<>:"|?*]/g
 // No `%XX` sequences survive: a client that decodes again must not see different names.
 const PERCENT_ESCAPE_RE = /%(?=[0-9a-fA-F]{2})/g
-const WINDOWS_DEVICE_RE = /^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3])(\.|$)/i
+const WINDOWS_DEVICE_RE =
+  /^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3])(\.|$)/i
 
 const utf8 = new TextEncoder()
 
@@ -329,14 +387,20 @@ function truncateUtf8(value: string, maxBytes: number): string {
   return out
 }
 
-function truncateName(name: string, maxChars: number, maxBytes: number): string {
+function truncateName(
+  name: string,
+  maxChars: number,
+  maxBytes: number
+): string {
   const chars = Array.from(name)
   if (chars.length <= maxChars && utf8Length(name) <= maxBytes) return name
   const { stem, ext } = splitNameExt(name)
   const extChars = Array.from(ext).length
   const extBytes = utf8Length(ext)
   if (ext && extChars <= 16 && extChars < maxChars && extBytes < maxBytes) {
-    const stemPart = Array.from(stem).slice(0, maxChars - extChars).join("")
+    const stemPart = Array.from(stem)
+      .slice(0, maxChars - extChars)
+      .join("")
     return `${truncateUtf8(stemPart, maxBytes - extBytes)}${ext}`
   }
   return truncateUtf8(chars.slice(0, maxChars).join(""), maxBytes)
@@ -347,11 +411,13 @@ export const COLLECT_NAME_MAX_BYTES = 240
 const COLLECT_SUFFIX_MAX_BYTES = 9
 const R2_KEY_MAX_BYTES = 1024
 /** folder + "/" + longest name + suffix must fit R2's 1024-byte keys. */
-export const COLLECT_FOLDER_MAX_BYTES = R2_KEY_MAX_BYTES - 1 - COLLECT_NAME_MAX_BYTES - COLLECT_SUFFIX_MAX_BYTES
+export const COLLECT_FOLDER_MAX_BYTES =
+  R2_KEY_MAX_BYTES - 1 - COLLECT_NAME_MAX_BYTES - COLLECT_SUFFIX_MAX_BYTES
 
 /** Bytes a name may use under `folder` (old over-long folders still get at least one byte). */
 export function collectNameBudget(folder: string): number {
-  const room = R2_KEY_MAX_BYTES - 1 - COLLECT_SUFFIX_MAX_BYTES - utf8Length(folder)
+  const room =
+    R2_KEY_MAX_BYTES - 1 - COLLECT_SUFFIX_MAX_BYTES - utf8Length(folder)
   return Math.max(1, Math.min(COLLECT_NAME_MAX_BYTES, room))
 }
 
@@ -365,7 +431,10 @@ function trimEdges(name: string): string {
  * spaces and dots trimmed (no ".", ".." or hidden files), Windows device names prefixed, truncated
  * by code points and UTF-8 bytes; "file" when nothing is left.
  */
-export function sanitizeCollectName(raw: unknown, maxBytes = COLLECT_NAME_MAX_BYTES): string {
+export function sanitizeCollectName(
+  raw: unknown,
+  maxBytes = COLLECT_NAME_MAX_BYTES
+): string {
   let name = typeof raw === "string" ? raw : ""
   name = name.replace(LONE_SURROGATE_RE, "")
   try {
@@ -375,10 +444,16 @@ export function sanitizeCollectName(raw: unknown, maxBytes = COLLECT_NAME_MAX_BY
   }
   const segments = name.split(/[\\/]/)
   name = segments[segments.length - 1] ?? ""
-  name = name.replace(STRIP_CHARS_RE, "").replace(RESERVED_CHARS_RE, "_").replace(PERCENT_ESCAPE_RE, "_")
+  name = name
+    .replace(STRIP_CHARS_RE, "")
+    .replace(RESERVED_CHARS_RE, "_")
+    .replace(PERCENT_ESCAPE_RE, "_")
   name = trimEdges(name)
   if (WINDOWS_DEVICE_RE.test(name)) name = `_${name}`
-  const budget = Math.max(1, Math.min(COLLECT_NAME_MAX_BYTES, Math.floor(maxBytes)))
+  const budget = Math.max(
+    1,
+    Math.min(COLLECT_NAME_MAX_BYTES, Math.floor(maxBytes))
+  )
   name = trimEdges(truncateName(name, COLLECT_NAME_MAX, budget))
   if (!name) return "file"
   if (name === "_$flaredrive$") return `_${name}`
@@ -390,7 +465,8 @@ export function* collectNameCandidates(name: string): Generator<string> {
   yield name
   const { stem, ext } = splitNameExt(name)
   for (let n = 2; n < 100; n++) yield `${stem}-${n}${ext}`
-  for (let i = 0; i < 2; i++) yield `${stem}-${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}${ext}`
+  for (let i = 0; i < 2; i++)
+    yield `${stem}-${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}${ext}`
 }
 
 // Only passive types are kept; everything else (text/html, image/svg+xml, XML, JS, …) is stored as
@@ -399,12 +475,19 @@ const PASSIVE_TYPE_RE =
   /^(image\/(png|jpeg|gif|webp|avif|bmp|heic|heif|tiff)|video\/(mp4|webm|ogg|quicktime|x-matroska|x-msvideo|mpeg|3gpp)|audio\/(mpeg|mp4|ogg|wav|x-wav|webm|aac|flac|x-flac|x-m4a)|application\/pdf|text\/plain|text\/csv|text\/markdown|application\/json|application\/zip|application\/x-zip-compressed|application\/x-7z-compressed|application\/x-rar-compressed|application\/vnd\.rar|application\/gzip|application\/x-tar|application\/msword|application\/vnd\.ms-(excel|powerpoint)|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|application\/vnd\.oasis\.opendocument\.(text|spreadsheet|presentation))$/
 
 export function safeCollectContentType(declared: unknown): string {
-  const type = typeof declared === "string" ? declared.trim().toLowerCase().split(";")[0]!.trim() : ""
+  const type =
+    typeof declared === "string"
+      ? declared.trim().toLowerCase().split(";")[0]!.trim()
+      : ""
   return PASSIVE_TYPE_RE.test(type) ? type : "application/octet-stream"
 }
 
 export function isValidUploadId(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= UPLOAD_ID_MAX
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= UPLOAD_ID_MAX
+  )
 }
 
 export function collectPartCount(size: number): number {
@@ -419,7 +502,11 @@ export function expectedPartLength(size: number, partNumber: number): number {
 }
 
 /** Best-effort abort (already finished or missing uploads are ignored). */
-export async function abortCollectUpload(bucket: R2Bucket, staging: string, uploadId: string): Promise<void> {
+export async function abortCollectUpload(
+  bucket: R2Bucket,
+  staging: string,
+  uploadId: string
+): Promise<void> {
   try {
     await bucket.resumeMultipartUpload(staging, uploadId).abort()
   } catch {
@@ -427,10 +514,13 @@ export async function abortCollectUpload(bucket: R2Bucket, staging: string, uplo
   }
 }
 
-// eslint-disable-next-line no-control-regex
-const NOTE_STRIP_RE = /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g
+const NOTE_STRIP_RE =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g
 
 export function sanitizeCollectNote(raw: unknown): string {
   if (typeof raw !== "string") return ""
-  return Array.from(raw.replace(NOTE_STRIP_RE, "").trim()).slice(0, COLLECT_NOTE_MAX).join("")
+  return Array.from(raw.replace(NOTE_STRIP_RE, "").trim())
+    .slice(0, COLLECT_NOTE_MAX)
+    .join("")
 }

@@ -22,7 +22,8 @@ const TEXT = {
   zh: {
     badge: "文件收集",
     title: "上传文件",
-    intro: "你上传的文件只会交给这个链接的创建者。你看不到文件夹里已有的内容，同名文件也不会被覆盖。",
+    intro:
+      "你上传的文件只会交给这个链接的创建者。你看不到文件夹里已有的内容，同名文件也不会被覆盖。",
     expires: "截止时间",
     limitsLabel: "限额",
     limits: "单个文件不超过 {maxFile}；还可上传 {files} 个文件，共 {bytes}",
@@ -39,7 +40,8 @@ const TEXT = {
     notFoundTitle: "链接不存在",
     notFoundBody: "这个文件收集链接不存在或已被删除。",
     expiredTitle: "链接已过期",
-    expiredBody: "这个文件收集链接已过期，不能再上传。请联系创建者要一个新链接。",
+    expiredBody:
+      "这个文件收集链接已过期，不能再上传。请联系创建者要一个新链接。",
     disabledTitle: "链接已停用",
     disabledBody: "创建者已停用这个文件收集链接。",
     fullTitle: "已收满",
@@ -63,10 +65,12 @@ const TEXT = {
   en: {
     badge: "File request",
     title: "Upload files",
-    intro: "Files you upload go only to the person who created this link. You can't see what's already in the folder, and nothing gets overwritten.",
+    intro:
+      "Files you upload go only to the person who created this link. You can't see what's already in the folder, and nothing gets overwritten.",
     expires: "Open until",
     limitsLabel: "Limits",
-    limits: "Up to {maxFile} per file; {files} more file(s), {bytes} left in total",
+    limits:
+      "Up to {maxFile} per file; {files} more file(s), {bytes} left in total",
     choose: "Choose files, or drop them here",
     chooseHint: "Uploads start right away",
     queued: "Waiting",
@@ -80,9 +84,11 @@ const TEXT = {
     notFoundTitle: "Link not found",
     notFoundBody: "This file request link doesn't exist or was deleted.",
     expiredTitle: "Link expired",
-    expiredBody: "This file request link has expired. Ask the person who sent it for a new one.",
+    expiredBody:
+      "This file request link has expired. Ask the person who sent it for a new one.",
     disabledTitle: "Link disabled",
-    disabledBody: "The person who created this file request link has turned it off.",
+    disabledBody:
+      "The person who created this file request link has turned it off.",
     fullTitle: "This link is full",
     fullBody: "This link has reached its file count or total size limit.",
     errors: {
@@ -104,7 +110,9 @@ const TEXT = {
 } as const
 
 function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => (vars[name] !== undefined ? String(vars[name]) : match))
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    vars[name] !== undefined ? String(vars[name]) : match
+  )
 }
 
 const COLLECT_CSS = `
@@ -247,7 +255,11 @@ document.addEventListener("drop", (e) => { e.preventDefault(); depth = 0; drop.c
 
 export type CollectMessageKind = "notFound" | "expired" | "disabled" | "full"
 
-export function renderCollectMessage(kind: CollectMessageKind, lang: PageLang, head = false): Response {
+export function renderCollectMessage(
+  kind: CollectMessageKind,
+  lang: PageLang,
+  head = false
+): Response {
   const t = TEXT[lang]
   const nonce = newNonce()
   const [title, body] =
@@ -279,13 +291,15 @@ export function renderCollectPage(
 ): Response {
   const now = options.now ?? Date.now()
   const remaining = collectRemaining(record, now)
-  if (remaining.files <= 0 || remaining.bytes <= 0) return renderCollectMessage("full", lang, options.head)
+  if (remaining.files <= 0 || remaining.bytes <= 0)
+    return renderCollectMessage("full", lang, options.head)
 
   const t = TEXT[lang]
   const nonce = newNonce()
   const maxFile = formatPageSize(record.limits.maxFileBytes)
   const errors: Record<string, string> = {}
-  for (const [code, text] of Object.entries(t.errors)) errors[code] = fill(text, { max: maxFile })
+  for (const [code, text] of Object.entries(t.errors))
+    errors[code] = fill(text, { max: maxFile })
   const payload = {
     base: `/collect/${token}`,
     partSize: COLLECT_PART_SIZE,
@@ -300,12 +314,22 @@ export function renderCollectPage(
       allDone: t.allDone,
       someFailed: t.someFailed,
       // files/bytes are filled in again as uploads complete; maxFile is fixed.
-      limitsTpl: fill(t.limits, { maxFile, files: "{files}", bytes: "{bytes}" }),
+      limitsTpl: fill(t.limits, {
+        maxFile,
+        files: "{files}",
+        bytes: "{bytes}",
+      }),
       errors,
     },
   }
-  const limits = fill(t.limits, { maxFile, files: remaining.files, bytes: formatPageSize(remaining.bytes) })
-  const note = record.note ? `<p class="note">${escapeHtml(record.note)}</p>` : ""
+  const limits = fill(t.limits, {
+    maxFile,
+    files: remaining.files,
+    bytes: formatPageSize(remaining.bytes),
+  })
+  const note = record.note
+    ? `<p class="note">${escapeHtml(record.note)}</p>`
+    : ""
   const body = `<article class="card">
 <div class="hero"><div class="tile brand-tile">${icon("upload")}</div><div class="title"><h1>${escapeHtml(t.title)}</h1><p class="sub">${escapeHtml(t.badge)}</p></div></div>
 <p class="lead">${escapeHtml(t.intro)}</p>
@@ -332,5 +356,9 @@ ${note}
     script: UPLOAD_SCRIPT,
     footer: `${icon("shield")}<span>${escapeHtml(t.footer)}</span>`,
   })
-  return htmlResponse(options.head ? "" : html, 200, pageHeaders(nonce, { directives: ["connect-src 'self'"] }))
+  return htmlResponse(
+    options.head ? "" : html,
+    200,
+    pageHeaders(nonce, { directives: ["connect-src 'self'"] })
+  )
 }

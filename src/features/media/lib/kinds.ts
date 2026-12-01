@@ -4,7 +4,8 @@ import { extension } from "@shared/paths"
 import { fileKind } from "@/lib/file-kind"
 
 /** How the lightbox shows a file. */
-export type PreviewKind = "image" | "video" | "audio" | "pdf" | "markdown" | "text" | "other"
+export type PreviewKind =
+  "image" | "video" | "audio" | "pdf" | "markdown" | "text" | "other"
 
 interface Describable {
   name: string
@@ -16,7 +17,8 @@ const MARKDOWN = new Set(["md", "markdown", "mdx"])
 /** Camera RAW: listed as photos, but no browser can decode them. */
 const RAW = new Set(["dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf"])
 const HEIC = new Set(["heic", "heif"])
-const TEXTUAL_TYPES = /^(text\/|application\/(json|xml|javascript|x-sh|x-yaml|toml|sql))/
+const TEXTUAL_TYPES =
+  /^(text\/|application\/(json|xml|javascript|x-sh|x-yaml|toml|sql))/
 
 /**
  * Photo or video. A known non-media extension wins over a media content type: browsers label
@@ -27,7 +29,9 @@ export function mediaKind(item: Describable): MediaKind | null {
   const kind = mediaKindOf(item.name, item.contentType)
   if (!kind) return null
   const byName = fileKind({ name: item.name })
-  return byName === "other" || byName === "image" || byName === "video" ? kind : null
+  return byName === "other" || byName === "image" || byName === "video"
+    ? kind
+    : null
 }
 
 export function previewKind(item: Describable): PreviewKind {
@@ -67,7 +71,9 @@ export function isRaw(item: Describable): boolean {
 export function browserDecodesHeic(): boolean {
   if (typeof navigator === "undefined") return false
   const ua = navigator.userAgent
-  return /Safari\//.test(ua) && !/(Chrome|Chromium|CriOS|Edg|OPR|Android)\//.test(ua)
+  return (
+    /Safari\//.test(ua) && !/(Chrome|Chromium|CriOS|Edg|OPR|Android)\//.test(ua)
+  )
 }
 
 /** Files we can build a v2 thumbnail for (decode a frame of). */

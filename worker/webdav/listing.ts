@@ -18,14 +18,24 @@ export interface ListingEntry {
   contentType: string
 }
 
-const TEXT: Record<ListingLang, { root: string; empty: string; items: (n: number) => string }> = {
+const TEXT: Record<
+  ListingLang,
+  { root: string; empty: string; items: (n: number) => string }
+> = {
   zh: { root: "根目录", empty: "此文件夹为空", items: (n) => `${n} 项` },
-  en: { root: "Root", empty: "This folder is empty", items: (n) => `${n} ${n === 1 ? "item" : "items"}` },
+  en: {
+    root: "Root",
+    empty: "This folder is empty",
+    items: (n) => `${n} ${n === 1 ? "item" : "items"}`,
+  },
 }
 
 /** The first Accept-Language entry decides (same rule as the share landing page). */
 export function listingLang(request: Request): ListingLang {
-  const first = (request.headers.get("Accept-Language") ?? "").split(",")[0]!.trim().toLowerCase()
+  const first = (request.headers.get("Accept-Language") ?? "")
+    .split(",")[0]!
+    .trim()
+    .toLowerCase()
   return first.startsWith("zh") ? "zh" : "en"
 }
 
@@ -128,7 +138,11 @@ function renderCrumbs(path: string, rootLabel: string): string {
   return nodes.join(`<span class="sep" aria-hidden="true">/</span>`)
 }
 
-export function renderListingPage(options: { lang: ListingLang; path: string; entries: ListingEntry[] }): string {
+export function renderListingPage(options: {
+  lang: ListingLang
+  path: string
+  entries: ListingEntry[]
+}): string {
   const t = TEXT[options.lang]
   const rows = options.entries
     .map((entry) => {

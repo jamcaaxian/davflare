@@ -11,7 +11,13 @@ import { FolderGlyph } from "./FileIcon"
  * Shown while files from the operating system hover the window. It never intercepts the drop:
  * folder cards and crumbs underneath stay live, and the card names which folder will receive them.
  */
-export function DropOverlay({ active, folder }: { active: boolean; folder: string }) {
+export function DropOverlay({
+  active,
+  folder,
+}: {
+  active: boolean
+  folder: string
+}) {
   const t = useT()
   const reduceMotion = useReducedMotion()
   const target = useDragState((state) => state.target)
@@ -40,21 +46,32 @@ export function DropOverlay({ active, folder }: { active: boolean; folder: strin
             <motion.div
               initial={reduceMotion ? false : { y: 24, scale: 0.96 }}
               animate={{ y: 0, scale: 1 }}
-              transition={{ type: "spring", stiffness: 420, damping: 30, delay: 0.03 }}
+              transition={{
+                type: "spring",
+                stiffness: 420,
+                damping: 30,
+                delay: 0.03,
+              }}
               className="flex w-full max-w-md items-center gap-4 rounded-[1.75rem] bg-popover py-4 pr-6 pl-4 text-popover-foreground shadow-float ring-1 ring-foreground/[0.06]"
             >
               <div className="relative shrink-0">
                 <FolderGlyph className="w-14 drop-shadow-[0_10px_16px_oklch(0.45_0.12_248/0.25)]" />
                 <motion.span
                   animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
-                  transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+                  transition={{
+                    duration: 1.4,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
                   className="absolute -top-1.5 -right-1.5 flex size-7 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-[0_6px_16px_-4px_var(--brand)] ring-[3px] ring-popover"
                 >
                   <ArrowUpIcon className="size-3.5" strokeWidth={2.75} />
                 </motion.span>
               </div>
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-base font-semibold tracking-tight">{t("files.dropTitle")}</p>
+                <p className="text-base font-semibold tracking-tight">
+                  {t("files.dropTitle")}
+                </p>
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.p
                     key={destination}
@@ -67,7 +84,9 @@ export function DropOverlay({ active, folder }: { active: boolean; folder: strin
                     {t("files.dropDestination", { folder: name })}
                   </motion.p>
                 </AnimatePresence>
-                <p className="truncate text-xs text-muted-foreground/80">{t("files.dropHint")}</p>
+                <p className="truncate text-xs text-muted-foreground/80">
+                  {t("files.dropHint")}
+                </p>
               </div>
             </motion.div>
           </motion.div>

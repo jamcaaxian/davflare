@@ -20,7 +20,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useLocale, useT, type Locale, type Translate } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -45,16 +49,29 @@ const GROUP: Record<TransferStatus, number> = {
 }
 
 /** Status line under the title: what is happening, and for how long. */
-export function summaryText(summary: TransferSummary, t: Translate, locale: Locale): string {
+export function summaryText(
+  summary: TransferSummary,
+  t: Translate,
+  locale: Locale
+): string {
   if (summary.pending > 0) {
     const parts: string[] = []
-    if (summary.uploading) parts.push(t("transfers.summaryUploading", { count: summary.uploading }))
-    if (summary.downloading) parts.push(t("transfers.summaryDownloading", { count: summary.downloading }))
-    if (summary.eta) parts.push(t("transfers.summaryEta", { time: formatDuration(summary.eta, locale) }))
+    if (summary.uploading)
+      parts.push(t("transfers.summaryUploading", { count: summary.uploading }))
+    if (summary.downloading)
+      parts.push(
+        t("transfers.summaryDownloading", { count: summary.downloading })
+      )
+    if (summary.eta)
+      parts.push(
+        t("transfers.summaryEta", { time: formatDuration(summary.eta, locale) })
+      )
     return parts.join(" · ")
   }
-  if (summary.failed) return t("transfers.summaryFailed", { count: summary.failed })
-  if (summary.paused) return t("transfers.summaryPaused", { count: summary.paused })
+  if (summary.failed)
+    return t("transfers.summaryFailed", { count: summary.failed })
+  if (summary.paused)
+    return t("transfers.summaryPaused", { count: summary.paused })
   if (summary.total) return t("transfers.summaryDone")
   return t("transfers.summaryEmpty")
 }
@@ -77,18 +94,33 @@ function useSortedIds(): string[] {
         const y = tasks[b]
         const group = GROUP[x.status] - GROUP[y.status]
         if (group !== 0) return group
-        if (GROUP[x.status] === 4) return (y.finishedAt ?? 0) - (x.finishedAt ?? 0)
+        if (GROUP[x.status] === 4)
+          return (y.finishedAt ?? 0) - (x.finishedAt ?? 0)
         return x.createdAt - y.createdAt
       })
   }, [signature])
 }
 
-function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function HeaderButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} className="text-muted-foreground" />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            onClick={onClick}
+            className="text-muted-foreground"
+          />
         }
       >
         {children}
@@ -102,7 +134,11 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
  * `dock`: the floating card on desktop (closable); `sheet`: the phone drawer; `popover`: anchored to
  * a trigger.
  */
-export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | "sheet" | "dock" }) {
+export function TransfersPanel({
+  variant = "popover",
+}: {
+  variant?: "popover" | "sheet" | "dock"
+}) {
   const t = useT()
   const locale = useLocale()
   const summary = useTransfersState((state) => state.summary)
@@ -125,42 +161,73 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
 
   return (
     <div className="flex min-h-0 flex-col" data-slot="transfers-panel">
-      <div className={cn("flex items-start gap-3 px-4 pt-3.5 pb-3", variant === "sheet" && "pt-2")}>
+      <div
+        className={cn(
+          "flex items-start gap-3 px-4 pt-3.5 pb-3",
+          variant === "sheet" && "pt-2"
+        )}
+      >
         <div className="min-w-0 flex-1">
-          <div className="text-[0.9375rem] font-semibold tracking-tight">{t("transfers.transfers")}</div>
-          <div className="numeric mt-0.5 truncate text-xs text-muted-foreground" aria-live="off">
+          <div className="text-[0.9375rem] font-semibold tracking-tight">
+            {t("transfers.transfers")}
+          </div>
+          <div
+            className="mt-0.5 truncate numeric text-xs text-muted-foreground"
+            aria-live="off"
+          >
             {summaryText(summary, t, locale)}
           </div>
         </div>
         <div className="-mr-1.5 flex items-center gap-0.5">
           {summary.pending > 0 ? (
-            <HeaderButton label={t("transfers.pauseAll")} onClick={() => transferEngine.pauseAll()}>
+            <HeaderButton
+              label={t("transfers.pauseAll")}
+              onClick={() => transferEngine.pauseAll()}
+            >
               <PauseIcon />
             </HeaderButton>
           ) : (summary.paused ?? 0) > 0 ? (
-            <HeaderButton label={t("transfers.resumeAll")} onClick={() => transferEngine.resumeAll()}>
+            <HeaderButton
+              label={t("transfers.resumeAll")}
+              onClick={() => transferEngine.resumeAll()}
+            >
               <PlayIcon />
             </HeaderButton>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="ghost" size="icon-sm" aria-label={t("transfers.more")} className="text-muted-foreground" />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("transfers.more")}
+                  className="text-muted-foreground"
+                />
               }
             >
               <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem disabled={summary.failed === 0} onClick={() => transferEngine.retryFailed()}>
+              <DropdownMenuItem
+                disabled={summary.failed === 0}
+                onClick={() => transferEngine.retryFailed()}
+              >
                 <RotateCwIcon />
                 {t("transfers.retryFailed")}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!finished} onClick={() => transferEngine.clearFinished()}>
+              <DropdownMenuItem
+                disabled={!finished}
+                onClick={() => transferEngine.clearFinished()}
+              >
                 <Trash2Icon />
                 {t("transfers.clearFinished")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" disabled={!hasWork} onClick={() => transferEngine.cancelAll()}>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={!hasWork}
+                onClick={() => transferEngine.cancelAll()}
+              >
                 <XCircleIcon />
                 {t("transfers.cancelAll")}
               </DropdownMenuItem>
@@ -170,10 +237,18 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
             label={collapsed ? t("transfers.expand") : t("transfers.collapse")}
             onClick={toggleTransfersCollapsed}
           >
-            <ChevronDownIcon className={cn("transition-transform duration-200 ease-out-strong", collapsed && "-rotate-180")} />
+            <ChevronDownIcon
+              className={cn(
+                "transition-transform duration-200 ease-out-strong",
+                collapsed && "-rotate-180"
+              )}
+            />
           </HeaderButton>
           {variant === "dock" ? (
-            <HeaderButton label={t("transfers.close")} onClick={() => setTransfersPanelOpen(false)}>
+            <HeaderButton
+              label={t("transfers.close")}
+              onClick={() => setTransfersPanelOpen(false)}
+            >
               <XIcon />
             </HeaderButton>
           ) : null}
@@ -185,7 +260,9 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
           <div className="h-1 overflow-hidden rounded-full bg-foreground/[0.07]">
             <div
               className="h-full rounded-full bg-brand transition-[width] duration-500 ease-out-strong motion-reduce:transition-none"
-              style={{ width: `${Math.max(2, (summary.progress ?? 0) * 100)}%` }}
+              style={{
+                width: `${Math.max(2, (summary.progress ?? 0) * 100)}%`,
+              }}
             />
           </div>
         </div>
@@ -196,8 +273,12 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
           <span className="flex size-10 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
             <ArrowDownUpIcon className="size-5" />
           </span>
-          <div className="text-sm font-medium">{t("transfers.summaryEmpty")}</div>
-          <div className="text-xs text-muted-foreground">{t("transfers.summaryEmptyHint")}</div>
+          <div className="text-sm font-medium">
+            {t("transfers.summaryEmpty")}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {t("transfers.summaryEmptyHint")}
+          </div>
         </div>
       ) : (
         <div
@@ -213,12 +294,17 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
                 : "max-h-[min(26.5rem,58vh)]"
           )}
         >
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+          <div
+            style={{ height: virtualizer.getTotalSize(), position: "relative" }}
+          >
             {virtualizer.getVirtualItems().map((item) => (
               <div
                 key={item.key}
                 className="absolute inset-x-0 top-0"
-                style={{ height: item.size, transform: `translateY(${item.start}px)` }}
+                style={{
+                  height: item.size,
+                  transform: `translateY(${item.start}px)`,
+                }}
               >
                 <TransferRow id={ids[item.index]} />
               </div>

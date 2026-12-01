@@ -28,7 +28,11 @@ export function NotFoundPage() {
           <EmptyDescription>{t("shell.notFoundDescription")}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Link to="/files/$" params={{ _splat: "" }} className={buttonVariants()}>
+          <Link
+            to="/files/$"
+            params={{ _splat: "" }}
+            className={buttonVariants()}
+          >
             {t("shell.backToFiles")}
           </Link>
         </EmptyContent>
@@ -41,14 +45,19 @@ export function RouteErrorPage({ error, reset }: ErrorComponentProps) {
   const t = useT()
   // A chunk of an older build (the app was open across a deploy): load the new build instead.
   // `reloadIntoNewBuild` is idempotent per page and rate-limited, so a double render is harmless.
-  const [reloading] = React.useState(() => isStaleBuildError(error) && reloadIntoNewBuild())
+  const [reloading] = React.useState(
+    () => isStaleBuildError(error) && reloadIntoNewBuild()
+  )
   if (reloading) return <SplashScreen />
   if (import.meta.env.DEV) console.error(error)
   return (
     <div className="flex min-h-[70dvh] items-center justify-center p-6">
       <Empty>
         <EmptyHeader>
-          <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-destructive/10 text-destructive">
+          <EmptyMedia
+            variant="icon"
+            className="size-12 rounded-2xl bg-destructive/10 text-destructive"
+          >
             <TriangleAlertIcon className="size-6" />
           </EmptyMedia>
           <EmptyTitle>{t("shell.errorTitle")}</EmptyTitle>

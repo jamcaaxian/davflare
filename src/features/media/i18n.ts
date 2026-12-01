@@ -9,7 +9,8 @@ export const mediaMessages = defineMessages({
   },
   photosCount: {
     zh: ({ count }) => `${count} 张照片和视频`,
-    en: ({ count }) => `${count} ${Number(String(count).replace(/\D/g, "")) === 1 ? "photo or video" : "photos and videos"}`,
+    en: ({ count }) =>
+      `${count} ${Number(String(count).replace(/\D/g, "")) === 1 ? "photo or video" : "photos and videos"}`,
   },
   photosScanning: {
     zh: ({ count }) => `正在整理时间线… 已找到 ${count} 项`,
@@ -49,11 +50,23 @@ export const mediaMessages = defineMessages({
   loadingOriginal: { zh: "正在载入原图", en: "Loading full resolution" },
   loadFailed: { zh: "无法载入这张照片", en: "Couldn't load this photo" },
   loadFileFailed: { zh: "无法载入这个文件", en: "Couldn't load this file" },
-  loadFailedHint: { zh: "它可能已被移动或删除，也可能是网络问题。", en: "It may have moved, or the connection dropped." },
-  noPreviewHint: { zh: "下载后用合适的应用打开。", en: "Download it to open it in another app." },
-  rawHint: { zh: "浏览器无法直接显示相机 RAW 格式，下载后用照片应用打开。", en: "Browsers can't show camera RAW files. Download it to open it in a photo app." },
+  loadFailedHint: {
+    zh: "它可能已被移动或删除，也可能是网络问题。",
+    en: "It may have moved, or the connection dropped.",
+  },
+  noPreviewHint: {
+    zh: "下载后用合适的应用打开。",
+    en: "Download it to open it in another app.",
+  },
+  rawHint: {
+    zh: "浏览器无法直接显示相机 RAW 格式，下载后用照片应用打开。",
+    en: "Browsers can't show camera RAW files. Download it to open it in a photo app.",
+  },
   tooLarge: { zh: "文件太大，无法在这里预览", en: "Too large to preview here" },
-  tooLargeHint: { zh: "超过 {size} 的文本文件请下载后查看。", en: "Text files over {size} open after downloading." },
+  tooLargeHint: {
+    zh: "超过 {size} 的文本文件请下载后查看。",
+    en: "Text files over {size} open after downloading.",
+  },
   openInNewTab: { zh: "在新标签页中打开", en: "Open in New Tab" },
   heicConverting: { zh: "正在转换 HEIC 照片", en: "Converting HEIC photo" },
 
@@ -70,7 +83,10 @@ export const mediaMessages = defineMessages({
     en: ({ count }) => `${count} ${Number(count) === 1 ? "line" : "lines"}`,
   },
   textEditor: { zh: "{name} 的内容", en: "Contents of {name}" },
-  conflictTitle: { zh: "文件已在别处被修改", en: "This file changed somewhere else" },
+  conflictTitle: {
+    zh: "文件已在别处被修改",
+    en: "This file changed somewhere else",
+  },
   conflictDescription: {
     zh: "打开之后，另一个设备或应用保存了新版本。覆盖会丢掉那边的修改；重新载入会丢掉你在这里的修改。",
     en: "Another device or app saved a newer version after you opened it. Overwriting loses those changes; reloading loses yours.",
@@ -78,7 +94,10 @@ export const mediaMessages = defineMessages({
   overwrite: { zh: "覆盖", en: "Overwrite" },
   reload: { zh: "重新载入", en: "Reload" },
   discardTitle: { zh: "放弃未保存的修改？", en: "Discard unsaved changes?" },
-  discardDescription: { zh: "对“{name}”的修改还没有保存。", en: "Your changes to “{name}” haven't been saved." },
+  discardDescription: {
+    zh: "对“{name}”的修改还没有保存。",
+    en: "Your changes to “{name}” haven't been saved.",
+  },
   discard: { zh: "放弃修改", en: "Discard" },
   keepEditing: { zh: "继续编辑", en: "Keep editing" },
 
@@ -107,6 +126,9 @@ export const mediaMessages = defineMessages({
   showInFolder: { zh: "在文件夹中显示", en: "Show in folder" },
   copyCoordinates: { zh: "复制坐标", en: "Copy coordinates" },
   coordinatesCopied: { zh: "坐标已复制", en: "Coordinates copied" },
-  noCamera: { zh: "这张照片没有记录相机信息", en: "No camera details were recorded" },
+  noCamera: {
+    zh: "这张照片没有记录相机信息",
+    en: "No camera details were recorded",
+  },
   uploadedAt: { zh: "上传于", en: "Uploaded" },
 })

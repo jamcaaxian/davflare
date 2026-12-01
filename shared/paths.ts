@@ -20,8 +20,7 @@ export type PathProblem =
   | "directory"
 
 export type PathResult<T = string> =
-  | { ok: true; key: T }
-  | { ok: false; problem: PathProblem }
+  { ok: true; key: T } | { ok: false; problem: PathProblem }
 
 /** Trim, turn backslashes into slashes, drop leading slashes. Never URL-decodes. */
 export function cleanPath(raw: string | null | undefined): string {
@@ -72,7 +71,9 @@ export function normalizeFileKey(raw: string | null | undefined): PathResult {
  * A folder as a listing prefix: `""` for the root, otherwise `"a/b/"` (always with a
  * trailing slash). An empty input is the root, not an error.
  */
-export function normalizeFolderPrefix(raw: string | null | undefined): PathResult {
+export function normalizeFolderPrefix(
+  raw: string | null | undefined
+): PathResult {
   const cleaned = cleanPath(raw)
   if (!cleaned) return { ok: true, key: "" }
   const parts = splitSegments(cleaned)
@@ -126,7 +127,8 @@ export function encodeKeyForUrl(key: string): string {
 export function ancestorKeys(key: string): string[] {
   const parts = key.replace(/\/+$/, "").split("/").filter(Boolean)
   const result: string[] = []
-  for (let i = 1; i < parts.length; i++) result.push(parts.slice(0, i).join("/"))
+  for (let i = 1; i < parts.length; i++)
+    result.push(parts.slice(0, i).join("/"))
   return result
 }
 
@@ -134,7 +136,10 @@ export function ancestorKeys(key: string): string[] {
  * True when `key` is `root` itself or inside it. An empty root contains everything.
  * Both arguments are normalised keys (no leading/trailing slash).
  */
-export function isWithinRoot(key: string, root: string | null | undefined): boolean {
+export function isWithinRoot(
+  key: string,
+  root: string | null | undefined
+): boolean {
   const base = (root ?? "").replace(/^\/+|\/+$/g, "")
   if (!base) return true
   const target = key.replace(/\/+$/, "")

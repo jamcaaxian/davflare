@@ -6,7 +6,12 @@
 import type { ConfigResponse, FeatureFlags } from "@shared/api/config"
 import type { Context } from "hono"
 import { extractBearerToken, requireOwner } from "../core/auth"
-import { loadFeatureFlags, normalizeFeatureFlags, parseConfigPatch, saveFeatureFlags } from "../core/flags"
+import {
+  loadFeatureFlags,
+  normalizeFeatureFlags,
+  parseConfigPatch,
+  saveFeatureFlags,
+} from "../core/flags"
 import { normalizeSitesHost } from "../core/hosts"
 import { badRequest, HttpError, json, unauthorized } from "../core/http"
 import { readJson } from "../core/validate"
@@ -35,7 +40,11 @@ async function patchConfig(c: Context<AppEnv>): Promise<Response> {
   const principal = c.get("principal")
   if (principal.kind !== "owner") {
     if (principal.kind === "token" || extractBearerToken(c.req.raw)) {
-      throw new HttpError(403, "forbidden", "API keys cannot change feature flags")
+      throw new HttpError(
+        403,
+        "forbidden",
+        "API keys cannot change feature flags"
+      )
     }
     throw unauthorized()
   }

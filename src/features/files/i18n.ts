@@ -1,7 +1,8 @@
 import { defineMessages } from "@/lib/i18n/core"
 
 const count = (vars: Record<string, string | number>) => Number(vars.count)
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`
 
 export const filesMessages = defineMessages({
   root: { zh: "全部文件", en: "All files" },
@@ -38,13 +39,20 @@ export const filesMessages = defineMessages({
   densityCompact: { zh: "紧凑", en: "Compact" },
   summary: {
     zh: ({ folders, files }) =>
-      [Number(folders) ? `${folders} 个文件夹` : "", Number(files) ? `${files} 个文件` : ""]
+      [
+        Number(folders) ? `${folders} 个文件夹` : "",
+        Number(files) ? `${files} 个文件` : "",
+      ]
         .filter(Boolean)
         .join("，") || "空",
     en: ({ folders, files }) =>
       [
-        Number(folders) ? `${folders} ${Number(folders) === 1 ? "folder" : "folders"}` : "",
-        Number(files) ? `${files} ${Number(files) === 1 ? "file" : "files"}` : "",
+        Number(folders)
+          ? `${folders} ${Number(folders) === 1 ? "folder" : "folders"}`
+          : "",
+        Number(files)
+          ? `${files} ${Number(files) === 1 ? "file" : "files"}`
+          : "",
       ]
         .filter(Boolean)
         .join(", ") || "Empty",
@@ -98,8 +106,14 @@ export const filesMessages = defineMessages({
   nameLabel: { zh: "名称", en: "Name" },
   nameEmpty: { zh: "请输入名称。", en: "Enter a name." },
   nameSlash: { zh: "名称里不能有 “/”。", en: "Names can't contain “/”." },
-  nameDots: { zh: "不能使用 “.” 或 “..” 作为名称。", en: "“.” and “..” can't be used as names." },
-  nameTaken: { zh: "这里已经有同名的项目了。", en: "Something here already has that name." },
+  nameDots: {
+    zh: "不能使用 “.” 或 “..” 作为名称。",
+    en: "“.” and “..” can't be used as names.",
+  },
+  nameTaken: {
+    zh: "这里已经有同名的项目了。",
+    en: "Something here already has that name.",
+  },
   nameTooLong: { zh: "名称太长了。", en: "That name is too long." },
   extensionChange: {
     zh: "扩展名会从 “{from}” 改为 “{to}”，文件可能无法正常打开。",
@@ -120,14 +134,21 @@ export const filesMessages = defineMessages({
 
   /* folder picker */
   moveTitle: {
-    zh: (vars) => (count(vars) === 1 ? `移动「${vars.name}」` : `移动 ${count(vars)} 项`),
-    en: (vars) => (count(vars) === 1 ? `Move “${vars.name}”` : `Move ${count(vars)} items`),
+    zh: (vars) =>
+      count(vars) === 1 ? `移动「${vars.name}」` : `移动 ${count(vars)} 项`,
+    en: (vars) =>
+      count(vars) === 1 ? `Move “${vars.name}”` : `Move ${count(vars)} items`,
   },
   copyTitle: {
-    zh: (vars) => (count(vars) === 1 ? `复制「${vars.name}」` : `复制 ${count(vars)} 项`),
-    en: (vars) => (count(vars) === 1 ? `Copy “${vars.name}”` : `Copy ${count(vars)} items`),
+    zh: (vars) =>
+      count(vars) === 1 ? `复制「${vars.name}」` : `复制 ${count(vars)} 项`,
+    en: (vars) =>
+      count(vars) === 1 ? `Copy “${vars.name}”` : `Copy ${count(vars)} items`,
   },
-  pickerDescription: { zh: "选择目标文件夹", en: "Choose a destination folder" },
+  pickerDescription: {
+    zh: "选择目标文件夹",
+    en: "Choose a destination folder",
+  },
   moveHere: { zh: "移到这里", en: "Move here" },
   copyHere: { zh: "复制到这里", en: "Copy here" },
   currentLocation: { zh: "当前位置", en: "Current location" },
@@ -142,9 +163,14 @@ export const filesMessages = defineMessages({
 
   /* delete */
   deleteTitle: {
-    zh: (vars) => (count(vars) === 1 ? `永久删除「${vars.name}」？` : `永久删除 ${count(vars)} 项？`),
+    zh: (vars) =>
+      count(vars) === 1
+        ? `永久删除「${vars.name}」？`
+        : `永久删除 ${count(vars)} 项？`,
     en: (vars) =>
-      count(vars) === 1 ? `Delete “${vars.name}” permanently?` : `Delete ${count(vars)} items permanently?`,
+      count(vars) === 1
+        ? `Delete “${vars.name}” permanently?`
+        : `Delete ${count(vars)} items permanently?`,
   },
   deleteDescription: {
     zh: "此操作不能撤销，项目不会进入回收站。",
@@ -155,31 +181,66 @@ export const filesMessages = defineMessages({
   /* toasts */
   undo: { zh: "撤销", en: "Undo" },
   trashed: {
-    zh: (vars) => (count(vars) === 1 ? `「${vars.name}」已移到回收站` : `${count(vars)} 项已移到回收站`),
-    en: (vars) => (count(vars) === 1 ? `“${vars.name}” moved to Trash` : `${count(vars)} items moved to Trash`),
+    zh: (vars) =>
+      count(vars) === 1
+        ? `「${vars.name}」已移到回收站`
+        : `${count(vars)} 项已移到回收站`,
+    en: (vars) =>
+      count(vars) === 1
+        ? `“${vars.name}” moved to Trash`
+        : `${count(vars)} items moved to Trash`,
   },
   restored: {
-    zh: (vars) => (count(vars) === 1 ? `已恢复「${vars.name}」` : `已恢复 ${count(vars)} 项`),
-    en: (vars) => (count(vars) === 1 ? `Restored “${vars.name}”` : `Restored ${count(vars)} items`),
+    zh: (vars) =>
+      count(vars) === 1 ? `已恢复「${vars.name}」` : `已恢复 ${count(vars)} 项`,
+    en: (vars) =>
+      count(vars) === 1
+        ? `Restored “${vars.name}”`
+        : `Restored ${count(vars)} items`,
   },
-  restoreFailed: { zh: "没能恢复，请到回收站中手动恢复。", en: "Couldn't restore — use the Trash instead." },
+  restoreFailed: {
+    zh: "没能恢复，请到回收站中手动恢复。",
+    en: "Couldn't restore — use the Trash instead.",
+  },
   deleted: {
-    zh: (vars) => (count(vars) === 1 ? `已永久删除「${vars.name}」` : `已永久删除 ${count(vars)} 项`),
-    en: (vars) => (count(vars) === 1 ? `Deleted “${vars.name}”` : `Deleted ${count(vars)} items`),
+    zh: (vars) =>
+      count(vars) === 1
+        ? `已永久删除「${vars.name}」`
+        : `已永久删除 ${count(vars)} 项`,
+    en: (vars) =>
+      count(vars) === 1
+        ? `Deleted “${vars.name}”`
+        : `Deleted ${count(vars)} items`,
   },
   moved: {
-    zh: (vars) => (count(vars) === 1 ? `已移动到「${vars.folder}」` : `已将 ${count(vars)} 项移动到「${vars.folder}」`),
-    en: (vars) => (count(vars) === 1 ? `Moved to ${vars.folder}` : `Moved ${count(vars)} items to ${vars.folder}`),
+    zh: (vars) =>
+      count(vars) === 1
+        ? `已移动到「${vars.folder}」`
+        : `已将 ${count(vars)} 项移动到「${vars.folder}」`,
+    en: (vars) =>
+      count(vars) === 1
+        ? `Moved to ${vars.folder}`
+        : `Moved ${count(vars)} items to ${vars.folder}`,
   },
   copied: {
-    zh: (vars) => (count(vars) === 1 ? `已复制到「${vars.folder}」` : `已将 ${count(vars)} 项复制到「${vars.folder}」`),
-    en: (vars) => (count(vars) === 1 ? `Copied to ${vars.folder}` : `Copied ${count(vars)} items to ${vars.folder}`),
+    zh: (vars) =>
+      count(vars) === 1
+        ? `已复制到「${vars.folder}」`
+        : `已将 ${count(vars)} 项复制到「${vars.folder}」`,
+    en: (vars) =>
+      count(vars) === 1
+        ? `Copied to ${vars.folder}`
+        : `Copied ${count(vars)} items to ${vars.folder}`,
   },
   partialFailure: {
     zh: (vars) => `${count(vars)} 项未能完成：${vars.names}`,
-    en: (vars) => `${plural(count(vars), "item", "items")} failed: ${vars.names}`,
+    en: (vars) =>
+      `${plural(count(vars), "item", "items")} failed: ${vars.names}`,
   },
-  conflict: { zh: "「{name}」在目标位置已存在。", en: "“{name}” already exists there." },
+  conflict: {
+    zh: "「{name}」在目标位置已存在。",
+    en: "“{name}” already exists there.",
+  },
   pathCopied: { zh: "路径已复制", en: "Path copied" },
   linkCopied: { zh: "链接已复制", en: "Link copied" },
   clipboardCut: {
@@ -188,7 +249,8 @@ export const filesMessages = defineMessages({
   },
   clipboardCopied: {
     zh: (vars) => `已复制 ${count(vars)} 项 · 到目标文件夹按 ⌘V 粘贴`,
-    en: (vars) => `Copied ${plural(count(vars), "item", "items")} · paste with ⌘V`,
+    en: (vars) =>
+      `Copied ${plural(count(vars), "item", "items")} · paste with ⌘V`,
   },
   pastedImageName: { zh: "粘贴的图片", en: "Pasted image" },
   working: {
@@ -199,7 +261,10 @@ export const filesMessages = defineMessages({
   /* drag & drop */
   dropTitle: { zh: "松开即可上传", en: "Drop to upload" },
   dropDestination: { zh: "上传到「{folder}」", en: "Into {folder}" },
-  dropHint: { zh: "支持多个文件和整个文件夹", en: "Files and whole folders are welcome" },
+  dropHint: {
+    zh: "支持多个文件和整个文件夹",
+    en: "Files and whole folders are welcome",
+  },
   dragCount: {
     zh: (vars) => `${count(vars)} 项`,
     en: (vars) => plural(count(vars), "item", "items"),
@@ -220,7 +285,10 @@ export const filesMessages = defineMessages({
   contains: { zh: "包含", en: "Contains" },
   totalSize: { zh: "总大小", en: "Total size" },
   noSelectionTitle: { zh: "没有选中的项目", en: "Nothing selected" },
-  noSelectionHint: { zh: "选择文件或文件夹即可查看详情。", en: "Select a file or folder to see its details." },
+  noSelectionHint: {
+    zh: "选择文件或文件夹即可查看详情。",
+    en: "Select a file or folder to see its details.",
+  },
   copyValue: { zh: "复制", en: "Copy" },
 
   /* breadcrumbs */

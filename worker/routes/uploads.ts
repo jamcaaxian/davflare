@@ -19,21 +19,47 @@ import type {
   MultipartPartResponse,
   UploadResponse,
 } from "@shared/api/uploads"
-import { MTIME_HEADER, MULTIPART_MAX_PARTS, SINGLE_UPLOAD_MAX_BYTES } from "@shared/constants"
+import {
+  MTIME_HEADER,
+  MULTIPART_MAX_PARTS,
+  SINGLE_UPLOAD_MAX_BYTES,
+} from "@shared/constants"
 import { normalizeFolderPrefix, normalizeKey } from "@shared/paths"
-import { assertWithinRoot, requireScope, requireWritable, type Principal } from "../core/auth"
-import { badRequest, conflict, expectKey, HttpError, json, noContent } from "../core/http"
+import {
+  assertWithinRoot,
+  requireScope,
+  requireWritable,
+  type Principal,
+} from "../core/auth"
+import {
+  badRequest,
+  conflict,
+  expectKey,
+  HttpError,
+  json,
+  noContent,
+} from "../core/http"
 import { parseMtime, Storage } from "../core/storage"
 import { isRecord, isTruthyParam, readJson } from "../core/validate"
 import type { Env } from "../env"
 import { createRouter } from "../hono"
 import { sanitizeUploadName } from "../services/files"
-import { abortMultipart, completeMultipart, createMultipart, uploadPart, uploadToFolder } from "../services/uploads"
+import {
+  abortMultipart,
+  completeMultipart,
+  createMultipart,
+  uploadPart,
+  uploadToFolder,
+} from "../services/uploads"
 
 export const uploadRoutes = createRouter()
 
-const TOO_LARGE = "单次上传超过 Cloudflare Workers 约 100MB 的请求限制。更大的文件请改用网页端分块上传。"
-const MULTIPART_PATH = { missing: "分块上传需要 path 指向完整文件键", internal: "禁止写入内部目录" } as const
+const TOO_LARGE =
+  "单次上传超过 Cloudflare Workers 约 100MB 的请求限制。更大的文件请改用网页端分块上传。"
+const MULTIPART_PATH = {
+  missing: "分块上传需要 path 指向完整文件键",
+  internal: "禁止写入内部目录",
+} as const
 
 function tooLarge(): HttpError {
   return new HttpError(413, "payload_too_large", TOO_LARGE)
@@ -55,7 +81,9 @@ function writer(principal: Principal, key: string): void {
 }
 
 /** A stream that is known to carry at least one byte (an empty raw upload is a 400, like before). */
-async function nonEmpty(stream: ReadableStream<Uint8Array>): Promise<ReadableStream<Uint8Array>> {
+async function nonEmpty(
+  stream: ReadableStream<Uint8Array>
+): Promise<ReadableStream<Uint8Array>> {
   const reader = stream.getReader()
   let first: Uint8Array | undefined
   for (;;) {
@@ -95,7 +123,8 @@ interface IncomingFile {
 
 async function readIncomingFile(request: Request): Promise<IncomingFile> {
   const declared = declaredLength(request)
-  if (declared !== undefined && declared >= SINGLE_UPLOAD_MAX_BYTES) throw tooLarge()
+  if (declared !== undefined && declared >= SINGLE_UPLOAD_MAX_BYTES)
+    throw tooLarge()
   const contentType = request.headers.get("Content-Type") ?? ""
 
   if (contentType.toLowerCase().includes("multipart/form-data")) {
@@ -106,11 +135,17 @@ async function readIncomingFile(request: Request): Promise<IncomingFile> {
       throw badRequest("无法解析上传内容")
     }
     const file = form.get("file")
-    if (!(file instanceof File)) throw badRequest("请使用 multipart 字段 file 上传文件")
+    if (!(file instanceof File))
+      throw badRequest("请使用 multipart 字段 file 上传文件")
     if (file.size >= SINGLE_UPLOAD_MAX_BYTES) throw tooLarge()
     const name = sanitizeUploadName(file.name)
     if (!name) throw badRequest("文件名无效")
-    return { name, body: file.stream(), size: file.size, contentType: file.type || "application/octet-stream" }
+    return {
+      name,
+      body: file.stream(),
+      size: file.size,
+      contentType: file.type || "application/octet-stream",
+    }
   }
 
   const name = sanitizeUploadName(request.headers.get("X-File-Name") ?? "")
@@ -124,8 +159,16 @@ async function readIncomingFile(request: Request): Promise<IncomingFile> {
   }
 }
 
-async function singleUpload(env: Env, principal: Principal, request: Request, url: URL): Promise<Response> {
-  const folder = expectKey(normalizeFolderPrefix(url.searchParams.get("path")), { internal: "禁止写入内部目录" })
+async function singleUpload(
+  env: Env,
+  principal: Principal,
+  request: Request,
+  url: URL
+): Promise<Response> {
+  const folder = expectKey(
+    normalizeFolderPrefix(url.searchParams.get("path")),
+    { internal: "禁止写入内部目录" }
+  )
   // The name is a single segment, so the target stays inside the folder (and a token's root).
   writer(principal, folder.replace(/\/$/, ""))
   const incoming = await readIncomingFile(request)
@@ -148,24 +191,33 @@ function multipartKey(url: URL): string {
 /** Legacy answered every multipart failure (unknown upload, bad parts…) with a 400 + message. */
 function multipartFailure(error: unknown, fallback: string): HttpError {
   if (error instanceof HttpError) {
-    return error.status === 404 ? new HttpError(400, error.code, error.message) : error
+    return error.status === 404
+      ? new HttpError(400, error.code, error.message)
+      : error
   }
-  return badRequest(error instanceof Error && error.message ? error.message : fallback)
+  return badRequest(
+    error instanceof Error && error.message ? error.message : fallback
+  )
 }
 
 function parsePartNumber(raw: string | null): number {
   if (!raw || !/^\d+$/.test(raw)) throw badRequest("partNumber 不合法")
   const value = Number(raw)
-  if (value < 1 || value > MULTIPART_MAX_PARTS) throw badRequest(`partNumber 需在 1-${MULTIPART_MAX_PARTS}`)
+  if (value < 1 || value > MULTIPART_MAX_PARTS)
+    throw badRequest(`partNumber 需在 1-${MULTIPART_MAX_PARTS}`)
   return value
 }
 
 /** Ascending, unique, in range, each with an etag — what R2 needs (legacy validation). */
 function parseParts(body: unknown): MultipartPart[] {
-  if (!isRecord(body) || !Array.isArray(body.parts)) throw badRequest("parts 参数不合法")
+  if (!isRecord(body) || !Array.isArray(body.parts))
+    throw badRequest("parts 参数不合法")
   const parts = body.parts.map((part: unknown) => ({
     partNumber: Number(isRecord(part) ? part.partNumber : Number.NaN),
-    etag: isRecord(part) && part.etag !== undefined && part.etag !== null ? String(part.etag) : "",
+    etag:
+      isRecord(part) && part.etag !== undefined && part.etag !== null
+        ? String(part.etag)
+        : "",
   }))
   const valid =
     parts.length > 0 &&
@@ -193,13 +245,17 @@ uploadRoutes.post("/", async (c) => {
   if (url.searchParams.has("uploads")) {
     const key = multipartKey(url)
     writer(principal, key)
-    if ((await new Storage(c.env.BUCKET).stat(key))?.kind === "dir") throw conflict("目标已存在且为目录，无法覆盖")
+    if ((await new Storage(c.env.BUCKET).stat(key))?.kind === "dir")
+      throw conflict("目标已存在且为目录，无法覆盖")
     const created = await createMultipart(c.env, {
       key,
       contentType: request.headers.get("Content-Type") || undefined,
       mtime: parseMtime(request.headers.get(MTIME_HEADER)),
     })
-    const body: MultipartCreateResponse = { key: created.key, uploadId: created.uploadId }
+    const body: MultipartCreateResponse = {
+      key: created.key,
+      uploadId: created.uploadId,
+    }
     return json(body, 201)
   }
 
@@ -222,7 +278,11 @@ uploadRoutes.post("/", async (c) => {
     } catch (error) {
       throw multipartFailure(error, "完成分块上传失败")
     }
-    const body: MultipartCompleteResponse = { key: object.key, size: object.size, etag: object.httpEtag ?? "" }
+    const body: MultipartCompleteResponse = {
+      key: object.key,
+      size: object.size,
+      etag: object.httpEtag ?? "",
+    }
     return json(body)
   }
 
@@ -244,11 +304,20 @@ uploadRoutes.put("/", async (c) => {
   if (!request.body) throw badRequest("缺少分块内容")
   let part: R2UploadedPart
   try {
-    part = await uploadPart(c.env, { key, uploadId, partNumber, body: request.body, size: declaredLength(request) })
+    part = await uploadPart(c.env, {
+      key,
+      uploadId,
+      partNumber,
+      body: request.body,
+      size: declaredLength(request),
+    })
   } catch (error) {
     throw multipartFailure(error, "上传分块失败")
   }
-  const body: MultipartPartResponse = { partNumber: part.partNumber, etag: part.etag }
+  const body: MultipartPartResponse = {
+    partNumber: part.partNumber,
+    etag: part.etag,
+  }
   return json(body)
 })
 

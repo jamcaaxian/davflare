@@ -11,7 +11,11 @@ import { INTERNAL_PREFIX, META, SITES_PREFIX } from "@shared/constants"
 import { basename, parentKey } from "@shared/paths"
 import { mapLimit } from "../../core/concurrency"
 import { badRequest } from "../../core/http"
-import { isDirectoryMarker, isValidThumbnailDigest, logicalMtime } from "../../core/storage"
+import {
+  isDirectoryMarker,
+  isValidThumbnailDigest,
+  logicalMtime,
+} from "../../core/storage"
 import { mediaFor, readPhotoIndex } from "./index-file"
 
 /** Sorts after every ASCII key below a prefix: skips the whole range in one `startAfter`. */
@@ -20,7 +24,10 @@ const RANGE_END = "￿"
 /** Ranges skipped when walking from the drive root. */
 const ROOT_SKIPPED = [INTERNAL_PREFIX, SITES_PREFIX]
 
-function decodeCursor(cursor: string | null | undefined): { cursor?: string; startAfter?: string } {
+function decodeCursor(cursor: string | null | undefined): {
+  cursor?: string
+  startAfter?: string
+} {
   if (!cursor) return {}
   if (cursor.startsWith("c:")) return { cursor: cursor.slice(2) }
   if (cursor.startsWith("a:")) return { startAfter: cursor.slice(2) }
@@ -28,7 +35,9 @@ function decodeCursor(cursor: string | null | undefined): { cursor?: string; sta
 }
 
 function iso(date: Date): string {
-  return Number.isNaN(date.getTime()) ? new Date(0).toISOString() : date.toISOString()
+  return Number.isNaN(date.getTime())
+    ? new Date(0).toISOString()
+    : date.toISOString()
 }
 
 export interface ScanResult {
@@ -54,9 +63,14 @@ export async function scanMedia(
   })
 
   const found: R2Object[] = []
-  let nextCursor: string | undefined = listing.truncated ? `c:${listing.cursor}` : undefined
+  let nextCursor: string | undefined = listing.truncated
+    ? `c:${listing.cursor}`
+    : undefined
   for (const object of listing.objects) {
-    const skipped = prefix === "" ? ROOT_SKIPPED.find((range) => object.key.startsWith(range)) : undefined
+    const skipped =
+      prefix === ""
+        ? ROOT_SKIPPED.find((range) => object.key.startsWith(range))
+        : undefined
     if (skipped) {
       // Everything after this key in the page belongs to the range (byte order) or comes after
       // it; resume past the range on the next request instead of paging through it.
@@ -71,7 +85,11 @@ export async function scanMedia(
   // One index read per folder present in the page.
   const dirs = [...new Set(found.map((object) => parentKey(object.key)))]
   const indexes = new Map(
-    await mapLimit(dirs, 6, async (dir) => [dir, await readPhotoIndex(bucket, dir)] as const)
+    await mapLimit(
+      dirs,
+      6,
+      async (dir) => [dir, await readPhotoIndex(bucket, dir)] as const
+    )
   )
 
   const items = found.map((object) => {
@@ -80,12 +98,18 @@ export async function scanMedia(
       size: object.size,
       uploaded: iso(object.uploaded),
       etag: object.httpEtag,
-      contentType: object.httpMetadata?.contentType || "application/octet-stream",
+      contentType:
+        object.httpMetadata?.contentType || "application/octet-stream",
     }
-    if (object.customMetadata?.[META.mtime]) item.mtime = iso(logicalMtime(object))
+    if (object.customMetadata?.[META.mtime])
+      item.mtime = iso(logicalMtime(object))
     const digest = object.customMetadata?.[META.thumbnail]
     if (isValidThumbnailDigest(digest)) item.thumbnail = digest
-    const media = mediaFor(indexes.get(parentKey(object.key)) ?? null, basename(object.key), object.httpEtag)
+    const media = mediaFor(
+      indexes.get(parentKey(object.key)) ?? null,
+      basename(object.key),
+      object.httpEtag
+    )
     if (media) item.media = media
     return item
   })

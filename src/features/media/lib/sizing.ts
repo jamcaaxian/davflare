@@ -12,12 +12,19 @@ export function photoGap(width: number): number {
 }
 
 /** The smallest v2 size that stays sharp for `cssPixels` (longest displayed edge) on this screen. */
-export function pickThumbSize(cssPixels: number, dpr = globalThis.devicePixelRatio || 1): ThumbSize {
+export function pickThumbSize(
+  cssPixels: number,
+  dpr = globalThis.devicePixelRatio || 1
+): ThumbSize {
   return cssPixels * dpr <= THUMB_SIZES.grid * 1.15 ? "grid" : "view"
 }
 
 /** Scale (never up) so the longest edge is at most `maxEdge`. */
-export function fitWithin(width: number, height: number, maxEdge: number): { width: number; height: number } {
+export function fitWithin(
+  width: number,
+  height: number,
+  maxEdge: number
+): { width: number; height: number } {
   const scale = Math.min(1, maxEdge / Math.max(width, height))
   return {
     width: Math.max(1, Math.round(width * scale)),
@@ -36,5 +43,10 @@ export function containRect(
     height = box.height
     width = height * aspect
   }
-  return { width, height, left: (box.width - width) / 2, top: (box.height - height) / 2 }
+  return {
+    width,
+    height,
+    left: (box.width - width) / 2,
+    top: (box.height - height) / 2,
+  }
 }

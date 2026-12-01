@@ -4,7 +4,13 @@
  */
 import type { CountsResponse, SearchResponse } from "@shared/api/files"
 import { LIST_PAGE_MAX } from "@shared/constants"
-import { basename, isWithinRoot, normalizeFileKey, normalizeFolderPrefix, normalizeKey } from "@shared/paths"
+import {
+  basename,
+  isWithinRoot,
+  normalizeFileKey,
+  normalizeFolderPrefix,
+  normalizeKey,
+} from "@shared/paths"
 import {
   assertWithinRoot,
   principalRoot,
@@ -17,7 +23,13 @@ import { withUtf8Charset } from "../core/contentType"
 import { contentDisposition } from "../core/disposition"
 import { badRequest, expectKey, HttpError, json, pathError } from "../core/http"
 import { logicalMtime } from "../core/storage"
-import { isRecord, isTruthyParam, parseIntParam, readJson, stringField } from "../core/validate"
+import {
+  isRecord,
+  isTruthyParam,
+  parseIntParam,
+  readJson,
+  stringField,
+} from "../core/validate"
 import { createRouter } from "../hono"
 import {
   backupEntry,
@@ -48,7 +60,8 @@ filesRoutes.get("/list", async (c) => {
   assertWithinRoot(principal, folder.replace(/\/$/, ""))
 
   const limit = parseIntParam(url.searchParams.get("limit"), 1, LIST_PAGE_MAX)
-  if (limit === undefined) throw badRequest(`limit 需为 1-${LIST_PAGE_MAX} 的整数`)
+  if (limit === undefined)
+    throw badRequest(`limit 需为 1-${LIST_PAGE_MAX} 的整数`)
   return json(
     await listFolder(c.env, {
       folder,
@@ -62,7 +75,9 @@ filesRoutes.get("/list", async (c) => {
 filesRoutes.get("/stat", async (c) => {
   const principal = c.get("principal")
   requireScope(principal, "api")
-  const key = expectKey(normalizeKey(new URL(c.req.url).searchParams.get("path")))
+  const key = expectKey(
+    normalizeKey(new URL(c.req.url).searchParams.get("path"))
+  )
   assertWithinRoot(principal, key)
   return json(await statEntry(c.env, key))
 })
@@ -74,8 +89,16 @@ filesRoutes.get("/stat", async (c) => {
  * JSON body of endpoints that also take query params. Like legacy, it is only parsed for
  * `application/json`; a broken body is a 400 ("无法解析 JSON") or ignored (mkdir).
  */
-async function optionalJsonBody(request: Request, onInvalid: "error" | "ignore"): Promise<Record<string, unknown>> {
-  if (!(request.headers.get("Content-Type") ?? "").toLowerCase().includes("application/json")) return {}
+async function optionalJsonBody(
+  request: Request,
+  onInvalid: "error" | "ignore"
+): Promise<Record<string, unknown>> {
+  if (
+    !(request.headers.get("Content-Type") ?? "")
+      .toLowerCase()
+      .includes("application/json")
+  )
+    return {}
   try {
     const parsed = await readJson(request)
     return isRecord(parsed) ? parsed : {}
@@ -90,16 +113,20 @@ function readMoveInput(url: URL, body: Record<string, unknown>): MoveInput {
   return parseMoveInput(
     url.searchParams.get("from") || stringField(body, "from") || null,
     url.searchParams.get("to") || stringField(body, "to") || null,
-    isTruthyParam(url.searchParams.get("overwrite")) || isTruthyParam(body.overwrite)
+    isTruthyParam(url.searchParams.get("overwrite")) ||
+      isTruthyParam(body.overwrite)
   )
 }
 
 filesRoutes.get("/download", async (c) => {
   const principal = c.get("principal")
   requireScope(principal, "api")
-  const key = expectKey(normalizeFileKey(new URL(c.req.url).searchParams.get("path")), {
-    directory: DIRECTORY_DOWNLOAD,
-  })
+  const key = expectKey(
+    normalizeFileKey(new URL(c.req.url).searchParams.get("path")),
+    {
+      directory: DIRECTORY_DOWNLOAD,
+    }
+  )
   assertWithinRoot(principal, key)
 
   // Invalid, multi-part or unsatisfiable ranges fall back to the whole file (legacy) instead of a 500.
@@ -114,9 +141,15 @@ filesRoutes.get("/download", async (c) => {
   }
 
   const headers = new Headers({
-    "Content-Type": withUtf8Charset(object.httpMetadata?.contentType || "application/octet-stream"),
-    // eslint-disable-next-line no-control-regex
-    "Content-Disposition": contentDisposition(basename(key).replace(/[\u0000-\u001f]/g, ""), "attachment", "download"),
+    "Content-Type": withUtf8Charset(
+      object.httpMetadata?.contentType || "application/octet-stream"
+    ),
+    "Content-Disposition": contentDisposition(
+      // eslint-disable-next-line no-control-regex
+      basename(key).replace(/[\u0000-\u001f]/g, ""),
+      "attachment",
+      "download"
+    ),
     "Accept-Ranges": "bytes",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -126,7 +159,10 @@ filesRoutes.get("/download", async (c) => {
 
   const served = range ? rangeBounds(range, object.size) : null
   if (served) {
-    headers.set("Content-Range", `bytes ${served.offset}-${served.end}/${object.size}`)
+    headers.set(
+      "Content-Range",
+      `bytes ${served.offset}-${served.end}/${object.size}`
+    )
     headers.set("Content-Length", String(served.end - served.offset + 1))
     return new Response(object.body, { status: 206, headers })
   }
@@ -142,7 +178,9 @@ filesRoutes.get("/download", async (c) => {
 })
 
 /** A single `bytes=` range (`a-b`, `a-`, `-n`); anything else means "send the whole file". */
-export function parseByteRange(header: string | undefined): R2Range | undefined {
+export function parseByteRange(
+  header: string | undefined
+): R2Range | undefined {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? "")
   if (!match) return undefined
   const [, start = "", end = ""] = match
@@ -155,14 +193,23 @@ export function parseByteRange(header: string | undefined): R2Range | undefined 
 }
 
 /** Inclusive byte bounds of `range` within `size`, or null when it is not satisfiable. */
-function rangeBounds(range: R2Range, size: number): { offset: number; end: number } | null {
+function rangeBounds(
+  range: R2Range,
+  size: number
+): { offset: number; end: number } | null {
   if (size === 0) return null
   if ("suffix" in range && typeof range.suffix === "number") {
     return { offset: Math.max(size - range.suffix, 0), end: size - 1 }
   }
   const { offset = 0, length } = range as { offset?: number; length?: number }
   if (offset >= size) return null
-  return { offset, end: Math.min(length === undefined ? size - 1 : offset + length - 1, size - 1) }
+  return {
+    offset,
+    end: Math.min(
+      length === undefined ? size - 1 : offset + length - 1,
+      size - 1
+    ),
+  }
 }
 
 filesRoutes.post("/mkdir", async (c) => {
@@ -171,7 +218,8 @@ filesRoutes.post("/mkdir", async (c) => {
   requireWritable(principal)
   const request = c.req.raw
   let raw = request.headers.get("X-File-Path")
-  if (!raw) raw = stringField(await optionalJsonBody(request, "ignore"), "path") ?? null
+  if (!raw)
+    raw = stringField(await optionalJsonBody(request, "ignore"), "path") ?? null
   if (!raw) raw = new URL(request.url).searchParams.get("path")
   const key = expectKey(normalizeKey(raw))
   assertWithinRoot(principal, key)
@@ -183,7 +231,10 @@ filesRoutes.post("/rename", async (c) => {
   const principal = c.get("principal")
   requireScope(principal, "api")
   requireWritable(principal)
-  const input = readMoveInput(new URL(c.req.url), await optionalJsonBody(c.req.raw, "error"))
+  const input = readMoveInput(
+    new URL(c.req.url),
+    await optionalJsonBody(c.req.raw, "error")
+  )
   assertWithinRoot(principal, input.from)
   assertWithinRoot(principal, input.to)
   return json(await renameEntry(c.env, input))
@@ -193,7 +244,10 @@ filesRoutes.post("/copy", async (c) => {
   const principal = c.get("principal")
   requireScope(principal, "api")
   requireWritable(principal)
-  const input = readMoveInput(new URL(c.req.url), await optionalJsonBody(c.req.raw, "error"))
+  const input = readMoveInput(
+    new URL(c.req.url),
+    await optionalJsonBody(c.req.raw, "error")
+  )
   assertWithinRoot(principal, input.from)
   assertWithinRoot(principal, input.to)
   return json(await copyEntry(c.env, input))
@@ -206,7 +260,11 @@ filesRoutes.delete("/delete", async (c) => {
   const url = new URL(c.req.url)
   const key = expectKey(normalizeKey(url.searchParams.get("path")))
   assertWithinRoot(principal, key)
-  return json(await deleteEntry(c.env, key, { soft: isTruthyParam(url.searchParams.get("soft")) }))
+  return json(
+    await deleteEntry(c.env, key, {
+      soft: isTruthyParam(url.searchParams.get("soft")),
+    })
+  )
 })
 
 filesRoutes.get("/search", async (c) => {
@@ -215,13 +273,17 @@ filesRoutes.get("/search", async (c) => {
   const url = new URL(c.req.url)
   const limit = searchLimit(url.searchParams.get("limit"))
   const matchParam = url.searchParams.get("match")
-  const match: SearchMatch = matchParam === "name" || matchParam === "filename" ? matchParam : "contains"
+  const match: SearchMatch =
+    matchParam === "name" || matchParam === "filename" ? matchParam : "contains"
 
   const body: SearchResponse = await searchObjects(c.env, {
     query: url.searchParams.get("q") ?? "",
     limit,
     cursor: url.searchParams.get("cursor") || undefined,
-    prefix: confineSearchPrefix(principal, (url.searchParams.get("prefix") ?? "").replace(/^\/+/, "")),
+    prefix: confineSearchPrefix(
+      principal,
+      (url.searchParams.get("prefix") ?? "").replace(/^\/+/, "")
+    ),
     match,
   })
   return json(body)
@@ -247,7 +309,10 @@ filesRoutes.post("/backup", async (c) => {
   requireWritable(principal)
   const request = c.req.raw
   const body = await optionalJsonBody(request, "error")
-  const raw = new URL(request.url).searchParams.get("path") || stringField(body, "path") || null
+  const raw =
+    new URL(request.url).searchParams.get("path") ||
+    stringField(body, "path") ||
+    null
   if (!raw) throw pathError("missing")
   const from = expectKey(normalizeFileKey(raw))
   assertWithinRoot(principal, from)

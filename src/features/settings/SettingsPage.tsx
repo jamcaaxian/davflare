@@ -51,12 +51,15 @@ export function SettingsPage() {
   const sections = React.useMemo(
     () =>
       getApiConfig().mode === "embed"
-        ? SETTINGS_SECTIONS.filter((id): id is SettingsSection => id !== "sessions")
+        ? SETTINGS_SECTIONS.filter(
+            (id): id is SettingsSection => id !== "sessions"
+          )
         : SETTINGS_SECTIONS,
     []
   )
   const active: SettingsSection =
-    isSettingsSection(section) && (sections as readonly string[]).includes(section)
+    isSettingsSection(section) &&
+    (sections as readonly string[]).includes(section)
       ? section
       : "appearance"
   // On phones the section list scrolls sideways: keep the current one in view.

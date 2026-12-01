@@ -32,7 +32,8 @@ import { currentFolder, openItem } from "./model/navigation"
 import { currentUser, trashItems } from "./model/operations"
 import { isPinned, isShiftHeld, usePins } from "./model/stores"
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+const isMac =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 const single = ({ items }: { items: readonly unknown[] }) => items.length === 1
 
 async function copyText(text: string, message: string) {
@@ -72,7 +73,8 @@ registerFileAction({
 registerFileAction({
   id: "files.open",
   group: "open",
-  label: ({ items }, t) => (items[0]?.isDir ? t("files.openFolder") : t("files.open")),
+  label: ({ items }, t) =>
+    items[0]?.isDir ? t("files.openFolder") : t("files.open"),
   icon: ArrowUpRightIcon,
   order: 10,
   surfaces: ["context"],
@@ -116,7 +118,10 @@ registerFileAction({
 registerFileAction({
   id: "files.pin",
   group: "organize",
-  label: ({ items }, t) => (isPinned(currentUser(), items[0]?.key ?? "") ? t("files.unpin") : t("files.pin")),
+  label: ({ items }, t) =>
+    isPinned(currentUser(), items[0]?.key ?? "")
+      ? t("files.unpin")
+      : t("files.pin"),
   icon: PinIcon,
   order: 40,
   surfaces: ["context"],
@@ -144,7 +149,11 @@ registerFileAction({
   icon: TextCursorInputIcon,
   order: 20,
   surfaces: ["context"],
-  run: ({ items }) => copyText(items.map((item) => `/${item.key}`).join("\n"), translate("files.pathCopied")),
+  run: ({ items }) =>
+    copyText(
+      items.map((item) => `/${item.key}`).join("\n"),
+      translate("files.pathCopied")
+    ),
 })
 
 registerFileAction({
@@ -156,7 +165,13 @@ registerFileAction({
   surfaces: ["context"],
   run: ({ items }) =>
     copyText(
-      items.map((item) => new URL(fileUrl(item.key) + (item.isDir ? "/" : ""), appOrigin()).href).join("\n"),
+      items
+        .map(
+          (item) =>
+            new URL(fileUrl(item.key) + (item.isDir ? "/" : ""), appOrigin())
+              .href
+        )
+        .join("\n"),
       translate("files.linkCopied")
     ),
 })
@@ -173,7 +188,8 @@ registerFileAction({
   variant: "destructive",
   primary: true,
   // ⇧ while choosing it skips the trash (with a confirmation), like Finder's "Delete Immediately".
-  run: ({ items }) => (isShiftHeld() ? confirmDeletePermanently(items) : void trashItems(items)),
+  run: ({ items }) =>
+    isShiftHeld() ? confirmDeletePermanently(items) : void trashItems(items),
 })
 
 registerFileAction({

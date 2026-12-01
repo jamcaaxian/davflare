@@ -27,7 +27,10 @@ export const commonMessages = defineMessages({
     zh: "这部分功能正在搬到全新的界面，很快就好。",
     en: "This part is moving to the new interface. It's nearly there.",
   },
-  unknownError: { zh: "出了点问题，请稍后再试。", en: "Something went wrong. Please try again." },
+  unknownError: {
+    zh: "出了点问题，请稍后再试。",
+    en: "Something went wrong. Please try again.",
+  },
   networkError: {
     zh: "网络连接中断，请检查网络后重试。",
     en: "You appear to be offline. Check your connection and try again.",

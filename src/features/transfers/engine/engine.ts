@@ -27,7 +27,12 @@ import {
 } from "@shared/constants"
 import { basename, parentKey } from "@shared/paths"
 
-import { errorFromResponse, isUploadGone, toErrorInfo, TransferHttpError } from "./errors"
+import {
+  errorFromResponse,
+  isUploadGone,
+  toErrorInfo,
+  TransferHttpError,
+} from "./errors"
 import {
   applyConflictDecisions,
   detectConflicts,
@@ -43,7 +48,12 @@ import { abortError, isAbortError, RequestPool } from "./pool"
 import { fingerprint, type ResumeStore } from "./resume-store"
 import { backoffDelay, isRetryableStatus, MAX_ATTEMPTS } from "./retry"
 import { estimateSeconds, SpeedMeter } from "./speed"
-import { computeSummary, sameSummary, sameView, type TransfersStore } from "./store"
+import {
+  computeSummary,
+  sameSummary,
+  sameView,
+  type TransfersStore,
+} from "./store"
 import type {
   TransferErrorInfo,
   TransferStatus,
@@ -236,11 +246,18 @@ export class TransferEngine {
   private readonly onlineWaiters = new Set<() => void>()
   private sequence = 0
 
-  constructor(store: TransfersStore, deps: EngineDeps, options: Partial<EngineOptions> = {}) {
+  constructor(
+    store: TransfersStore,
+    deps: EngineDeps,
+    options: Partial<EngineOptions> = {}
+  ) {
     this.store = store
     this.deps = deps
     this.options = { ...DEFAULT_ENGINE_OPTIONS, ...options }
-    this.pool = new RequestPool({ maxRequests: this.options.maxRequests, maxBytes: this.options.maxBytes })
+    this.pool = new RequestPool({
+      maxRequests: this.options.maxRequests,
+      maxBytes: this.options.maxBytes,
+    })
     this.online = deps.isOnline()
     this.pool.setHeld(!this.online)
   }
@@ -285,7 +302,11 @@ export class TransferEngine {
   /** Plans, settles name conflicts (asking the user once per name), then queues. */
   async enqueueUploads(input: UploadRequestInput): Promise<UploadBatch | null> {
     const folder = input.folder.replace(/^\/+|\/+$/g, "")
-    const { planned, rejected } = planUploads(folder, input.files, input.relativePaths)
+    const { planned, rejected } = planUploads(
+      folder,
+      input.files,
+      input.relativePaths
+    )
     if (planned.length === 0) return null
 
     const existing = await this.existingEntries(folder)
@@ -299,14 +320,24 @@ export class TransferEngine {
         continue
       }
       const decision: ConflictDecision | null = this.deps.resolveConflict
-        ? await this.deps.resolveConflict(conflict, conflicts.length - index - 1, folder)
+        ? await this.deps.resolveConflict(
+            conflict,
+            conflicts.length - index - 1,
+            folder
+          )
         : { choice: "keepBoth", applyToAll: true }
       if (!decision) return null
       decisions.set(conflict.name, decision.choice)
       if (decision.applyToAll) forAll = decision.choice
     }
 
-    const uploads = applyConflictDecisions(folder, planned, conflicts, decisions, existing)
+    const uploads = applyConflictDecisions(
+      folder,
+      planned,
+      conflicts,
+      decisions,
+      existing
+    )
     const batch: UploadBatch = {
       id: this.nextId(),
       folder,
@@ -331,7 +362,10 @@ export class TransferEngine {
         key: upload.key,
         fingerprint: fingerprint(upload.key, upload.file),
         overwrite: upload.overwrite,
-        mode: upload.file.size >= this.options.multipartThreshold ? "multipart" : "single",
+        mode:
+          upload.file.size >= this.options.multipartThreshold
+            ? "multipart"
+            : "single",
         multipart: null,
         etag: null,
         status: "queued",
@@ -355,7 +389,9 @@ export class TransferEngine {
   }
 
   /** Children of `folder` plus uploads still on their way there (both count as taken). */
-  private async existingEntries(folder: string): Promise<Map<string, EntryKind>> {
+  private async existingEntries(
+    folder: string
+  ): Promise<Map<string, EntryKind>> {
     let entries: Map<string, EntryKind>
     try {
       entries = new Map(await this.deps.listChildren(folder))
@@ -364,11 +400,17 @@ export class TransferEngine {
     }
     const prefix = folder ? `${folder}/` : ""
     for (const record of this.records.values()) {
-      if (record.kind !== "upload" || TERMINAL.has(record.status) || record.status === "failed") continue
+      if (
+        record.kind !== "upload" ||
+        TERMINAL.has(record.status) ||
+        record.status === "failed"
+      )
+        continue
       if (!record.key.startsWith(prefix)) continue
       const rest = record.key.slice(prefix.length)
       const name = topName(rest)
-      if (!entries.has(name)) entries.set(name, isNested(rest) ? "folder" : "file")
+      if (!entries.has(name))
+        entries.set(name, isNested(rest) ? "folder" : "file")
     }
     return entries
   }
@@ -376,10 +418,14 @@ export class TransferEngine {
   private pump(): void {
     // A task resumed while its previous run is still unwinding must wait for that run to finish.
     const unwinding: string[] = []
-    while (this.active.size < this.options.maxActiveUploads && this.queue.length > 0) {
+    while (
+      this.active.size < this.options.maxActiveUploads &&
+      this.queue.length > 0
+    ) {
       const id = this.queue.shift()!
       const record = this.records.get(id)
-      if (!record || record.kind !== "upload" || record.status !== "queued") continue
+      if (!record || record.kind !== "upload" || record.status !== "queued")
+        continue
       if (this.active.has(id)) {
         unwinding.push(id)
         continue
@@ -396,11 +442,13 @@ export class TransferEngine {
     record.controller = controller
     record.meter.reset()
     try {
-      if (record.mode === "single") await this.uploadSingle(record, controller.signal)
+      if (record.mode === "single")
+        await this.uploadSingle(record, controller.signal)
       else await this.uploadMultipart(record, controller.signal)
       if (!controller.signal.aborted) await this.finishUpload(record)
     } catch (error) {
-      if (!isAbortError(error) && !controller.signal.aborted) this.fail(record, error)
+      if (!isAbortError(error) && !controller.signal.aborted)
+        this.fail(record, error)
     } finally {
       if (record.controller === controller) record.controller = null
       record.inflight.clear()
@@ -419,7 +467,10 @@ export class TransferEngine {
     return { [MTIME_HEADER]: String(file.lastModified || this.deps.now()) }
   }
 
-  private async uploadSingle(record: UploadRecord, signal: AbortSignal): Promise<void> {
+  private async uploadSingle(
+    record: UploadRecord,
+    signal: AbortSignal
+  ): Promise<void> {
     const dir = parentKey(record.key)
     const name = basename(record.key)
     const response = await this.call(
@@ -427,7 +478,10 @@ export class TransferEngine {
       record.file.size,
       () => ({
         method: "POST",
-        url: this.deps.url("/api/upload", { path: dir ? `${dir}/` : "", overwrite: record.overwrite || undefined }),
+        url: this.deps.url("/api/upload", {
+          path: dir ? `${dir}/` : "",
+          overwrite: record.overwrite || undefined,
+        }),
         headers: {
           ...this.baseHeaders(),
           ...this.mtimeHeader(record.file),
@@ -448,14 +502,20 @@ export class TransferEngine {
 
   /** The configured part size, grown (in whole MiB) only when it would need more than 10,000 parts. */
   private partSizeFor(size: number): number {
-    if (Math.ceil(size / this.options.partSize) <= MULTIPART_MAX_PARTS) return this.options.partSize
+    if (Math.ceil(size / this.options.partSize) <= MULTIPART_MAX_PARTS)
+      return this.options.partSize
     return Math.ceil(size / MULTIPART_MAX_PARTS / MiB) * MiB
   }
 
-  private async uploadMultipart(record: UploadRecord, signal: AbortSignal): Promise<void> {
+  private async uploadMultipart(
+    record: UploadRecord,
+    signal: AbortSignal
+  ): Promise<void> {
     const { file } = record
     if (!record.multipart) {
-      const saved = await this.deps.resumeStore.get(record.fingerprint).catch(() => null)
+      const saved = await this.deps.resumeStore
+        .get(record.fingerprint)
+        .catch(() => null)
       if (saved && saved.size === file.size && saved.key === record.key) {
         record.multipart = {
           uploadId: saved.uploadId,
@@ -472,13 +532,25 @@ export class TransferEngine {
         0,
         () => ({
           method: "POST",
-          url: this.deps.url("/api/upload", { uploads: true, path: record.key }),
-          headers: { ...this.baseHeaders(), ...this.mtimeHeader(file), "Content-Type": file.type || "application/octet-stream" },
+          url: this.deps.url("/api/upload", {
+            uploads: true,
+            path: record.key,
+          }),
+          headers: {
+            ...this.baseHeaders(),
+            ...this.mtimeHeader(file),
+            "Content-Type": file.type || "application/octet-stream",
+          },
         }),
         signal
       )
       const created = parseJson<MultipartCreateResponse>(response.text)
-      if (!created?.uploadId) throw new TransferHttpError(500, "bad_response", "Upload could not be started")
+      if (!created?.uploadId)
+        throw new TransferHttpError(
+          500,
+          "bad_response",
+          "Upload could not be started"
+        )
       record.multipart = {
         uploadId: created.uploadId,
         key: created.key || record.key,
@@ -492,9 +564,13 @@ export class TransferEngine {
     const multipart = record.multipart
     const totalParts = Math.max(1, Math.ceil(file.size / multipart.partSize))
     const partBytes = (partNumber: number) =>
-      Math.min(multipart.partSize, file.size - (partNumber - 1) * multipart.partSize)
+      Math.min(
+        multipart.partSize,
+        file.size - (partNumber - 1) * multipart.partSize
+      )
     record.doneBytes = 0
-    for (const partNumber of multipart.parts.keys()) record.doneBytes += partBytes(partNumber)
+    for (const partNumber of multipart.parts.keys())
+      record.doneBytes += partBytes(partNumber)
 
     const pending: number[] = []
     for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
@@ -519,14 +595,22 @@ export class TransferEngine {
               uploadId: multipart.uploadId,
               partNumber,
             }),
-            headers: { ...this.baseHeaders(), "Content-Type": "application/octet-stream" },
+            headers: {
+              ...this.baseHeaders(),
+              "Content-Type": "application/octet-stream",
+            },
             body: blob,
             onProgress: (loaded) => this.progress(record, partNumber, loaded),
           }),
           parts.signal
         )
         const part = parseJson<MultipartPartResponse>(response.text)
-        if (!part?.etag) throw new TransferHttpError(500, "bad_response", "Part was not acknowledged")
+        if (!part?.etag)
+          throw new TransferHttpError(
+            500,
+            "bad_response",
+            "Part was not acknowledged"
+          )
         multipart.parts.set(partNumber, part.etag)
         record.inflight.delete(partNumber)
         record.doneBytes += blob.size
@@ -544,7 +628,9 @@ export class TransferEngine {
         // The server no longer knows this upload (expired/aborted): start over once.
         record.multipart = null
         record.inflight.clear()
-        await this.deps.resumeStore.delete(record.fingerprint).catch(() => undefined)
+        await this.deps.resumeStore
+          .delete(record.fingerprint)
+          .catch(() => undefined)
         return this.uploadMultipart(record, signal)
       }
       throw error
@@ -557,7 +643,10 @@ export class TransferEngine {
       0,
       () => ({
         method: "POST",
-        url: this.deps.url("/api/upload", { path: multipart.key, uploadId: multipart.uploadId }),
+        url: this.deps.url("/api/upload", {
+          path: multipart.key,
+          uploadId: multipart.uploadId,
+        }),
         headers: { ...this.baseHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           parts: [...multipart.parts.entries()]
@@ -571,7 +660,9 @@ export class TransferEngine {
     record.key = completed?.key || multipart.key
     record.etag = completed?.etag ?? null
     record.doneBytes = file.size
-    await this.deps.resumeStore.delete(record.fingerprint).catch(() => undefined)
+    await this.deps.resumeStore
+      .delete(record.fingerprint)
+      .catch(() => undefined)
   }
 
   private async saveResume(record: UploadRecord): Promise<void> {
@@ -591,7 +682,8 @@ export class TransferEngine {
   }
 
   private async finishUpload(record: UploadRecord): Promise<void> {
-    if (!record.etag) record.etag = await this.deps.statEtag(record.key).catch(() => null)
+    if (!record.etag)
+      record.etag = await this.deps.statEtag(record.key).catch(() => null)
     record.multipart = null
     this.emit({
       type: "uploaded",
@@ -629,7 +721,11 @@ export class TransferEngine {
         failure =
           error instanceof TransferHttpError
             ? error
-            : new TransferHttpError(0, "network", error instanceof Error ? error.message : "Network error")
+            : new TransferHttpError(
+                0,
+                "network",
+                error instanceof Error ? error.message : "Network error"
+              )
       } finally {
         release()
       }
@@ -650,7 +746,10 @@ export class TransferEngine {
       record.retries++
       record.inflight.clear()
       this.markDirty(record)
-      await this.deps.sleep(failure.retryAfterMs ?? backoffDelay(retry, this.deps.random), signal)
+      await this.deps.sleep(
+        failure.retryAfterMs ?? backoffDelay(retry, this.deps.random),
+        signal
+      )
     }
   }
 
@@ -771,7 +870,8 @@ export class TransferEngine {
 
   resume(id: string, { front = true }: { front?: boolean } = {}): void {
     const record = this.records.get(id)
-    if (!record || record.kind !== "upload" || record.status !== "paused") return
+    if (!record || record.kind !== "upload" || record.status !== "paused")
+      return
     record.error = undefined
     this.setStatus(record, "queued")
     if (front) this.queue.unshift(id)
@@ -781,7 +881,8 @@ export class TransferEngine {
 
   retry(id: string): void {
     const record = this.records.get(id)
-    if (!record || record.kind !== "upload" || record.status !== "failed") return
+    if (!record || record.kind !== "upload" || record.status !== "failed")
+      return
     record.error = undefined
     record.retries = 0
     this.setStatus(record, "queued")
@@ -804,11 +905,16 @@ export class TransferEngine {
     const multipart = record.multipart
     record.multipart = null
     if (multipart) {
-      void this.deps.resumeStore.delete(record.fingerprint).catch(() => undefined)
+      void this.deps.resumeStore
+        .delete(record.fingerprint)
+        .catch(() => undefined)
       void this.deps
         .transport({
           method: "DELETE",
-          url: this.deps.url("/api/upload", { path: multipart.key, uploadId: multipart.uploadId }),
+          url: this.deps.url("/api/upload", {
+            path: multipart.key,
+            uploadId: multipart.uploadId,
+          }),
           headers: this.baseHeaders(),
           signal: new AbortController().signal,
         })
@@ -821,7 +927,11 @@ export class TransferEngine {
   remove(id: string): void {
     const record = this.records.get(id)
     if (!record) return
-    if (record.status === "queued" || record.status === "running" || record.status === "paused") {
+    if (
+      record.status === "queued" ||
+      record.status === "running" ||
+      record.status === "paused"
+    ) {
       this.cancel(id)
     } else if (record.status === "failed") {
       this.setStatus(record, "canceled")
@@ -835,13 +945,18 @@ export class TransferEngine {
 
   pauseAll(): void {
     for (const record of this.records.values()) {
-      if (record.kind === "upload" && (record.status === "queued" || record.status === "running")) this.pause(record.id)
+      if (
+        record.kind === "upload" &&
+        (record.status === "queued" || record.status === "running")
+      )
+        this.pause(record.id)
     }
   }
 
   resumeAll(): void {
     for (const record of this.records.values()) {
-      if (record.kind === "upload" && record.status === "paused") this.resume(record.id, { front: false })
+      if (record.kind === "upload" && record.status === "paused")
+        this.resume(record.id, { front: false })
     }
   }
 
@@ -859,7 +974,12 @@ export class TransferEngine {
 
   cancelAll(): void {
     for (const record of [...this.records.values()]) {
-      if (record.status === "queued" || record.status === "running" || record.status === "paused") this.cancel(record.id)
+      if (
+        record.status === "queued" ||
+        record.status === "running" ||
+        record.status === "paused"
+      )
+        this.cancel(record.id)
     }
   }
 
@@ -880,13 +1000,18 @@ export class TransferEngine {
 
   private setStatus(record: TaskRecord, status: TransferStatus): void {
     if (record.status === status) return
-    const batch = record.kind === "upload" ? this.batches.get(record.batchId) : undefined
+    const batch =
+      record.kind === "upload" ? this.batches.get(record.batchId) : undefined
     if (batch) {
       this.count(batch, record.status, -1)
       this.count(batch, status, 1)
     }
     record.status = status
-    if (status === "completed" || status === "failed" || status === "canceled") {
+    if (
+      status === "completed" ||
+      status === "failed" ||
+      status === "canceled"
+    ) {
       record.finishedAt = this.deps.now()
     } else {
       record.finishedAt = undefined
@@ -895,14 +1020,19 @@ export class TransferEngine {
     if (batch) this.checkSettled(batch)
   }
 
-  private count(batch: UploadBatch, status: TransferStatus, delta: number): void {
+  private count(
+    batch: UploadBatch,
+    status: TransferStatus,
+    delta: number
+  ): void {
     if (status === "completed") batch.completed += delta
     else if (status === "failed") batch.failed += delta
     else if (status === "canceled") batch.canceled += delta
   }
 
   private checkSettled(batch: UploadBatch): void {
-    const finished = batch.completed + batch.failed + batch.canceled >= batch.total
+    const finished =
+      batch.completed + batch.failed + batch.canceled >= batch.total
     if (finished && !batch.settled) {
       batch.settled = true
       this.emit({ type: "batch-settled", batch: { ...batch } })
@@ -919,8 +1049,12 @@ export class TransferEngine {
   }
 
   private view(record: TaskRecord): TransferView {
-    const bytesTotal = record.kind === "upload" ? record.file.size : record.bytesTotal
-    const bytesDone = record.status === "completed" && bytesTotal > 0 ? bytesTotal : this.bytesDone(record)
+    const bytesTotal =
+      record.kind === "upload" ? record.file.size : record.bytesTotal
+    const bytesDone =
+      record.status === "completed" && bytesTotal > 0
+        ? bytesTotal
+        : this.bytesDone(record)
     const speed = record.status === "running" ? Math.round(record.speed) : 0
     return {
       id: record.id,
@@ -933,9 +1067,13 @@ export class TransferEngine {
       bytesTotal,
       bytesDone,
       speed,
-      eta: record.status === "running" && bytesTotal > 0 ? estimateSeconds(bytesTotal - bytesDone, speed) : null,
+      eta:
+        record.status === "running" && bytesTotal > 0
+          ? estimateSeconds(bytesTotal - bytesDone, speed)
+          : null,
       error: record.error,
-      contentType: record.kind === "upload" ? record.file.type : record.contentType,
+      contentType:
+        record.kind === "upload" ? record.file.type : record.contentType,
       hasLocalFile: record.kind === "upload",
       retries: record.retries,
       batchId: record.batchId,
@@ -961,11 +1099,14 @@ export class TransferEngine {
   private updateTicker(): void {
     const busy = this.active.size > 0 || this.streaming.size > 0
     if (busy && this.ticker === null) {
-      this.ticker = setInterval(() => {
-        for (const id of this.active) this.dirty.add(id)
-        for (const id of this.streaming) this.dirty.add(id)
-        this.scheduleFlush()
-      }, Math.max(250, this.options.flushIntervalMs * 4))
+      this.ticker = setInterval(
+        () => {
+          for (const id of this.active) this.dirty.add(id)
+          for (const id of this.streaming) this.dirty.add(id)
+          this.scheduleFlush()
+        },
+        Math.max(250, this.options.flushIntervalMs * 4)
+      )
     } else if (!busy && this.ticker !== null) {
       clearInterval(this.ticker)
       this.ticker = null
@@ -998,7 +1139,8 @@ export class TransferEngine {
         if (id in tasks) write(id, undefined)
         continue
       }
-      if (record.status === "running") record.speed = record.meter.sample(this.bytesDone(record), now)
+      if (record.status === "running")
+        record.speed = record.meter.sample(this.bytesDone(record), now)
       const view = this.view(record)
       const previous = tasks[id]
       if (!previous || !sameView(previous, view)) write(id, view)
@@ -1009,7 +1151,11 @@ export class TransferEngine {
     this.orderDirty = false
     if (!changed && order === state.order) return
     const summary = computeSummary(order, tasks)
-    this.store.setState({ tasks, order, summary: sameSummary(summary, state.summary) ? state.summary : summary })
+    this.store.setState({
+      tasks,
+      order,
+      summary: sameSummary(summary, state.summary) ? state.summary : summary,
+    })
   }
 
   /** Stops timers (tests, hot reload). */

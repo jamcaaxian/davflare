@@ -26,7 +26,10 @@ function useSessionExpiry() {
         if (router.state.location.pathname === "/login") return
         queryClient.setQueryData(meQueryOptions().queryKey, null)
         toast(translate("shell.sessionExpired"), { id: "session-expired" })
-        void router.navigate({ to: "/login", search: { redirect: router.state.location.href } })
+        void router.navigate({
+          to: "/login",
+          search: { redirect: router.state.location.href },
+        })
       }),
     [router, queryClient]
   )

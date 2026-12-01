@@ -17,10 +17,22 @@ import { usePrefs } from "@/lib/prefs"
 import { queryClient } from "../query-client"
 import { NAV_SECTIONS } from "./nav"
 
-registerCommandGroup({ id: "navigation", label: "shell.cmdGroupNavigation", order: 10 })
-registerCommandGroup({ id: "actions", label: "shell.cmdGroupActions", order: 20 })
+registerCommandGroup({
+  id: "navigation",
+  label: "shell.cmdGroupNavigation",
+  order: 10,
+})
+registerCommandGroup({
+  id: "actions",
+  label: "shell.cmdGroupActions",
+  order: 20,
+})
 registerCommandGroup({ id: "theme", label: "shell.cmdGroupTheme", order: 80 })
-registerCommandGroup({ id: "language", label: "shell.cmdGroupLanguage", order: 90 })
+registerCommandGroup({
+  id: "language",
+  label: "shell.cmdGroupLanguage",
+  order: 90,
+})
 
 for (const section of NAV_SECTIONS) {
   for (const item of section.items) {

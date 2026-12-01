@@ -39,7 +39,10 @@ export function imageSources(item: ListItem): ImageSources {
   const ext = extension(item.name)
   const convert = isHeic(item) && !browserDecodesHeic()
   const direct =
-    ANIMATED.has(ext) || VECTOR.has(ext) || !thumbnailable || (!convert && item.size > 0 && item.size <= SMALL_ORIGINAL_BYTES)
+    ANIMATED.has(ext) ||
+    VECTOR.has(ext) ||
+    !thumbnailable ||
+    (!convert && item.size > 0 && item.size <= SMALL_ORIGINAL_BYTES)
   const local = etag ? getThumb(etag).localUrl : undefined
   return {
     grid: thumbnailable && etag ? (local ?? thumbUrl(etag, "grid")) : null,
@@ -52,8 +55,14 @@ export function imageSources(item: ListItem): ImageSources {
 /** Natural size of the view rendition for an image of `natural` size (never upscaled). */
 export function viewRenditionSize(natural: Size | null): Size | null {
   if (!natural) return null
-  const scale = Math.min(1, THUMB_SIZES.view / Math.max(natural.width, natural.height))
-  return { width: Math.round(natural.width * scale), height: Math.round(natural.height * scale) }
+  const scale = Math.min(
+    1,
+    THUMB_SIZES.view / Math.max(natural.width, natural.height)
+  )
+  return {
+    width: Math.round(natural.width * scale),
+    height: Math.round(natural.height * scale),
+  }
 }
 
 /**

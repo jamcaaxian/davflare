@@ -27,7 +27,9 @@ export const authApi = {
   /** The signed-in owner, or `null` when there is no valid session. */
   async me(): Promise<MeResponse | null> {
     try {
-      return await apiJson<MeResponse>("/api/auth/me", { allowUnauthorized: true })
+      return await apiJson<MeResponse>("/api/auth/me", {
+        allowUnauthorized: true,
+      })
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return null
       throw error
@@ -45,6 +47,8 @@ export const authApi = {
   },
 
   revokeOtherSessions() {
-    return apiJson<RevokeSessionsResponse>("/api/auth/sessions", { method: "DELETE" })
+    return apiJson<RevokeSessionsResponse>("/api/auth/sessions", {
+      method: "DELETE",
+    })
   },
 }

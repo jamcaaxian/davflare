@@ -14,7 +14,10 @@ export function clientIp(request: Request): string {
 }
 
 /** True when the request may proceed. `key` should combine purpose and client (e.g. `login:1.2.3.4`). */
-export async function allowRequest(limiter: RateLimit | undefined, key: string): Promise<boolean> {
+export async function allowRequest(
+  limiter: RateLimit | undefined,
+  key: string
+): Promise<boolean> {
   if (!limiter) return true
   try {
     const { success } = await limiter.limit({ key })

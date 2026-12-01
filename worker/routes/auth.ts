@@ -19,7 +19,14 @@ import {
   revokeSession,
   type SessionRecord,
 } from "../core/auth"
-import { badRequest, HttpError, json, noContent, notFound, unauthorized } from "../core/http"
+import {
+  badRequest,
+  HttpError,
+  json,
+  noContent,
+  notFound,
+  unauthorized,
+} from "../core/http"
 import { allowRequest, clientIp } from "../core/ratelimit"
 import { isRecord, readJson, stringField } from "../core/validate"
 import type { Env } from "../env"
@@ -27,7 +34,10 @@ import { createRouter } from "../hono"
 
 export const authRoutes = createRouter()
 
-export function toSessionSummary(record: SessionRecord, currentId: string | null): SessionSummary {
+export function toSessionSummary(
+  record: SessionRecord,
+  currentId: string | null
+): SessionSummary {
   return {
     id: record.id,
     createdAt: record.createdAt,
@@ -50,25 +60,49 @@ export function ownerConfigured(env: Env): boolean {
 }
 
 export function notConfigured(): HttpError {
-  return new HttpError(403, "not_configured", "WEBDAV_USERNAME / WEBDAV_PASSWORD are not configured")
+  return new HttpError(
+    403,
+    "not_configured",
+    "WEBDAV_USERNAME / WEBDAV_PASSWORD are not configured"
+  )
 }
 
 /** Create a session for the owner and answer like POST /api/auth/login (password or passkey). */
-export async function startSession(env: Env, request: Request): Promise<Response> {
+export async function startSession(
+  env: Env,
+  request: Request
+): Promise<Response> {
   const session = await createSession(env.BUCKET, request)
   const payload: LoginResponse = {
     username: env.WEBDAV_USERNAME?.trim() ?? "",
     session: toSessionSummary(session.record, session.record.id),
   }
-  return withCookies(json(payload), [buildSessionCookie(new URL(request.url), session.value, session.maxAgeSeconds)])
+  return withCookies(json(payload), [
+    buildSessionCookie(
+      new URL(request.url),
+      session.value,
+      session.maxAgeSeconds
+    ),
+  ])
 }
 
 /** AUTH_LIMITER gate shared by every sign-in step (`purpose` keeps counters independent). */
-export async function limitSignIn(env: Env, request: Request, purpose: string): Promise<void> {
-  if (!(await allowRequest(env.AUTH_LIMITER, `${purpose}:${clientIp(request)}`))) {
-    throw new HttpError(429, "rate_limited", "Too many sign-in attempts. Try again in a minute.", {
-      headers: { "Retry-After": "60" },
-    })
+export async function limitSignIn(
+  env: Env,
+  request: Request,
+  purpose: string
+): Promise<void> {
+  if (
+    !(await allowRequest(env.AUTH_LIMITER, `${purpose}:${clientIp(request)}`))
+  ) {
+    throw new HttpError(
+      429,
+      "rate_limited",
+      "Too many sign-in attempts. Try again in a minute.",
+      {
+        headers: { "Retry-After": "60" },
+      }
+    )
   }
 }
 
@@ -110,7 +144,9 @@ authRoutes.get("/sessions", async (c) => {
   requireOwner(principal)
   const currentId = principal.via === "session" ? principal.sessionId : null
   const sessions = await listSessions(c.env.BUCKET)
-  const payload: SessionsResponse = { sessions: sessions.map((record) => toSessionSummary(record, currentId)) }
+  const payload: SessionsResponse = {
+    sessions: sessions.map((record) => toSessionSummary(record, currentId)),
+  }
   return json(payload)
 })
 
@@ -118,7 +154,8 @@ authRoutes.delete("/sessions/:id", async (c) => {
   const principal = c.get("principal")
   requireOwner(principal)
   const id = c.req.param("id")
-  if (!(await revokeSession(c.env.BUCKET, id))) throw notFound("Session not found")
+  if (!(await revokeSession(c.env.BUCKET, id)))
+    throw notFound("Session not found")
   const response = noContent()
   if (principal.via === "session" && principal.sessionId === id) {
     return withCookies(response, clearSessionCookies(new URL(c.req.url)))
@@ -130,6 +167,8 @@ authRoutes.delete("/sessions", async (c) => {
   const principal = c.get("principal")
   requireOwner(principal)
   const keep = principal.via === "session" ? principal.sessionId : null
-  const payload: RevokeSessionsResponse = { revoked: await revokeOtherSessions(c.env.BUCKET, keep) }
+  const payload: RevokeSessionsResponse = {
+    revoked: await revokeOtherSessions(c.env.BUCKET, keep),
+  }
   return json(payload)
 })

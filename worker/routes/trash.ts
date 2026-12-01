@@ -9,9 +9,17 @@
  * Auth: owner or a token with scope "api"; mutations need a writable principal. A rooted token only
  * sees and touches entries whose original key is inside its root.
  */
-import type { TrashMoveResult, TrashSoftDeleteResponse } from "@shared/api/trash"
+import type {
+  TrashMoveResult,
+  TrashSoftDeleteResponse,
+} from "@shared/api/trash"
 import { normalizeKey } from "@shared/paths"
-import { assertWithinRoot, principalRoot, requireScope, requireWritable } from "../core/auth"
+import {
+  assertWithinRoot,
+  principalRoot,
+  requireScope,
+  requireWritable,
+} from "../core/auth"
 import { badRequest, json, noContent } from "../core/http"
 import { Storage } from "../core/storage"
 import { isRecord, readJson } from "../core/validate"
@@ -35,7 +43,9 @@ function stringList(value: unknown): string[] {
 trashRoutes.get("/", async (c) => {
   const principal = c.get("principal")
   requireScope(principal, "api")
-  const { items, expired } = await listTrash(c.env, { root: principalRoot(principal) })
+  const { items, expired } = await listTrash(c.env, {
+    root: principalRoot(principal),
+  })
   if (expired.length > 0) runInBackground(c, purgeTrashEntries(c.env, expired))
   return json(items)
 })
@@ -64,7 +74,10 @@ trashRoutes.post("/", async (c) => {
     if (await storage.stat(result.key)) existing.push(result.key)
   }
   const moved = existing.length > 0 ? await softDelete(c.env, existing) : []
-  const results: TrashMoveResult[] = moved.map((item) => ({ key: item.key, id: item.trashKey }))
+  const results: TrashMoveResult[] = moved.map((item) => ({
+    key: item.key,
+    id: item.trashKey,
+  }))
   const response: TrashSoftDeleteResponse = { results }
   return json(response)
 })
@@ -76,6 +89,11 @@ trashRoutes.delete("/", async (c) => {
   const body = await readJson(c.req.raw)
   const root = principalRoot(principal)
   if (isRecord(body) && body.all === true) await emptyTrash(c.env, { root })
-  else await deleteTrashEntries(c.env, isRecord(body) ? stringList(body.trashKeys) : [], { root })
+  else
+    await deleteTrashEntries(
+      c.env,
+      isRecord(body) ? stringList(body.trashKeys) : [],
+      { root }
+    )
   return noContent()
 })

@@ -16,15 +16,22 @@ export const RELEASE_NOTES_MAX_CHARS = 100_000
  * are not escaped again (legacy double-escaped `&` in URLs).
  */
 export function renderReleaseNotes(source: string): string {
-  // eslint-disable-next-line no-control-regex -- strip NUL bytes from user text
-  const lines = source.replace(/\r\n/g, "\n").replace(/\u0000/g, "").slice(0, RELEASE_NOTES_MAX_CHARS).split("\n")
+  const lines = source
+    .replace(/\r\n/g, "\n")
+    // eslint-disable-next-line no-control-regex -- strip NUL bytes from user text
+    .replace(/\u0000/g, "")
+    .slice(0, RELEASE_NOTES_MAX_CHARS)
+    .split("\n")
   const parts: string[] = []
   let code: string[] | null = null
   let codeLang = ""
   let list: { tag: "ul" | "ol"; items: string[] } | null = null
 
   const flushList = () => {
-    if (list?.items.length) parts.push(`<${list.tag}>${list.items.map((item) => `<li>${item}</li>`).join("")}</${list.tag}>`)
+    if (list?.items.length)
+      parts.push(
+        `<${list.tag}>${list.items.map((item) => `<li>${item}</li>`).join("")}</${list.tag}>`
+      )
     list = null
   }
   const inline = (text: string): string =>
@@ -34,7 +41,8 @@ export function renderReleaseNotes(source: string): string {
       .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>")
       .replace(
         /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-        (_match, text: string, href: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`
+        (_match, text: string, href: string) =>
+          `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`
       )
   const pushItem = (tag: "ul" | "ol", html: string) => {
     if (list && list.tag !== tag) flushList()
@@ -45,7 +53,9 @@ export function renderReleaseNotes(source: string): string {
   for (const line of lines) {
     if (code) {
       if (/^```/.test(line)) {
-        parts.push(`<pre><code${codeLang ? ` class="language-${escapeHtml(codeLang)}"` : ""}>${escapeHtml(code.join("\n"))}</code></pre>`)
+        parts.push(
+          `<pre><code${codeLang ? ` class="language-${escapeHtml(codeLang)}"` : ""}>${escapeHtml(code.join("\n"))}</code></pre>`
+        )
         code = null
         codeLang = ""
       } else {
@@ -91,14 +101,16 @@ export function renderReleaseNotes(source: string): string {
 }
 
 function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;")
-    // eslint-disable-next-line no-control-regex -- strip NUL bytes from user text
-    .replace(/\u0000/g, "")
+  return (
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;")
+      // eslint-disable-next-line no-control-regex -- strip NUL bytes from user text
+      .replace(/\u0000/g, "")
+  )
 }
 
 function rfc822(value: string): string {
@@ -107,8 +119,14 @@ function rfc822(value: string): string {
 }
 
 /** `https://<SITES_HOST>/<slug>` (no trailing slash), or null without a sites host. */
-export function sitePublicBase(sitesHost: string | null, slug: string): string | null {
-  const host = (sitesHost ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "")
+export function sitePublicBase(
+  sitesHost: string | null,
+  slug: string
+): string | null {
+  const host = (sitesHost ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "")
   return host && slug ? `https://${host}/${slug}` : null
 }
 
@@ -122,8 +140,12 @@ export function renderPodcastFeed(options: {
   episodes: PodcastEpisode[]
 }): string {
   const { lang, base } = options
-  const description = options.description?.trim() || label(lang, "podcastDescription", { title: options.title })
-  const lastBuild = options.episodes[0] ? rfc822(options.episodes[0].uploaded) : new Date().toUTCString()
+  const description =
+    options.description?.trim() ||
+    label(lang, "podcastDescription", { title: options.title })
+  const lastBuild = options.episodes[0]
+    ? rfc822(options.episodes[0].uploaded)
+    : new Date().toUTCString()
   const items = options.episodes
     .map((ep) => {
       const title = ep.name.replace(/\.[^.]+$/, "") || ep.name

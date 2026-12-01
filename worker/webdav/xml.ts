@@ -16,7 +16,11 @@ export const DAV_NAMESPACE = "DAV:"
 export const FLAREDRIVE_NAMESPACE = "flaredrive"
 
 /** Live DAV properties whose values are XML, not text. */
-const RAW_XML_PROPERTIES = new Set(["resourcetype", "supportedlock", "lockdiscovery"])
+const RAW_XML_PROPERTIES = new Set([
+  "resourcetype",
+  "supportedlock",
+  "lockdiscovery",
+])
 
 export interface DeadProperty {
   namespaceURI: string
@@ -53,7 +57,10 @@ export interface DavResource {
   customMetadata: Record<string, string>
 }
 
-export function resourceFromObject(object: R2Object, isCollection = isDirectoryMarker(object)): DavResource {
+export function resourceFromObject(
+  object: R2Object,
+  isCollection = isDirectoryMarker(object)
+): DavResource {
   return {
     key: object.key,
     isCollection,
@@ -92,7 +99,9 @@ export function rootCollection(now = new Date()): DavResource {
 }
 
 /** Live property values in the legacy order (`undefined` = property absent). */
-function liveProperties(resource: DavResource): Array<[string, string | undefined]> {
+function liveProperties(
+  resource: DavResource
+): Array<[string, string | undefined]> {
   const locks = readLocks(resource.customMetadata).map((lock) => ({
     ...lock,
     root: resourceHref(resource.key, resource.isCollection),
@@ -102,7 +111,12 @@ function liveProperties(resource: DavResource): Array<[string, string | undefine
     ["displayname", resource.contentDisposition],
     ["getcontentlanguage", resource.contentLanguage],
     ["getcontentlength", resource.size.toString()],
-    ["getcontenttype", resource.isCollection ? "application/x-directory" : resource.contentType || "application/octet-stream"],
+    [
+      "getcontenttype",
+      resource.isCollection
+        ? "application/x-directory"
+        : resource.contentType || "application/octet-stream",
+    ],
     ["getetag", resource.etag],
     ["getlastmodified", resource.modified.toUTCString()],
     ["resourcetype", resource.isCollection ? "<d:collection />" : ""],
@@ -126,7 +140,9 @@ function namespaceDeclaration(property: DeadProperty): string {
 }
 
 function qualifiedName(property: DeadProperty): string {
-  return property.prefix ? `${property.prefix}:${property.localName}` : property.localName
+  return property.prefix
+    ? `${property.prefix}:${property.localName}`
+    : property.localName
 }
 
 export function renderPropertyElement(property: DeadProperty): string {
@@ -138,7 +154,10 @@ export function renderEmptyPropertyElement(property: DeadProperty): string {
   return `<${qualifiedName(property)}${namespaceDeclaration(property)} />`
 }
 
-export function renderPropstat(status: string, properties: readonly string[]): string {
+export function renderPropstat(
+  status: string,
+  properties: readonly string[]
+): string {
   if (properties.length === 0) return ""
   return `
     <d:propstat>
@@ -151,11 +170,18 @@ export function renderPropstat(status: string, properties: readonly string[]): s
 
 // —— dead properties ————————————————————————————————————————————————————————
 
-export function deadPropertyKey(namespaceURI: string, localName: string): string {
+export function deadPropertyKey(
+  namespaceURI: string,
+  localName: string
+): string {
   return `${META.deadPropertyPrefix}${encodeURIComponent(namespaceURI)}:${encodeURIComponent(localName)}`
 }
 
-export function readDeadProperty(meta: Record<string, string>, namespaceURI: string, localName: string): DeadProperty | null {
+export function readDeadProperty(
+  meta: Record<string, string>,
+  namespaceURI: string,
+  localName: string
+): DeadProperty | null {
   const value = meta[deadPropertyKey(namespaceURI, localName)]
   if (value === undefined) return null
   try {
@@ -165,7 +191,9 @@ export function readDeadProperty(meta: Record<string, string>, namespaceURI: str
   }
 }
 
-export function readDeadProperties(meta: Record<string, string>): DeadProperty[] {
+export function readDeadProperties(
+  meta: Record<string, string>
+): DeadProperty[] {
   return Object.entries(meta).flatMap(([key, value]) => {
     if (!key.startsWith(META.deadPropertyPrefix)) return []
     try {
@@ -176,16 +204,27 @@ export function readDeadProperties(meta: Record<string, string>): DeadProperty[]
   })
 }
 
-function liveValue(resource: DavResource | null, live: Map<string, string | undefined>, property: DeadProperty): string | undefined {
-  if (property.namespaceURI === DAV_NAMESPACE) return live.get(property.localName)
-  if (property.namespaceURI === FLAREDRIVE_NAMESPACE && property.localName === "thumbnail") {
+function liveValue(
+  resource: DavResource | null,
+  live: Map<string, string | undefined>,
+  property: DeadProperty
+): string | undefined {
+  if (property.namespaceURI === DAV_NAMESPACE)
+    return live.get(property.localName)
+  if (
+    property.namespaceURI === FLAREDRIVE_NAMESPACE &&
+    property.localName === "thumbnail"
+  ) {
     return resource?.customMetadata[META.thumbnail]
   }
   return undefined
 }
 
 /** One `<d:response>` of a multistatus PROPFIND answer. */
-export function renderPropfindResponse(resource: DavResource, request: PropfindRequest): string {
+export function renderPropfindResponse(
+  resource: DavResource,
+  request: PropfindRequest
+): string {
   const entries = liveProperties(resource)
   const live = new Map(entries)
   const dead = readDeadProperties(resource.customMetadata)
@@ -194,12 +233,15 @@ export function renderPropfindResponse(resource: DavResource, request: PropfindR
 
   switch (request.mode) {
     case "allprop":
-      for (const [name, value] of entries) if (value !== undefined) ok.push(renderDavProperty(name, value))
+      for (const [name, value] of entries)
+        if (value !== undefined) ok.push(renderDavProperty(name, value))
       for (const property of dead) ok.push(renderPropertyElement(property))
       break
     case "propname":
-      for (const [name, value] of entries) if (value !== undefined) ok.push(renderDavProperty(name, ""))
-      for (const property of dead) ok.push(renderEmptyPropertyElement({ ...property, valueXml: "" }))
+      for (const [name, value] of entries)
+        if (value !== undefined) ok.push(renderDavProperty(name, ""))
+      for (const property of dead)
+        ok.push(renderEmptyPropertyElement({ ...property, valueXml: "" }))
       break
     case "prop":
       for (const property of request.properties) {
@@ -208,13 +250,23 @@ export function renderPropfindResponse(resource: DavResource, request: PropfindR
           ok.push(
             property.namespaceURI === DAV_NAMESPACE
               ? renderDavProperty(property.localName, value)
-              : renderPropertyElement({ ...property, valueXml: escapeXml(value) })
+              : renderPropertyElement({
+                  ...property,
+                  valueXml: escapeXml(value),
+                })
           )
           continue
         }
-        const stored = readDeadProperty(resource.customMetadata, property.namespaceURI, property.localName)
+        const stored = readDeadProperty(
+          resource.customMetadata,
+          property.namespaceURI,
+          property.localName
+        )
         if (stored) ok.push(renderPropertyElement(stored))
-        else missing.push(renderEmptyPropertyElement({ ...property, valueXml: "" }))
+        else
+          missing.push(
+            renderEmptyPropertyElement({ ...property, valueXml: "" })
+          )
       }
       break
   }
@@ -248,13 +300,18 @@ const ELEMENT_NODE = 1
 
 function serializeChildren(node: XmlNode): string {
   let xml = ""
-  for (let child = node.firstChild; child !== null; child = child.nextSibling) xml += child.toString()
+  for (let child = node.firstChild; child !== null; child = child.nextSibling)
+    xml += child.toString()
   return xml
 }
 
 function childElements(element: XmlNode): XmlElement[] {
   const children: XmlElement[] = []
-  for (let child = element.firstChild; child !== null; child = child.nextSibling) {
+  for (
+    let child = element.firstChild;
+    child !== null;
+    child = child.nextSibling
+  ) {
     if (child.nodeType === ELEMENT_NODE) children.push(child as XmlElement)
   }
   return children
@@ -290,25 +347,33 @@ export function parsePropfindRequest(body: string): PropfindRequest | null {
   const root = parseXml(body)
   if (!root || root.localName.toLowerCase() !== "propfind") return null
   const children = childElements(root)
-  if (children.some((child) => child.localName.toLowerCase() === "propname")) return { mode: "propname" }
-  const prop = children.find((child) => child.localName.toLowerCase() === "prop")
+  if (children.some((child) => child.localName.toLowerCase() === "propname"))
+    return { mode: "propname" }
+  const prop = children.find(
+    (child) => child.localName.toLowerCase() === "prop"
+  )
   if (prop) {
     const properties = childElements(prop).map(elementProperty)
     if (properties.some((property) => property === null)) return null
     return { mode: "prop", properties: properties as DeadProperty[] }
   }
-  if (children.some((child) => child.localName.toLowerCase() === "allprop")) return { mode: "allprop" }
+  if (children.some((child) => child.localName.toLowerCase() === "allprop"))
+    return { mode: "allprop" }
   return null
 }
 
-export function parseProppatchRequest(body: string): ProppatchOperation[] | null {
+export function parseProppatchRequest(
+  body: string
+): ProppatchOperation[] | null {
   const root = parseXml(body)
   if (!root || root.localName.toLowerCase() !== "propertyupdate") return null
   const operations: ProppatchOperation[] = []
   for (const actionElement of childElements(root)) {
     const action = actionElement.localName.toLowerCase()
     if (action !== "set" && action !== "remove") continue
-    const prop = childElements(actionElement).find((child) => child.localName.toLowerCase() === "prop")
+    const prop = childElements(actionElement).find(
+      (child) => child.localName.toLowerCase() === "prop"
+    )
     if (!prop) continue
     for (const element of childElements(prop)) {
       const property = elementProperty(element)

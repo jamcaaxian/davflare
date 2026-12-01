@@ -94,10 +94,40 @@ export const PHOTO_META_MAX_ENTRIES = 1000
 export type MediaKind = "image" | "video"
 
 const IMAGE_EXTENSIONS = new Set([
-  "jpg", "jpeg", "jfif", "png", "gif", "webp", "avif", "heic", "heif", "bmp", "tif", "tiff", "jxl",
-  "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf",
+  "jpg",
+  "jpeg",
+  "jfif",
+  "png",
+  "gif",
+  "webp",
+  "avif",
+  "heic",
+  "heif",
+  "bmp",
+  "tif",
+  "tiff",
+  "jxl",
+  "dng",
+  "cr2",
+  "cr3",
+  "nef",
+  "arw",
+  "orf",
+  "rw2",
+  "raf",
 ])
-const VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "avi", "3gp", "mts", "m2ts", "ogv"])
+const VIDEO_EXTENSIONS = new Set([
+  "mp4",
+  "m4v",
+  "mov",
+  "webm",
+  "mkv",
+  "avi",
+  "3gp",
+  "mts",
+  "m2ts",
+  "ogv",
+])
 
 function extensionOf(name: string): string {
   const base = name.slice(name.lastIndexOf("/") + 1)
@@ -109,7 +139,10 @@ function extensionOf(name: string): string {
  * Photo or video by extension first (WebDAV clients often store generic content types), then by
  * content type. SVG is not a photo.
  */
-export function mediaKindOf(name: string, contentType?: string | null): MediaKind | null {
+export function mediaKindOf(
+  name: string,
+  contentType?: string | null
+): MediaKind | null {
   const ext = extensionOf(name)
   if (IMAGE_EXTENSIONS.has(ext)) return "image"
   if (VIDEO_EXTENSIONS.has(ext)) return "video"

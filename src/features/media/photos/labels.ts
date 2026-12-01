@@ -5,15 +5,24 @@ import { intlLocale, type Locale } from "@/lib/i18n/core"
  * in the current year and read "Today" / "Yesterday" when they can.
  */
 export function monthLabel(date: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { year: "numeric", month: "long" }).format(date)
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    year: "numeric",
+    month: "long",
+  }).format(date)
 }
 
 export function shortMonthLabel(date: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { month: "short" }).format(date)
+  return new Intl.DateTimeFormat(intlLocale(locale), { month: "short" }).format(
+    date
+  )
 }
 
 function sameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  )
 }
 
 export function dayLabel(
@@ -23,7 +32,11 @@ export function dayLabel(
   now: Date = new Date()
 ): string {
   if (sameDay(date, now)) return words.today
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  const yesterday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - 1
+  )
   if (sameDay(date, yesterday)) return words.yesterday
   return new Intl.DateTimeFormat(intlLocale(locale), {
     year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",

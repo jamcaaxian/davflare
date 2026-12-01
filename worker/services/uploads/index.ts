@@ -14,7 +14,8 @@ import { isValidThumbnailDigest, Storage } from "../../core/storage"
 import type { Env } from "../../env"
 import { resolveUploadTarget } from "../files"
 
-export type UploadBody = ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob
+export type UploadBody =
+  ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob
 
 export interface PutFileInput {
   key: string
@@ -45,15 +46,21 @@ function objectMetadata(input: {
   thumbnail?: string
 }): Record<string, string> {
   const customMetadata: Record<string, string> = { ...input.customMetadata }
-  if (input.mtime !== undefined) customMetadata[META.mtime] = String(Math.trunc(input.mtime))
-  if (isValidThumbnailDigest(input.thumbnail)) customMetadata[META.thumbnail] = input.thumbnail
+  if (input.mtime !== undefined)
+    customMetadata[META.mtime] = String(Math.trunc(input.mtime))
+  if (isValidThumbnailDigest(input.thumbnail))
+    customMetadata[META.thumbnail] = input.thumbnail
   return customMetadata
 }
 
 /** R2 needs the length of a streamed body; FixedLengthStream supplies it and enforces it. */
-function withKnownLength(body: UploadBody, size: number | undefined): Exclude<UploadBody, ReadableStream<Uint8Array>> | ReadableStream {
+function withKnownLength(
+  body: UploadBody,
+  size: number | undefined
+): Exclude<UploadBody, ReadableStream<Uint8Array>> | ReadableStream {
   if (!(body instanceof ReadableStream)) return body
-  if (size === undefined) throw new Error("withKnownLength: size required for streams")
+  if (size === undefined)
+    throw new Error("withKnownLength: size required for streams")
   const fixed = new FixedLengthStream(size)
   // A short or long body errors the readable side, which makes the R2 put reject.
   body.pipeTo(fixed.writable).catch(() => undefined)
@@ -63,7 +70,9 @@ function withKnownLength(body: UploadBody, size: number | undefined): Exclude<Up
 function mapR2Error(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error)
   if (/does not exist|NoSuchUpload|10024/i.test(message)) {
-    throw new HttpError(404, "upload_not_found", "Upload not found", { cause: error })
+    throw new HttpError(404, "upload_not_found", "Upload not found", {
+      cause: error,
+    })
   }
   if (/part|too small|EntityTooSmall|InvalidPart/i.test(message)) {
     throw new HttpError(400, "invalid_parts", message, { cause: error })
@@ -74,7 +83,10 @@ function mapR2Error(error: unknown): never {
 /**
  * Write one file. Throws HttpError 412 `precondition_failed` when `onlyIf` does not hold.
  */
-export async function putFile(env: Env, input: PutFileInput): Promise<R2Object> {
+export async function putFile(
+  env: Env,
+  input: PutFileInput
+): Promise<R2Object> {
   const storage = new Storage(env.BUCKET)
   if (input.ensureParents !== false) await storage.ensureParents(input.key)
 
@@ -82,13 +94,21 @@ export async function putFile(env: Env, input: PutFileInput): Promise<R2Object> 
     return putUnknownLengthStream(env, input.key, input.body, input)
   }
 
-  const result = await storage.putFile(input.key, withKnownLength(input.body, input.size), {
-    contentType: input.contentType,
-    customMetadata: objectMetadata({ customMetadata: input.customMetadata, thumbnail: input.thumbnail }),
-    mtime: input.mtime,
-    onlyIf: input.onlyIf,
-  })
-  if (!result) throw new HttpError(412, "precondition_failed", "Precondition Failed")
+  const result = await storage.putFile(
+    input.key,
+    withKnownLength(input.body, input.size),
+    {
+      contentType: input.contentType,
+      customMetadata: objectMetadata({
+        customMetadata: input.customMetadata,
+        thumbnail: input.thumbnail,
+      }),
+      mtime: input.mtime,
+      onlyIf: input.onlyIf,
+    }
+  )
+  if (!result)
+    throw new HttpError(412, "precondition_failed", "Precondition Failed")
   return result
 }
 
@@ -106,8 +126,16 @@ export interface FolderUploadInput {
 }
 
 /** `POST /api/upload?path=<folder>/` (and MCP `upload` up to 1 MiB): name the target, then write it. */
-export async function uploadToFolder(env: Env, input: FolderUploadInput): Promise<UploadResponse> {
-  const target = await resolveUploadTarget(env, input.folder, input.name, input.overwrite)
+export async function uploadToFolder(
+  env: Env,
+  input: FolderUploadInput
+): Promise<UploadResponse> {
+  const target = await resolveUploadTarget(
+    env,
+    input.folder,
+    input.name,
+    input.overwrite
+  )
   const object = await putFile(env, {
     key: target.key,
     body: input.body,
@@ -139,9 +167,12 @@ async function putUnknownLengthStream(
     // get() with onlyIf returns the object without a body when the precondition fails.
     const probe = await env.BUCKET.get(key, { onlyIf: input.onlyIf })
     if (probe && "body" in probe) await probe.body.cancel()
-    else if (probe) throw new HttpError(412, "precondition_failed", "Precondition Failed")
+    else if (probe)
+      throw new HttpError(412, "precondition_failed", "Precondition Failed")
   }
-  const httpMetadata = { contentType: input.contentType || "application/octet-stream" }
+  const httpMetadata = {
+    contentType: input.contentType || "application/octet-stream",
+  }
   const customMetadata = objectMetadata(input)
   const reader = stream.getReader()
   const pending: Uint8Array[] = []
@@ -176,22 +207,45 @@ async function putUnknownLengthStream(
         pending.push(value)
         pendingBytes += value.byteLength
       }
-      while (pendingBytes >= STREAM_PART_BYTES && (!done || pendingBytes > STREAM_PART_BYTES)) {
-        upload ??= await env.BUCKET.createMultipartUpload(key, { httpMetadata, customMetadata })
-        parts.push(await upload.uploadPart(parts.length + 1, takeBytes(STREAM_PART_BYTES)))
+      while (
+        pendingBytes >= STREAM_PART_BYTES &&
+        (!done || pendingBytes > STREAM_PART_BYTES)
+      ) {
+        upload ??= await env.BUCKET.createMultipartUpload(key, {
+          httpMetadata,
+          customMetadata,
+        })
+        parts.push(
+          await upload.uploadPart(
+            parts.length + 1,
+            takeBytes(STREAM_PART_BYTES)
+          )
+        )
       }
       if (done) break
     }
     const rest = takeBytes(pendingBytes)
     if (!upload) {
-      const object = await env.BUCKET.put(key, rest, { httpMetadata, customMetadata, onlyIf: input.onlyIf })
-      if (!object) throw new HttpError(412, "precondition_failed", "Precondition Failed")
-      await new Storage(env.BUCKET).addThumbnailRef(customMetadata[META.thumbnail], key)
+      const object = await env.BUCKET.put(key, rest, {
+        httpMetadata,
+        customMetadata,
+        onlyIf: input.onlyIf,
+      })
+      if (!object)
+        throw new HttpError(412, "precondition_failed", "Precondition Failed")
+      await new Storage(env.BUCKET).addThumbnailRef(
+        customMetadata[META.thumbnail],
+        key
+      )
       return object
     }
-    if (rest.byteLength > 0) parts.push(await upload.uploadPart(parts.length + 1, rest))
+    if (rest.byteLength > 0)
+      parts.push(await upload.uploadPart(parts.length + 1, rest))
     const object = await upload.complete(parts)
-    await new Storage(env.BUCKET).addThumbnailRef(customMetadata[META.thumbnail], key)
+    await new Storage(env.BUCKET).addThumbnailRef(
+      customMetadata[META.thumbnail],
+      key
+    )
     return object
   } catch (error) {
     if (upload) await upload.abort().catch(() => undefined)
@@ -212,10 +266,16 @@ export interface CreateMultipartInput {
   ensureParents?: boolean
 }
 
-export async function createMultipart(env: Env, input: CreateMultipartInput): Promise<{ key: string; uploadId: string }> {
-  if (input.ensureParents !== false) await new Storage(env.BUCKET).ensureParents(input.key)
+export async function createMultipart(
+  env: Env,
+  input: CreateMultipartInput
+): Promise<{ key: string; uploadId: string }> {
+  if (input.ensureParents !== false)
+    await new Storage(env.BUCKET).ensureParents(input.key)
   const upload = await env.BUCKET.createMultipartUpload(input.key, {
-    httpMetadata: { contentType: input.contentType || "application/octet-stream" },
+    httpMetadata: {
+      contentType: input.contentType || "application/octet-stream",
+    },
     customMetadata: objectMetadata(input),
   })
   return { key: upload.key, uploadId: upload.uploadId }
@@ -229,7 +289,10 @@ export interface UploadPartInput {
   size?: number
 }
 
-export async function uploadPart(env: Env, input: UploadPartInput): Promise<R2UploadedPart> {
+export async function uploadPart(
+  env: Env,
+  input: UploadPartInput
+): Promise<R2UploadedPart> {
   const upload = env.BUCKET.resumeMultipartUpload(input.key, input.uploadId)
   let body = input.body
   if (body instanceof ReadableStream && input.size === undefined) {
@@ -237,7 +300,10 @@ export async function uploadPart(env: Env, input: UploadPartInput): Promise<R2Up
     body = await new Response(body).arrayBuffer()
   }
   try {
-    return await upload.uploadPart(input.partNumber, withKnownLength(body, input.size))
+    return await upload.uploadPart(
+      input.partNumber,
+      withKnownLength(body, input.size)
+    )
   } catch (error) {
     mapR2Error(error)
   }
@@ -250,15 +316,23 @@ export async function completeMultipart(
   const upload = env.BUCKET.resumeMultipartUpload(input.key, input.uploadId)
   let object: R2Object
   try {
-    object = await upload.complete([...input.parts].sort((a, b) => a.partNumber - b.partNumber))
+    object = await upload.complete(
+      [...input.parts].sort((a, b) => a.partNumber - b.partNumber)
+    )
   } catch (error) {
     mapR2Error(error)
   }
-  await new Storage(env.BUCKET).addThumbnailRef(object.customMetadata?.[META.thumbnail], input.key)
+  await new Storage(env.BUCKET).addThumbnailRef(
+    object.customMetadata?.[META.thumbnail],
+    input.key
+  )
   return object
 }
 
-export async function abortMultipart(env: Env, input: { key: string; uploadId: string }): Promise<void> {
+export async function abortMultipart(
+  env: Env,
+  input: { key: string; uploadId: string }
+): Promise<void> {
   try {
     await env.BUCKET.resumeMultipartUpload(input.key, input.uploadId).abort()
   } catch (error) {

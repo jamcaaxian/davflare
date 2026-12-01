@@ -14,10 +14,14 @@ import { davError, type DavContext } from "../context"
 import { assertCanWrite } from "../locks"
 import { collectTreeOrRefuse, refuseLargeTree } from "./shared"
 
-const JUNK_NAME = /^(?:\._.*|\.ds_store|thumbs\.db|desktop\.ini|~\$.*|\.~lock\..*#)$/i
+const JUNK_NAME =
+  /^(?:\._.*|\.ds_store|thumbs\.db|desktop\.ini|~\$.*|\.~lock\..*#)$/i
 
 export function isDisposable(object: R2Object): boolean {
-  return !isDirectoryMarker(object) && (object.size === 0 || JUNK_NAME.test(basename(object.key)))
+  return (
+    !isDirectoryMarker(object) &&
+    (object.size === 0 || JUNK_NAME.test(basename(object.key)))
+  )
 }
 
 export async function handleDelete(ctx: DavContext): Promise<Response> {
@@ -26,7 +30,8 @@ export async function handleDelete(ctx: DavContext): Promise<Response> {
 
   const stat = await storage.stat(key)
   if (!stat) throw davError(404, "Not Found")
-  const descendants = stat.kind === "dir" ? await collectTreeOrRefuse(storage, key) : []
+  const descendants =
+    stat.kind === "dir" ? await collectTreeOrRefuse(storage, key) : []
   await assertCanWrite(ctx, key, { descendants })
 
   if (stat.kind === "file" && isDisposable(stat.object)) {

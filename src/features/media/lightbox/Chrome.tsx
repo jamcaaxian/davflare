@@ -16,9 +16,21 @@ import {
 
 import { FileActionMenuItems } from "@/components/file-action-menu"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { getRegisteredFileActions, resolveFileActions, type FileActionContext } from "@/lib/file-actions"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
+  getRegisteredFileActions,
+  resolveFileActions,
+  type FileActionContext,
+} from "@/lib/file-actions"
 import { formatDate, formatNumber } from "@/lib/format"
 import { intlLocale } from "@/lib/i18n/core"
 import { useLocale, useT } from "@/lib/i18n"
@@ -29,7 +41,13 @@ import { knownMedia, useAspectVersion } from "../lib/thumb-store"
 import { headerQueryOptions } from "./header"
 
 /** Registry actions the chrome already offers as buttons (or that make no sense inside the viewer). */
-export const CHROME_ACTION_IDS = ["files.open", "files.info", "transfers.download", "files.trash", "shares.create"] as const
+export const CHROME_ACTION_IDS = [
+  "files.open",
+  "files.info",
+  "transfers.download",
+  "files.trash",
+  "shares.create",
+] as const
 
 export interface ChromeActions {
   onClose: () => void
@@ -71,7 +89,8 @@ export function ChromeButton({
         plain
           ? "hover:bg-foreground/10"
           : "bg-background/45 ring-1 ring-foreground/10 backdrop-blur-xl hover:bg-background/70 dark:hover:bg-background/70",
-        active && "bg-foreground text-background ring-transparent hover:bg-foreground/90 dark:hover:bg-foreground/90",
+        active &&
+          "bg-foreground text-background ring-transparent hover:bg-foreground/90 dark:hover:bg-foreground/90",
         className
       )}
     >
@@ -83,15 +102,28 @@ export function ChromeButton({
       <TooltipTrigger render={button} />
       <TooltipContent className="dark" side="bottom" sideOffset={8}>
         {label}
-        {shortcut ? <span className="ml-1.5 text-background/55">{shortcut}</span> : null}
+        {shortcut ? (
+          <span className="ml-1.5 text-background/55">{shortcut}</span>
+        ) : null}
       </TooltipContent>
     </Tooltip>
   )
 }
 
-function MoreMenu({ item, onOpenChange, plain }: { item: ListItem; onOpenChange: (open: boolean) => void; plain?: boolean }) {
+function MoreMenu({
+  item,
+  onOpenChange,
+  plain,
+}: {
+  item: ListItem
+  onOpenChange: (open: boolean) => void
+  plain?: boolean
+}) {
   const t = useT()
-  const ctx = React.useMemo<FileActionContext>(() => ({ folder: parentKey(item.key), items: [item], surface: "context" }), [item])
+  const ctx = React.useMemo<FileActionContext>(
+    () => ({ folder: parentKey(item.key), items: [item], surface: "context" }),
+    [item]
+  )
   const available = resolveFileActions(getRegisteredFileActions(), ctx).filter(
     (action) => !(CHROME_ACTION_IDS as readonly string[]).includes(action.id)
   )
@@ -106,7 +138,9 @@ function MoreMenu({ item, onOpenChange, plain }: { item: ListItem; onOpenChange:
             aria-label={t("common.more")}
             className={cn(
               "rounded-full text-foreground [&_svg:not([class*='size-'])]:size-[1.125rem]",
-              plain ? "hover:bg-foreground/10" : "bg-background/45 ring-1 ring-foreground/10 backdrop-blur-xl hover:bg-background/70 dark:hover:bg-background/70"
+              plain
+                ? "hover:bg-foreground/10"
+                : "bg-background/45 ring-1 ring-foreground/10 backdrop-blur-xl hover:bg-background/70 dark:hover:bg-background/70"
             )}
           />
         }
@@ -114,7 +148,11 @@ function MoreMenu({ item, onOpenChange, plain }: { item: ListItem; onOpenChange:
         <EllipsisIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="dark w-60">
-        <FileActionMenuItems ctx={ctx} kind="dropdown" exclude={CHROME_ACTION_IDS} />
+        <FileActionMenuItems
+          ctx={ctx}
+          kind="dropdown"
+          exclude={CHROME_ACTION_IDS}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -128,11 +166,25 @@ function useCaptureTime(item: ListItem): string | undefined {
   useAspectVersion()
   const header = useQuery({ ...headerQueryOptions(item), enabled: false })
   const etag = item.etag ? unquoteEtag(item.etag) : null
-  return item.media?.taken ?? (etag ? knownMedia(etag)?.taken : undefined) ?? exifToMeta(header.data?.exif ?? null).taken
+  return (
+    item.media?.taken ??
+    (etag ? knownMedia(etag)?.taken : undefined) ??
+    exifToMeta(header.data?.exif ?? null).taken
+  )
 }
 
 /** Name, position and when — the title block of the top bar. */
-function Title({ item, index, total, centered }: { item: ListItem; index: number; total: number; centered?: boolean }) {
+function Title({
+  item,
+  index,
+  total,
+  centered,
+}: {
+  item: ListItem
+  index: number
+  total: number
+  centered?: boolean
+}) {
   const t = useT()
   const locale = useLocale()
   const taken = useCaptureTime(item)
@@ -140,7 +192,10 @@ function Title({ item, index, total, centered }: { item: ListItem; index: number
   const when =
     capture && !Number.isNaN(capture.getTime())
       ? new Intl.DateTimeFormat(intlLocale(locale), {
-          year: capture.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+          year:
+            capture.getFullYear() === new Date().getFullYear()
+              ? undefined
+              : "numeric",
           month: "short",
           day: "numeric",
           hour: "numeric",
@@ -149,8 +204,10 @@ function Title({ item, index, total, centered }: { item: ListItem; index: number
       : formatDate(item.mtime ?? item.uploaded, locale)
   return (
     <div className={cn("min-w-0", centered && "text-center")}>
-      <p className="truncate text-[0.9375rem] leading-tight font-semibold tracking-tight text-foreground">{item.name}</p>
-      <p className="numeric mt-0.5 truncate text-xs text-foreground/60">
+      <p className="truncate text-[0.9375rem] leading-tight font-semibold tracking-tight text-foreground">
+        {item.name}
+      </p>
+      <p className="mt-0.5 truncate numeric text-xs text-foreground/60">
         {total > 1 ? (
           <span aria-label={t("media.position", { index: index + 1, total })}>
             {formatNumber(index + 1, locale)} / {formatNumber(total, locale)}
@@ -179,7 +236,9 @@ export function TopBar({
   actions: ChromeActions
 }) {
   const t = useT()
-  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad/.test(navigator.platform)
   if (compact) {
     return (
       <div className="grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2">
@@ -193,14 +252,23 @@ export function TopBar({
   }
   return (
     <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-      <ChromeButton label={t("common.close")} shortcut="Esc" onClick={actions.onClose}>
+      <ChromeButton
+        label={t("common.close")}
+        shortcut="Esc"
+        onClick={actions.onClose}
+      >
         <XIcon />
       </ChromeButton>
       <div className="mr-auto min-w-0 pl-1">
         <Title item={item} index={index} total={total} />
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <ChromeButton label={t("media.info")} shortcut="I" onClick={actions.onInfo} active={infoOpen}>
+        <ChromeButton
+          label={t("media.info")}
+          shortcut="I"
+          onClick={actions.onInfo}
+          active={infoOpen}
+        >
           <InfoIcon />
         </ChromeButton>
         <ChromeButton label={t("media.share")} onClick={actions.onShare}>
@@ -209,7 +277,11 @@ export function TopBar({
         <ChromeButton label={t("media.download")} onClick={actions.onDownload}>
           <DownloadIcon />
         </ChromeButton>
-        <ChromeButton label={t("media.delete")} shortcut={isMac ? "⌘⌫" : "Del"} onClick={actions.onDelete}>
+        <ChromeButton
+          label={t("media.delete")}
+          shortcut={isMac ? "⌘⌫" : "Del"}
+          onClick={actions.onDelete}
+        >
           <Trash2Icon />
         </ChromeButton>
         <MoreMenu item={item} onOpenChange={actions.onMenuOpenChange} />
@@ -219,17 +291,32 @@ export function TopBar({
 }
 
 /** Phone toolbar under the filmstrip. */
-export function BottomToolbar({ infoOpen, actions }: { infoOpen: boolean; actions: ChromeActions }) {
+export function BottomToolbar({
+  infoOpen,
+  actions,
+}: {
+  infoOpen: boolean
+  actions: ChromeActions
+}) {
   const t = useT()
   return (
     <div className="grid grid-cols-4 items-center justify-items-center px-4 pt-1 pb-[max(env(safe-area-inset-bottom),0.5rem)]">
       <ChromeButton label={t("media.share")} onClick={actions.onShare} plain>
         <Share2Icon />
       </ChromeButton>
-      <ChromeButton label={t("media.info")} onClick={actions.onInfo} active={infoOpen} plain>
+      <ChromeButton
+        label={t("media.info")}
+        onClick={actions.onInfo}
+        active={infoOpen}
+        plain
+      >
         <InfoIcon />
       </ChromeButton>
-      <ChromeButton label={t("media.download")} onClick={actions.onDownload} plain>
+      <ChromeButton
+        label={t("media.download")}
+        onClick={actions.onDownload}
+        plain
+      >
         <DownloadIcon />
       </ChromeButton>
       <ChromeButton label={t("media.delete")} onClick={actions.onDelete} plain>
@@ -255,15 +342,31 @@ export function NavArrows({
   return (
     <>
       {canPrevious ? (
-        <div className="pointer-events-auto absolute top-1/2 left-4 -translate-y-1/2" data-chrome>
-          <ChromeButton label={t("media.previous")} shortcut="←" onClick={onPrevious} className="size-11">
+        <div
+          className="pointer-events-auto absolute top-1/2 left-4 -translate-y-1/2"
+          data-chrome
+        >
+          <ChromeButton
+            label={t("media.previous")}
+            shortcut="←"
+            onClick={onPrevious}
+            className="size-11"
+          >
             <ChevronLeftIcon className="size-5" />
           </ChromeButton>
         </div>
       ) : null}
       {canNext ? (
-        <div className="pointer-events-auto absolute top-1/2 right-4 -translate-y-1/2" data-chrome>
-          <ChromeButton label={t("media.next")} shortcut="→" onClick={onNext} className="size-11">
+        <div
+          className="pointer-events-auto absolute top-1/2 right-4 -translate-y-1/2"
+          data-chrome
+        >
+          <ChromeButton
+            label={t("media.next")}
+            shortcut="→"
+            onClick={onNext}
+            className="size-11"
+          >
             <ChevronRightIcon className="size-5" />
           </ChromeButton>
         </div>

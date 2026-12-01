@@ -8,7 +8,12 @@ export class TransferHttpError extends Error {
   /** Server-requested wait before retrying (`Retry-After`), if any. */
   readonly retryAfterMs: number | null
 
-  constructor(status: number, code: string, message: string, retryAfterMs: number | null = null) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterMs: number | null = null
+  ) {
     super(message)
     this.name = "TransferHttpError"
     this.status = status
@@ -31,9 +36,13 @@ const CODES: Record<number, string> = {
 }
 
 /** Reads the API error shapes: `{error:{code,message}}`, legacy `{error:"code"}` or plain text. */
-export function errorFromResponse(response: TransportResponse, now: number = Date.now()): TransferHttpError {
+export function errorFromResponse(
+  response: TransportResponse,
+  now: number = Date.now()
+): TransferHttpError {
   const retryAfter = parseRetryAfter(response.header("Retry-After"), now)
-  const fallbackCode = CODES[response.status] ?? (response.status >= 500 ? "internal" : "unknown")
+  const fallbackCode =
+    CODES[response.status] ?? (response.status >= 500 ? "internal" : "unknown")
   let code = fallbackCode
   let message = response.text.trim()
   try {
@@ -49,17 +58,29 @@ export function errorFromResponse(response: TransportResponse, now: number = Dat
   } catch {
     // plain-text body (legacy messages)
   }
-  return new TransferHttpError(response.status, code, message || `HTTP ${response.status}`, retryAfter)
+  return new TransferHttpError(
+    response.status,
+    code,
+    message || `HTTP ${response.status}`,
+    retryAfter
+  )
 }
 
 export function toErrorInfo(error: unknown): TransferErrorInfo {
   if (error instanceof TransferHttpError) {
     return { code: error.code, message: error.message, status: error.status }
   }
-  return { code: "unknown", message: error instanceof Error ? error.message : String(error) }
+  return {
+    code: "unknown",
+    message: error instanceof Error ? error.message : String(error),
+  }
 }
 
 /** The multipart upload no longer exists on the server (aborted or expired). */
 export function isUploadGone(error: unknown): boolean {
-  return error instanceof TransferHttpError && error.status === 404 && error.code === "upload_not_found"
+  return (
+    error instanceof TransferHttpError &&
+    error.status === 404 &&
+    error.code === "upload_not_found"
+  )
 }

@@ -2,7 +2,12 @@
  * Turning picked/dropped files into upload targets, and settling name conflicts with what already
  * exists in the destination folder. Pure functions; the engine supplies the existing names.
  */
-import { isInternalKey, joinKey, splitSegments, uniqueName } from "@shared/paths"
+import {
+  isInternalKey,
+  joinKey,
+  splitSegments,
+  uniqueName,
+} from "@shared/paths"
 
 export type EntryKind = "file" | "folder"
 
@@ -158,7 +163,8 @@ export function applyConflictDecisions(
       continue
     }
     let choice = decisions.get(name) ?? "keepBoth"
-    if (choice === "replace" && conflict.incoming !== conflict.existing) choice = "keepBoth"
+    if (choice === "replace" && conflict.incoming !== conflict.existing)
+      choice = "keepBoth"
     if (choice === "skip") continue
     if (choice === "replace") {
       result.push({ ...upload, overwrite: true })
@@ -171,7 +177,12 @@ export function applyConflictDecisions(
       renamed.set(name, target)
     }
     const relativePath = target + upload.relativePath.slice(name.length)
-    result.push({ ...upload, relativePath, key: joinKey(folder, relativePath), overwrite: false })
+    result.push({
+      ...upload,
+      relativePath,
+      key: joinKey(folder, relativePath),
+      overwrite: false,
+    })
   }
   return result
 }

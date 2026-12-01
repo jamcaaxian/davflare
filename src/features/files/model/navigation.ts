@@ -36,7 +36,9 @@ export function folderFromPathname(pathname: string): string {
 
 /** The folder on screen, for actions run from outside the browser (palette, shell). */
 export function currentFolder(): string {
-  return typeof window === "undefined" ? "" : folderFromPathname(window.location.pathname)
+  return typeof window === "undefined"
+    ? ""
+    : folderFromPathname(window.location.pathname)
 }
 
 let navigator: ((target: FolderTarget) => void) | null = null
@@ -57,7 +59,9 @@ export function goToFolder(target: FolderTarget) {
 
 /** The item waiting to be revealed in `folder`, if any. */
 export function peekPendingReveal(folder: string): string | null {
-  return pendingReveal && pendingReveal.folder === folder ? pendingReveal.key : null
+  return pendingReveal && pendingReveal.folder === folder
+    ? pendingReveal.key
+    : null
 }
 
 /** Called once the browser has revealed (or given up on) `key`. */

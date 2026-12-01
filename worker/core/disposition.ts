@@ -9,7 +9,8 @@ export function contentDisposition(
   defaultName = "download"
 ): string {
   const name = filename || defaultName
-  const fallback = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_") || defaultName
+  const fallback =
+    name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_") || defaultName
   const encoded = encodeURIComponent(name).replace(
     /['()*]/g,
     (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`

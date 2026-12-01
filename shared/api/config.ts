@@ -8,7 +8,8 @@
  *                     ("API keys cannot change feature flags"). PUT is an alias of PATCH.
  */
 
-export type FeatureFlagName = "webdav" | "mcp" | "apiKey" | "sites" | "imageHost"
+export type FeatureFlagName =
+  "webdav" | "mcp" | "apiKey" | "sites" | "imageHost"
 
 export type FeatureFlags = Record<FeatureFlagName, boolean>
 

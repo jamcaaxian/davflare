@@ -4,7 +4,13 @@ import type { ListItem } from "@shared/api"
 
 import { PageContainer, PageHeader } from "@/components/page"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { useSession } from "@/features/auth"
 import { formatBytes, formatRelativeTime } from "@/lib/format"
 import { useLocale, useT, type MessageKey } from "@/lib/i18n"
@@ -38,7 +44,11 @@ export function RecentPage() {
         description={t("files.recentDescription")}
         actions={
           entries.length ? (
-            <Button variant="ghost" className="text-muted-foreground max-sm:-ml-3" onClick={() => clear(user)}>
+            <Button
+              variant="ghost"
+              className="text-muted-foreground max-sm:-ml-3"
+              onClick={() => clear(user)}
+            >
               {t("files.clearRecent")}
             </Button>
           ) : null
@@ -47,23 +57,40 @@ export function RecentPage() {
       {groups.length === 0 ? (
         <Empty className="min-h-[22rem] rounded-4xl border border-dashed bg-surface/60">
           <EmptyHeader>
-            <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-brand-soft text-brand-strong">
+            <EmptyMedia
+              variant="icon"
+              className="size-12 rounded-2xl bg-brand-soft text-brand-strong"
+            >
               <ClockIcon className="size-6" />
             </EmptyMedia>
             <EmptyTitle>{t("files.recentEmptyTitle")}</EmptyTitle>
-            <EmptyDescription>{t("files.recentEmptyDescription")}</EmptyDescription>
+            <EmptyDescription>
+              {t("files.recentEmptyDescription")}
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <div className="space-y-8">
           {groups.map((group) => (
-            <section key={group.bucket} aria-labelledby={`recent-${group.bucket}`}>
-              <h2 id={`recent-${group.bucket}`} className="mb-2.5 px-1 text-[0.8125rem] font-medium text-muted-foreground">
+            <section
+              key={group.bucket}
+              aria-labelledby={`recent-${group.bucket}`}
+            >
+              <h2
+                id={`recent-${group.bucket}`}
+                className="mb-2.5 px-1 text-[0.8125rem] font-medium text-muted-foreground"
+              >
                 {t(BUCKET_LABELS[group.bucket])}
               </h2>
               <ItemRowGroup>
                 {group.entries.map((entry, index) => (
-                  <RecentRow key={entry.key} entry={entry} user={user} siblings={group.entries} index={index} />
+                  <RecentRow
+                    key={entry.key}
+                    entry={entry}
+                    user={user}
+                    siblings={group.entries}
+                    index={index}
+                  />
                 ))}
               </ItemRowGroup>
             </section>
@@ -75,7 +102,12 @@ export function RecentPage() {
 }
 
 function asItem(entry: RecentEntry): ListItem {
-  return { ...entry, uploaded: entry.uploaded ?? null, updated: entry.updated ?? null, etag: entry.etag ?? null }
+  return {
+    ...entry,
+    uploaded: entry.uploaded ?? null,
+    updated: entry.updated ?? null,
+    etag: entry.etag ?? null,
+  }
 }
 
 function RecentRow({
@@ -93,13 +125,21 @@ function RecentRow({
   const locale = useLocale()
   const remove = useRecent((state) => state.remove)
   const item = React.useMemo(() => asItem(entry), [entry])
-  const meta = [entry.isDir ? "" : formatBytes(entry.size, locale), formatRelativeTime(entry.openedAt, locale)]
+  const meta = [
+    entry.isDir ? "" : formatBytes(entry.size, locale),
+    formatRelativeTime(entry.openedAt, locale),
+  ]
     .filter(Boolean)
     .join(" · ")
   const open = React.useCallback(
     (target: ListItem, origin: HTMLElement) => {
       const folder = parentKey(target.key)
-      openItem(target, { siblings: siblings.filter((each) => parentKey(each.key) === folder).map(asItem), origin })
+      openItem(target, {
+        siblings: siblings
+          .filter((each) => parentKey(each.key) === folder)
+          .map(asItem),
+        origin,
+      })
     },
     [siblings]
   )

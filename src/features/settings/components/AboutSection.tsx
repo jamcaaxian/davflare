@@ -154,7 +154,9 @@ export function AboutSection() {
           <SettingsRow
             label={t("settings.domain")}
             control={
-              <span className="font-mono text-sm">{new URL(appOrigin()).host}</span>
+              <span className="font-mono text-sm">
+                {new URL(appOrigin()).host}
+              </span>
             }
           />
         </SettingsGroup>

@@ -55,7 +55,11 @@ export class TtlCache<K, V> {
    * load into 500s for every concurrent request. A few duplicate reads on a cold miss are cheaper.
    * Failed loads are never cached.
    */
-  async getOrLoad(key: K, load: () => Promise<V>, ttlMs = this.ttlMs): Promise<V> {
+  async getOrLoad(
+    key: K,
+    load: () => Promise<V>,
+    ttlMs = this.ttlMs
+  ): Promise<V> {
     const cached = this.get(key)
     if (cached !== undefined) return cached
     const value = await load()

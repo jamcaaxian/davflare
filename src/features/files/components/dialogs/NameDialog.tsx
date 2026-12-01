@@ -47,10 +47,15 @@ function NameDialog({
   const renaming = payload.mode === "rename"
   const folder = renaming ? parentKey(payload.item.key) : payload.folder
   const listing = useFolder(folder)
-  const taken = React.useMemo(() => new Set(listing.items.map((item) => item.name)), [listing.items])
+  const taken = React.useMemo(
+    () => new Set(listing.items.map((item) => item.name)),
+    [listing.items]
+  )
 
   const [initial] = React.useState(() =>
-    renaming ? payload.item.name : uniqueName(t("files.newFolderPlaceholder"), taken)
+    renaming
+      ? payload.item.name
+      : uniqueName(t("files.newFolderPlaceholder"), taken)
   )
   const [value, setValue] = React.useState(initial)
   const [touched, setTouched] = React.useState(false)
@@ -58,12 +63,18 @@ function NameDialog({
 
   const current = renaming ? payload.item.name : undefined
   const problem = validateName(value, { taken, current })
-  const extension = renaming && !payload.item.isDir ? extensionChange(payload.item.name, value) : null
+  const extension =
+    renaming && !payload.item.isDir
+      ? extensionChange(payload.item.name, value)
+      : null
 
   const selectName = React.useCallback(
     (input: HTMLInputElement | null) => {
       if (!input) return
-      const [start, end] = stemSelection(initial, renaming && payload.mode === "rename" ? payload.item.isDir : true)
+      const [start, end] = stemSelection(
+        initial,
+        renaming && payload.mode === "rename" ? payload.item.isDir : true
+      )
       requestAnimationFrame(() => {
         input.focus()
         input.setSelectionRange(start, end)
@@ -84,13 +95,16 @@ function NameDialog({
       return
     }
     setPending(true)
-    const ok = renaming ? await renameItem(payload.item, name) : (await createFolder(folder, name)) !== null
+    const ok = renaming
+      ? await renameItem(payload.item, name)
+      : (await createFolder(folder, name)) !== null
     setPending(false)
     if (ok) onOpenChange(false)
   }
 
   const Icon = renaming ? PencilLineIcon : FolderPlusIcon
-  const showError = touched || (value !== initial && problem !== "files.nameEmpty")
+  const showError =
+    touched || (value !== initial && problem !== "files.nameEmpty")
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -101,11 +115,15 @@ function NameDialog({
               <Icon className="size-5" />
             </span>
             <div className="min-w-0 space-y-0.5">
-              <DialogTitle>{renaming ? t("files.renameTitle") : t("files.newFolderTitle")}</DialogTitle>
+              <DialogTitle>
+                {renaming ? t("files.renameTitle") : t("files.newFolderTitle")}
+              </DialogTitle>
               <DialogDescription className="truncate">
                 {renaming
                   ? payload.item.name
-                  : t("files.newFolderDescription", { folder: folder ? basename(folder) : t("files.root") })}
+                  : t("files.newFolderDescription", {
+                      folder: folder ? basename(folder) : t("files.root"),
+                    })}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -128,7 +146,10 @@ function NameDialog({
             {showError && problem ? (
               <FieldError>{t(problem)}</FieldError>
             ) : extension ? (
-              <p className="flex items-start gap-1.5 text-xs text-muted-foreground" role="status">
+              <p
+                className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                role="status"
+              >
                 <TriangleAlertIcon className="mt-px size-3.5 shrink-0 text-warning" />
                 {t("files.extensionChange", extension)}
               </p>
@@ -136,7 +157,11 @@ function NameDialog({
           </Field>
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onOpenChange(false)}
+            >
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={pending || Boolean(problem)}>

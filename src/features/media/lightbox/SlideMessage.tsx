@@ -27,7 +27,12 @@ export function SlideMessage({
 }) {
   const t = useT()
   const locale = useLocale()
-  const meta = [formatBytes(item.size, locale), formatDate(item.mtime ?? item.uploaded, locale)].filter(Boolean).join(" · ")
+  const meta = [
+    formatBytes(item.size, locale),
+    formatDate(item.mtime ?? item.uploaded, locale),
+  ]
+    .filter(Boolean)
+    .join(" · ")
   return (
     <div className="absolute inset-0 flex items-center justify-center p-6">
       <div
@@ -46,13 +51,32 @@ export function SlideMessage({
           )}
         </div>
         <div className="min-w-0 space-y-1.5">
-          <p className="text-base font-semibold break-all text-balance">{title ?? item.name}</p>
-          {title ? <p className="text-sm break-all text-muted-foreground">{item.name}</p> : null}
-          {description ? <p className="text-sm text-pretty text-muted-foreground">{description}</p> : null}
+          <p className="text-base font-semibold text-balance break-all">
+            {title ?? item.name}
+          </p>
+          {title ? (
+            <p className="text-sm break-all text-muted-foreground">
+              {item.name}
+            </p>
+          ) : null}
+          {description ? (
+            <p className="text-sm text-pretty text-muted-foreground">
+              {description}
+            </p>
+          ) : null}
           <p className="numeric text-xs text-muted-foreground">{meta}</p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => downloadFile({ key: item.key, name: item.name, size: item.size, contentType: item.contentType })}>
+          <Button
+            onClick={() =>
+              downloadFile({
+                key: item.key,
+                name: item.name,
+                size: item.size,
+                contentType: item.contentType,
+              })
+            }
+          >
             <DownloadIcon data-icon="inline-start" />
             {t("media.download")}
           </Button>

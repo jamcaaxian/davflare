@@ -34,7 +34,10 @@ class ResizeObserverStub {
   disconnect() {}
 }
 if (!("ResizeObserver" in window)) {
-  Object.defineProperty(window, "ResizeObserver", { writable: true, value: ResizeObserverStub })
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: ResizeObserverStub,
+  })
 }
 
 class IntersectionObserverStub {
@@ -49,9 +52,13 @@ class IntersectionObserverStub {
   }
 }
 if (!("IntersectionObserver" in window)) {
-  Object.defineProperty(window, "IntersectionObserver", { writable: true, value: IntersectionObserverStub })
+  Object.defineProperty(window, "IntersectionObserver", {
+    writable: true,
+    value: IntersectionObserverStub,
+  })
 }
 
 if (!Element.prototype.scrollTo) Element.prototype.scrollTo = () => {}
-if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {}
+if (!Element.prototype.scrollIntoView)
+  Element.prototype.scrollIntoView = () => {}
 Object.defineProperty(window, "scrollTo", { writable: true, value: () => {} })

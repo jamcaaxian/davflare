@@ -32,7 +32,9 @@ export function ComingSoonDialog({
             <SparklesIcon className="size-5" />
           </div>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description ?? t("common.comingSoon")}</DialogDescription>
+          <DialogDescription>
+            {description ?? t("common.comingSoon")}
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>{t("common.ok")}</Button>

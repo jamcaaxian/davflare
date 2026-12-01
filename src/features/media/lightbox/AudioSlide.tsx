@@ -1,6 +1,14 @@
 import * as React from "react"
 import { basename, parentKey } from "@shared/paths"
-import { AudioLinesIcon, PauseIcon, PlayIcon, RotateCcwIcon, RotateCwIcon, Volume2Icon, VolumeXIcon } from "lucide-react"
+import {
+  AudioLinesIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  RotateCwIcon,
+  Volume2Icon,
+  VolumeXIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useLocale, useT } from "@/lib/i18n"
@@ -22,7 +30,15 @@ function stem(name: string): string {
 }
 
 /** A calm, large player: artwork tile, title, scrubber with buffered range, transport controls. */
-export function AudioSlide({ item, current, stage, insets, reducedMotion, events, handleRef }: SlideProps) {
+export function AudioSlide({
+  item,
+  current,
+  stage,
+  insets,
+  reducedMotion,
+  events,
+  handleRef,
+}: SlideProps) {
   const t = useT()
   const locale = useLocale()
   const surfaceRef = React.useRef<HTMLDivElement>(null)
@@ -31,7 +47,9 @@ export function AudioSlide({ item, current, stage, insets, reducedMotion, events
   const src = useMediaSrc(fileUrl(item.key))
   const [playing, setPlaying] = React.useState(false)
   const [time, setTime] = React.useState(0)
-  const [duration, setDuration] = React.useState(item.media?.durationMs ? item.media.durationMs / 1000 : 0)
+  const [duration, setDuration] = React.useState(
+    item.media?.durationMs ? item.media.durationMs / 1000 : 0
+  )
   const [buffered, setBuffered] = React.useState(0)
   const [rate, setRate] = React.useState<number>(1)
   const [muted, setMuted] = React.useState(false)
@@ -68,16 +86,26 @@ export function AudioSlide({ item, current, stage, insets, reducedMotion, events
   const seekBy = (seconds: number) => {
     const audio = audioRef.current
     if (!audio) return
-    audio.currentTime = Math.min(Math.max(0, audio.currentTime + seconds), audio.duration || Infinity)
+    audio.currentTime = Math.min(
+      Math.max(0, audio.currentTime + seconds),
+      audio.duration || Infinity
+    )
   }
 
   const shown = scrubbing ?? time
   const progress = duration > 0 ? Math.min(1, shown / duration) : 0
   const folder = parentKey(item.key)
-  const subtitle = [folder ? basename(folder) : t("files.root"), formatBytes(item.size, locale)].join(" · ")
+  const subtitle = [
+    folder ? basename(folder) : t("files.root"),
+    formatBytes(item.size, locale),
+  ].join(" · ")
 
   return (
-    <div ref={surfaceRef} className="dark absolute inset-0 text-foreground touch-none overflow-hidden select-none" aria-hidden={!current}>
+    <div
+      ref={surfaceRef}
+      className="dark absolute inset-0 touch-none overflow-hidden text-foreground select-none"
+      aria-hidden={!current}
+    >
       <div
         ref={bodyRef}
         className="absolute inset-x-0 flex flex-col items-center justify-center px-6"
@@ -87,23 +115,39 @@ export function AudioSlide({ item, current, stage, insets, reducedMotion, events
           <div
             className={cn(
               "relative flex aspect-square w-[min(68vw,17rem)] items-center justify-center rounded-[2.25rem] bg-kind-audio/15 shadow-float ring-1 ring-foreground/10",
-              !reducedMotion && "transition-transform duration-500 ease-out-strong",
+              !reducedMotion &&
+                "transition-transform duration-500 ease-out-strong",
               playing ? "scale-100" : "scale-[0.92]"
             )}
           >
             <span className="absolute inset-0 rounded-[inherit] bg-gradient-to-br from-kind-audio/35 via-transparent to-kind-video/25" />
-            <AudioLinesIcon className="relative size-[38%] text-kind-audio" strokeWidth={1.4} />
+            <AudioLinesIcon
+              className="relative size-[38%] text-kind-audio"
+              strokeWidth={1.4}
+            />
           </div>
           <div className="mt-8 w-full min-w-0 text-center">
-            <p className="truncate text-lg font-semibold tracking-tight text-foreground">{stem(item.name)}</p>
-            <p className="numeric mt-1 truncate text-sm text-muted-foreground">{subtitle}</p>
+            <p className="truncate text-lg font-semibold tracking-tight text-foreground">
+              {stem(item.name)}
+            </p>
+            <p className="mt-1 truncate numeric text-sm text-muted-foreground">
+              {subtitle}
+            </p>
           </div>
 
           <div data-no-gesture className="mt-7 w-full">
             <div className="group/seek relative h-5">
               <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-foreground/15">
-                <div className="absolute inset-y-0 left-0 rounded-full bg-foreground/20" style={{ width: `${(duration ? buffered / duration : 0) * 100}%` }} />
-                <div className="absolute inset-y-0 left-0 rounded-full bg-foreground" style={{ width: `${progress * 100}%` }} />
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-foreground/20"
+                  style={{
+                    width: `${(duration ? buffered / duration : 0) * 100}%`,
+                  }}
+                />
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-foreground"
+                  style={{ width: `${progress * 100}%` }}
+                />
               </div>
               <span
                 aria-hidden
@@ -118,33 +162,43 @@ export function AudioSlide({ item, current, stage, insets, reducedMotion, events
                 value={shown}
                 aria-label={t("media.seek")}
                 aria-valuetext={`${formatDuration(shown * 1000)} / ${formatDuration(duration * 1000)}`}
-                onChange={(event) => setScrubbing(Number(event.currentTarget.value))}
+                onChange={(event) =>
+                  setScrubbing(Number(event.currentTarget.value))
+                }
                 onPointerUp={(event) => {
                   const audio = audioRef.current
-                  if (audio) audio.currentTime = Number(event.currentTarget.value)
+                  if (audio)
+                    audio.currentTime = Number(event.currentTarget.value)
                   setScrubbing(null)
                 }}
                 onKeyUp={(event) => {
                   const audio = audioRef.current
-                  if (audio) audio.currentTime = Number(event.currentTarget.value)
+                  if (audio)
+                    audio.currentTime = Number(event.currentTarget.value)
                   setScrubbing(null)
                 }}
                 className="absolute inset-0 size-full cursor-pointer opacity-0"
               />
             </div>
-            <div className="numeric mt-1.5 flex justify-between text-xs font-medium text-muted-foreground">
+            <div className="mt-1.5 flex justify-between numeric text-xs font-medium text-muted-foreground">
               <span>{formatDuration(shown * 1000)}</span>
-              <span>-{formatDuration(Math.max(0, duration - shown) * 1000)}</span>
+              <span>
+                -{formatDuration(Math.max(0, duration - shown) * 1000)}
+              </span>
             </div>
 
             <div className="mt-4 flex items-center justify-between">
               <Button
                 variant="ghost"
                 size="sm"
-                className="numeric w-12 rounded-full text-[0.8125rem] text-muted-foreground"
+                className="w-12 rounded-full numeric text-[0.8125rem] text-muted-foreground"
                 aria-label={t("media.speed")}
                 onClick={() => {
-                  const next = RATES[(RATES.indexOf(rate as (typeof RATES)[number]) + 1) % RATES.length]!
+                  const next =
+                    RATES[
+                      (RATES.indexOf(rate as (typeof RATES)[number]) + 1) %
+                        RATES.length
+                    ]!
                   setRate(next)
                   if (audioRef.current) audioRef.current.playbackRate = next
                 }}
@@ -152,7 +206,13 @@ export function AudioSlide({ item, current, stage, insets, reducedMotion, events
                 {rate}×
               </Button>
               <div className="flex items-center gap-3">
-                <Button variant="ghost" size="icon-lg" className="rounded-full" aria-label={t("media.back15")} onClick={() => seekBy(-15)}>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  className="rounded-full"
+                  aria-label={t("media.back15")}
+                  onClick={() => seekBy(-15)}
+                >
                   <RotateCcwIcon className="size-5" />
                 </Button>
                 <Button
@@ -161,9 +221,19 @@ export function AudioSlide({ item, current, stage, insets, reducedMotion, events
                   aria-label={playing ? t("media.pause") : t("media.play")}
                   onClick={toggle}
                 >
-                  {playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="translate-x-0.5 fill-current" />}
+                  {playing ? (
+                    <PauseIcon className="fill-current" />
+                  ) : (
+                    <PlayIcon className="translate-x-0.5 fill-current" />
+                  )}
                 </Button>
-                <Button variant="ghost" size="icon-lg" className="rounded-full" aria-label={t("media.forward15")} onClick={() => seekBy(15)}>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  className="rounded-full"
+                  aria-label={t("media.forward15")}
+                  onClick={() => seekBy(15)}
+                >
                   <RotateCwIcon className="size-5" />
                 </Button>
               </div>

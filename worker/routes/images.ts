@@ -25,7 +25,11 @@ function requireImageAccess(principal: Principal): void {
   if (principal.kind === "public") throw unauthorized()
   requireScope(principal, "api")
   if (principal.kind === "token" && principal.root) {
-    throw new HttpError(403, "outside_root", "This token is limited to a folder")
+    throw new HttpError(
+      403,
+      "outside_root",
+      "This token is limited to a folder"
+    )
   }
 }
 
@@ -51,7 +55,10 @@ imagesRoutes.post("/", async (c) => {
   const request = c.req.raw
   const declaredLength = Number(request.headers.get("Content-Length") ?? "")
   // A multipart envelope adds a little; anything far beyond the limit is refused unread.
-  if (Number.isFinite(declaredLength) && declaredLength > IMAGE_MAX_BYTES + 64 * 1024) {
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > IMAGE_MAX_BYTES + 64 * 1024
+  ) {
     throw new HttpError(413, "payload_too_large", "图片超过 20MB 上限")
   }
   const contentTypeHeader = request.headers.get("Content-Type") || ""
@@ -61,14 +68,19 @@ imagesRoutes.post("/", async (c) => {
   if (contentTypeHeader.toLowerCase().includes("multipart/form-data")) {
     const form = await request.formData()
     const file = form.get("file")
-    if (!(file instanceof File)) throw new HttpError(400, "bad_request", "缺少 file 字段")
+    if (!(file instanceof File))
+      throw new HttpError(400, "bad_request", "缺少 file 字段")
     filename = sanitizeImageName(file.name) || filename
     declaredType = file.type || declaredType
     bytes = await file.arrayBuffer()
   } else {
     bytes = await request.arrayBuffer()
   }
-  const image = await storeImage(c.env.BUCKET, { bytes, filename, declaredType }, sitesHostOf(c.env))
+  const image = await storeImage(
+    c.env.BUCKET,
+    { bytes, filename, declaredType },
+    sitesHostOf(c.env)
+  )
   return json(image, 201)
 })
 
@@ -79,7 +91,8 @@ imagesRoutes.delete("/", async (c) => {
   if (!imageHostEnabled(c)) return featureDisabled()
   const id = (new URL(c.req.url).searchParams.get("id") || "").trim()
   if (!isImageId(id)) throw new HttpError(400, "bad_request", "Bad id")
-  if (!(await deleteImage(c.env, id))) throw new HttpError(404, "not_found", "Not Found")
+  if (!(await deleteImage(c.env, id)))
+    throw new HttpError(404, "not_found", "Not Found")
   return json({ id, deleted: true })
 })
 

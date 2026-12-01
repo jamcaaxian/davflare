@@ -27,17 +27,25 @@ export interface PhotoGridProps {
   isSelected?: (key: string) => boolean
   /** Click on a tile (the browser applies its selection rules; plain clicks usually open). */
   onItemClick?: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
-  onItemContextMenu?: (item: ListItem, event: React.MouseEvent<HTMLElement>) => void
+  onItemContextMenu?: (
+    item: ListItem,
+    event: React.MouseEvent<HTMLElement>
+  ) => void
   /** Extra per-tile UI drawn by the browser (selection check, drag handle…). */
   renderOverlay?: (item: ListItem) => React.ReactNode
   /** Opens a file when no `onItemClick` is given. */
-  onOpen?: (item: ListItem, origin: HTMLElement, items: readonly ListItem[]) => void
+  onOpen?: (
+    item: ListItem,
+    origin: HTMLElement,
+    items: readonly ListItem[]
+  ) => void
   className?: string
 }
 
 /** Layout aspect ratio: the photo index, then what loaded thumbnails told us, then a guess. */
 export function aspectOf(item: ListItem): number {
-  if (item.media && item.media.w > 0 && item.media.h > 0) return item.media.w / item.media.h
+  if (item.media && item.media.w > 0 && item.media.h > 0)
+    return item.media.w / item.media.h
   const learned = item.etag ? knownAspect(unquoteEtag(item.etag)) : undefined
   if (learned) return learned
   return mediaKind(item) ? 4 / 3 : 1
@@ -48,7 +56,9 @@ export function formatDuration(ms: number): string {
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)
   const seconds = String(total % 60).padStart(2, "0")
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    : `${minutes}:${seconds}`
 }
 
 export interface PhotoTileProps {
@@ -91,14 +101,17 @@ export const PhotoTile = React.memo(function PhotoTile({
         "group/photo absolute overflow-hidden rounded-[10px] bg-tile text-left outline-none select-none",
         "transition-[transform,box-shadow] duration-200 ease-out-strong",
         "focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-[0.985]",
-        selected && "ring-3 ring-selection-ring ring-offset-2 ring-offset-background",
+        selected &&
+          "ring-3 ring-selection-ring ring-offset-2 ring-offset-background",
         className
       )}
     >
       {item.isDir ? (
         <span className="flex size-full flex-col items-center justify-center gap-2 bg-card">
           <FolderGlyph className="w-1/3 max-w-16" />
-          <span className="max-w-[85%] truncate text-xs font-medium">{item.name}</span>
+          <span className="max-w-[85%] truncate text-xs font-medium">
+            {item.name}
+          </span>
         </span>
       ) : (
         <FileThumbnail
@@ -118,9 +131,11 @@ export const PhotoTile = React.memo(function PhotoTile({
         </span>
       ) : null}
       {isVideo ? (
-        <span className="numeric absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[0.6875rem] font-medium text-white backdrop-blur-sm">
+        <span className="absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 numeric text-[0.6875rem] font-medium text-white backdrop-blur-sm">
           <PlayIcon className="size-2.5 fill-current" />
-          {item.media?.durationMs ? formatDuration(item.media.durationMs) : null}
+          {item.media?.durationMs
+            ? formatDuration(item.media.durationMs)
+            : null}
         </span>
       ) : null}
       <span className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-black/5 ring-inset dark:ring-white/5" />
@@ -165,11 +180,15 @@ export function PhotoGrid({
     [items, aspectVersion]
   )
   const rows = React.useMemo(
-    () => justify(aspects, { width, targetHeight: targetRowHeight(width), gap }),
+    () =>
+      justify(aspects, { width, targetHeight: targetRowHeight(width), gap }),
     [aspects, width, gap]
   )
   const scrollMargin = useScrollMargin(element, scroller)
-  const files = React.useMemo(() => items.filter((item) => !item.isDir), [items])
+  const files = React.useMemo(
+    () => items.filter((item) => !item.isDir),
+    [items]
+  )
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -206,7 +225,10 @@ export function PhotoGrid({
           <div
             key={virtualRow.key}
             className="absolute inset-x-0 top-0"
-            style={{ height: row.height, transform: `translateY(${virtualRow.start - scrollMargin}px)` }}
+            style={{
+              height: row.height,
+              transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+            }}
           >
             {row.widths.map((tileWidth, i) => {
               const item = items[row.start + i]!
@@ -219,7 +241,11 @@ export function PhotoGrid({
                   style={{ left: offsets[i] }}
                   selected={isSelected?.(item.key) ?? false}
                   onClick={(event) => handleClick(item, event)}
-                  onContextMenu={onItemContextMenu ? (event) => onItemContextMenu(item, event) : undefined}
+                  onContextMenu={
+                    onItemContextMenu
+                      ? (event) => onItemContextMenu(item, event)
+                      : undefined
+                  }
                   overlay={renderOverlay?.(item)}
                 />
               )

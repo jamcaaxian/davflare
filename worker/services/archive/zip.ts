@@ -128,7 +128,9 @@ class ByteWriter {
 
   done(): Uint8Array {
     if (this.position !== this.bytes.length) {
-      throw new Error(`zip header size mismatch: wrote ${this.position} of ${this.bytes.length}`)
+      throw new Error(
+        `zip header size mismatch: wrote ${this.position} of ${this.bytes.length}`
+      )
     }
     return this.bytes
   }
@@ -140,11 +142,19 @@ class ByteWriter {
  */
 export function dosDateTime(date: Date): { time: number; date: number } {
   let value = date
-  if (Number.isNaN(value.getTime()) || value.getUTCFullYear() < 1980) value = new Date(Date.UTC(1980, 0, 1))
-  else if (value.getUTCFullYear() > 2107) value = new Date(Date.UTC(2107, 11, 31, 23, 59, 58))
+  if (Number.isNaN(value.getTime()) || value.getUTCFullYear() < 1980)
+    value = new Date(Date.UTC(1980, 0, 1))
+  else if (value.getUTCFullYear() > 2107)
+    value = new Date(Date.UTC(2107, 11, 31, 23, 59, 58))
   return {
-    time: (value.getUTCHours() << 11) | (value.getUTCMinutes() << 5) | Math.floor(value.getUTCSeconds() / 2),
-    date: ((value.getUTCFullYear() - 1980) << 9) | ((value.getUTCMonth() + 1) << 5) | value.getUTCDate(),
+    time:
+      (value.getUTCHours() << 11) |
+      (value.getUTCMinutes() << 5) |
+      Math.floor(value.getUTCSeconds() / 2),
+    date:
+      ((value.getUTCFullYear() - 1980) << 9) |
+      ((value.getUTCMonth() + 1) << 5) |
+      value.getUTCDate(),
   }
 }
 
@@ -163,7 +173,10 @@ function localExtraSize(entry: PlannedEntry): number {
   return (entry.zip64 ? 4 + 16 : 0) + TIMESTAMP_EXTRA_SIZE
 }
 
-function centralZip64Fields(entry: PlannedEntry, force: boolean): { sizes: boolean; offset: boolean } {
+function centralZip64Fields(
+  entry: PlannedEntry,
+  force: boolean
+): { sizes: boolean; offset: boolean } {
   return { sizes: entry.zip64, offset: force || entry.offset >= U32_MAX }
 }
 
@@ -187,16 +200,21 @@ function centralHeaderSize(entry: PlannedEntry, force: boolean): number {
 }
 
 /** Decide every offset and size up front; `totalSize` is the exact length of `zipStream`'s output. */
-export function zipLayout(entries: readonly ZipEntry[], options: ZipOptions = {}): ZipLayout {
+export function zipLayout(
+  entries: readonly ZipEntry[],
+  options: ZipOptions = {}
+): ZipLayout {
   const force = options.forceZip64 === true
   let offset = 0
   const planned: PlannedEntry[] = []
   for (const entry of entries) {
     const isDir = entry.name.endsWith("/")
     const nameBytes = encoder.encode(entry.name)
-    if (nameBytes.length === 0 || nameBytes.length > U16_MAX) throw new Error(`invalid zip entry name "${entry.name}"`)
+    if (nameBytes.length === 0 || nameBytes.length > U16_MAX)
+      throw new Error(`invalid zip entry name "${entry.name}"`)
     const size = isDir ? 0 : entry.size
-    if (!Number.isSafeInteger(size) || size < 0) throw new Error(`invalid size for zip entry "${entry.name}"`)
+    if (!Number.isSafeInteger(size) || size < 0)
+      throw new Error(`invalid size for zip entry "${entry.name}"`)
     const plannedEntry: PlannedEntry = {
       entry,
       nameBytes,
@@ -206,14 +224,30 @@ export function zipLayout(entries: readonly ZipEntry[], options: ZipOptions = {}
       offset,
     }
     planned.push(plannedEntry)
-    offset += localHeaderSize(plannedEntry) + size + descriptorSize(plannedEntry)
+    offset +=
+      localHeaderSize(plannedEntry) + size + descriptorSize(plannedEntry)
   }
   const centralOffset = offset
   let centralSize = 0
   for (const entry of planned) centralSize += centralHeaderSize(entry, force)
-  const zip64End = force || planned.length >= U16_MAX || centralOffset >= U32_MAX || centralSize >= U32_MAX
-  const totalSize = centralOffset + centralSize + (zip64End ? ZIP64_END_SIZE + ZIP64_LOCATOR_SIZE : 0) + END_SIZE
-  return { entries: planned, centralOffset, centralSize, zip64End, totalSize, force }
+  const zip64End =
+    force ||
+    planned.length >= U16_MAX ||
+    centralOffset >= U32_MAX ||
+    centralSize >= U32_MAX
+  const totalSize =
+    centralOffset +
+    centralSize +
+    (zip64End ? ZIP64_END_SIZE + ZIP64_LOCATOR_SIZE : 0) +
+    END_SIZE
+  return {
+    entries: planned,
+    centralOffset,
+    centralSize,
+    zip64End,
+    totalSize,
+    force,
+  }
 }
 
 export function localHeader(entry: PlannedEntry): Uint8Array {
@@ -238,7 +272,11 @@ export function localHeader(entry: PlannedEntry): Uint8Array {
   return writer.done()
 }
 
-export function dataDescriptor(crc: number, size: number, zip64: boolean): Uint8Array {
+export function dataDescriptor(
+  crc: number,
+  size: number,
+  zip64: boolean
+): Uint8Array {
   const writer = new ByteWriter(zip64 ? 24 : 16)
   writer.u32(SIG_DESCRIPTOR).u32(crc)
   if (zip64) writer.u64(size).u64(size)
@@ -246,7 +284,11 @@ export function dataDescriptor(crc: number, size: number, zip64: boolean): Uint8
   return writer.done()
 }
 
-export function centralHeader(entry: PlannedEntry, crc: number, force: boolean): Uint8Array {
+export function centralHeader(
+  entry: PlannedEntry,
+  crc: number,
+  force: boolean
+): Uint8Array {
   const { time, date } = dosDateTime(entry.entry.mtime)
   const fields = centralZip64Fields(entry, force)
   const zip64Length = (fields.sizes ? 16 : 0) + (fields.offset ? 8 : 0)
@@ -280,9 +322,16 @@ export function centralHeader(entry: PlannedEntry, crc: number, force: boolean):
   return writer.done()
 }
 
-export function endRecords(layout: Pick<ZipLayout, "centralOffset" | "centralSize" | "zip64End" | "force"> & { count: number }): Uint8Array {
+export function endRecords(
+  layout: Pick<
+    ZipLayout,
+    "centralOffset" | "centralSize" | "zip64End" | "force"
+  > & { count: number }
+): Uint8Array {
   const { count, centralOffset, centralSize, zip64End, force } = layout
-  const writer = new ByteWriter((zip64End ? ZIP64_END_SIZE + ZIP64_LOCATOR_SIZE : 0) + END_SIZE)
+  const writer = new ByteWriter(
+    (zip64End ? ZIP64_END_SIZE + ZIP64_LOCATOR_SIZE : 0) + END_SIZE
+  )
   if (zip64End) {
     writer
       .u32(SIG_ZIP64_END)
@@ -318,7 +367,9 @@ export function endRecords(layout: Pick<ZipLayout, "centralOffset" | "centralSiz
 async function* generate(layout: ZipLayout): AsyncGenerator<Uint8Array> {
   const crcs: number[] = []
   const entries = layout.entries
-  const open = (entry: PlannedEntry | undefined): Promise<ReadableStream<Uint8Array>> | null => {
+  const open = (
+    entry: PlannedEntry | undefined
+  ): Promise<ReadableStream<Uint8Array>> | null => {
     if (!entry || entry.isDir || entry.size === 0) return null
     const promise = entry.entry.open
       ? entry.entry.open()
@@ -352,7 +403,8 @@ async function* generate(layout: ZipLayout): AsyncGenerator<Uint8Array> {
             if (done) break
             if (!value || value.byteLength === 0) continue
             written += value.byteLength
-            if (written > entry.size) throw new Error(`"${entry.entry.name}" is larger than planned`)
+            if (written > entry.size)
+              throw new Error(`"${entry.entry.name}" is larger than planned`)
             crc = crc32(value, crc)
             yield value
           }
@@ -364,7 +416,8 @@ async function* generate(layout: ZipLayout): AsyncGenerator<Uint8Array> {
       } else {
         pending = open(entries[index + 1])
       }
-      if (written !== entry.size) throw new Error(`"${entry.entry.name}" changed size while zipping`)
+      if (written !== entry.size)
+        throw new Error(`"${entry.entry.name}" changed size while zipping`)
       crcs.push(crc)
       yield dataDescriptor(crc, entry.size, entry.zip64)
     }
@@ -375,7 +428,9 @@ async function* generate(layout: ZipLayout): AsyncGenerator<Uint8Array> {
   } finally {
     // Cancelled or failed: release a body that was opened ahead of time.
     if (pending) {
-      const stream = await (pending as Promise<ReadableStream<Uint8Array>>).catch(() => null)
+      const stream = await (
+        pending as Promise<ReadableStream<Uint8Array>>
+      ).catch(() => null)
       await stream?.cancel().catch(() => undefined)
     }
   }

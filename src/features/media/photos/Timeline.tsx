@@ -5,7 +5,11 @@ import { parentKey } from "@shared/paths"
 import { CheckIcon } from "lucide-react"
 
 import { FileActionMenuItems } from "@/components/file-action-menu"
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import { useElementSize } from "@/hooks/use-element-size"
 import type { FileActionContext } from "@/lib/file-actions"
 import { formatNumber } from "@/lib/format"
@@ -19,7 +23,14 @@ import { useAspectVersion } from "../lib/thumb-store"
 import { openPreview } from "../index"
 import { dayLabel, monthLabel } from "./labels"
 import { Scrubber } from "./Scrubber"
-import { buildTimeline, itemDate, lastAtOrAbove, timelineMetrics, type TimelineLayout, type TimelineRow } from "./timeline-layout"
+import {
+  buildTimeline,
+  itemDate,
+  lastAtOrAbove,
+  timelineMetrics,
+  type TimelineLayout,
+  type TimelineRow,
+} from "./timeline-layout"
 
 type DayRow = Extract<TimelineRow, { kind: "day" }>
 type PhotoRowData = Extract<TimelineRow, { kind: "photos" }>
@@ -27,7 +38,8 @@ type PhotoRowData = Extract<TimelineRow, { kind: "photos" }>
 /** Cheap fingerprint of every item's layout aspect ratio. */
 function aspectHash(items: readonly ListItem[]): number {
   let hash = 2166136261
-  for (const item of items) hash = Math.imul(hash ^ Math.round(aspectOf(item) * 1000), 16777619)
+  for (const item of items)
+    hash = Math.imul(hash ^ Math.round(aspectOf(item) * 1000), 16777619)
   return hash
 }
 
@@ -105,19 +117,24 @@ const DayHeading = React.memo(function DayHeading({
   selected,
   selecting,
   onToggleDay,
-}: Pick<RowProps, "items" | "selected" | "selecting" | "onToggleDay"> & { row: DayRow }) {
+}: Pick<RowProps, "items" | "selected" | "selecting" | "onToggleDay"> & {
+  row: DayRow
+}) {
   const t = useT()
   const locale = useLocale()
   const count = row.end - row.start
   let all = count > 0
-  for (let i = row.start; i < row.end && all; i++) all = selected.has(items[i]!.key)
+  for (let i = row.start; i < row.end && all; i++)
+    all = selected.has(items[i]!.key)
   return (
     <div className="group/day flex w-full items-center">
       {/* The check slides in on hover (or while selecting), nudging the date like Google Photos. */}
       <span
         className={cn(
           "-my-1 flex shrink-0 overflow-hidden py-1 transition-[width] duration-200 ease-out-strong",
-          selecting || all ? "w-8" : "w-0 group-focus-within/day:w-8 hover-device:group-hover/day:w-8"
+          selecting || all
+            ? "w-8"
+            : "w-0 group-focus-within/day:w-8 hover-device:group-hover/day:w-8"
         )}
       >
         <SelectCheck
@@ -129,9 +146,14 @@ const DayHeading = React.memo(function DayHeading({
         />
       </span>
       <h3 className="truncate text-[0.9375rem] font-semibold tracking-tight">
-        {dayLabel(row.date, locale, { today: t("media.today"), yesterday: t("media.yesterday") })}
+        {dayLabel(row.date, locale, {
+          today: t("media.today"),
+          yesterday: t("media.yesterday"),
+        })}
       </h3>
-      <span className="numeric ml-2.5 shrink-0 text-xs text-muted-foreground">{t("media.dayCount", { count: formatNumber(count, locale) })}</span>
+      <span className="ml-2.5 shrink-0 numeric text-xs text-muted-foreground">
+        {t("media.dayCount", { count: formatNumber(count, locale) })}
+      </span>
     </div>
   )
 })
@@ -171,7 +193,9 @@ const PhotoRow = React.memo(function PhotoRow({
 })
 
 /** A handler with a stable identity that always calls the latest version (memoised rows stay put). */
-function useStableHandler<A extends unknown[]>(handler: (...args: A) => void): (...args: A) => void {
+function useStableHandler<A extends unknown[]>(
+  handler: (...args: A) => void
+): (...args: A) => void {
   const latest = React.useRef(handler)
   React.useLayoutEffect(() => {
     latest.current = handler
@@ -204,7 +228,8 @@ function PinnedDay({
     let dayIndex = -1
     for (const row of layout.rows) {
       if (row.kind === "photos") continue
-      if (dayIndex >= 0 && nextTop[dayIndex] === undefined) nextTop[dayIndex] = row.top
+      if (dayIndex >= 0 && nextTop[dayIndex] === undefined)
+        nextTop[dayIndex] = row.top
       if (row.kind === "day") dayIndex++
     }
     const update = () => {
@@ -214,7 +239,8 @@ function PinnedDay({
       const bar = barRef.current
       if (bar && i >= 0) {
         const distance = (nextTop[i] ?? Infinity) - y
-        bar.style.transform = distance < dayHeight ? `translateY(${distance - dayHeight}px)` : ""
+        bar.style.transform =
+          distance < dayHeight ? `translateY(${distance - dayHeight}px)` : ""
       }
     }
     update()
@@ -244,7 +270,14 @@ function PinnedDay({
  * scroll smoothly), the current day pinned, a month rail for jumping, selection and the file
  * actions from the registry.
  */
-export function Timeline({ items, scroller, selected, selecting, onSelectedChange, onLayout }: TimelineProps) {
+export function Timeline({
+  items,
+  scroller,
+  selected,
+  selecting,
+  onSelectedChange,
+  onLayout,
+}: TimelineProps) {
   const t = useT()
   const locale = useLocale()
   const pointerFine = useMediaQuery("(hover: hover) and (pointer: fine)")
@@ -268,19 +301,37 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
     [items, aspectVersion]
   )
   const layout = React.useMemo(
-    () => buildTimeline(items, aspectOf, itemDate, { width, gap, targetHeight: targetRowHeight(width), ...metrics }),
+    () =>
+      buildTimeline(items, aspectOf, itemDate, {
+        width,
+        gap,
+        targetHeight: targetRowHeight(width),
+        ...metrics,
+      }),
     // aspectSignature stands for the learned ratios aspectOf reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, width, gap, metrics.dayHeight, metrics.monthHeight, metrics.monthGapHeight, aspectSignature]
+    [
+      items,
+      width,
+      gap,
+      metrics.dayHeight,
+      metrics.monthHeight,
+      metrics.monthGapHeight,
+      aspectSignature,
+    ]
   )
   React.useEffect(() => onLayout?.(layout.items), [layout.items, onLayout])
 
-  const indexOf = React.useMemo(() => new Map(layout.items.map((item, i) => [item.key, i])), [layout.items])
+  const indexOf = React.useMemo(
+    () => new Map(layout.items.map((item, i) => [item.key, i])),
+    [layout.items]
+  )
   const rowOfItem = React.useMemo(() => {
     const map = new Map<string, number>()
     layout.rows.forEach((row, rowIndex) => {
       if (row.kind !== "photos") return
-      for (let i = 0; i < row.widths.length; i++) map.set(layout.items[row.start + i]!.key, rowIndex)
+      for (let i = 0; i < row.widths.length; i++)
+        map.set(layout.items[row.start + i]!.key, rowIndex)
     })
     return map
   }, [layout])
@@ -339,35 +390,62 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
     onSelectedChange(next)
   })
 
-  const onTileClick = useStableHandler((item: ListItem, event: React.MouseEvent<HTMLElement>) => {
-    const index = indexOf.get(item.key) ?? 0
-    if (event.shiftKey && anchorIndex.current !== null) {
-      const [from, to] = [Math.min(anchorIndex.current, index), Math.max(anchorIndex.current, index)]
-      const next = new Set(selected)
-      for (let i = from; i <= to; i++) next.add(layout.items[i]!.key)
-      onSelectedChange(next)
-      return
+  const onTileClick = useStableHandler(
+    (item: ListItem, event: React.MouseEvent<HTMLElement>) => {
+      const index = indexOf.get(item.key) ?? 0
+      if (event.shiftKey && anchorIndex.current !== null) {
+        const [from, to] = [
+          Math.min(anchorIndex.current, index),
+          Math.max(anchorIndex.current, index),
+        ]
+        const next = new Set(selected)
+        for (let i = from; i <= to; i++) next.add(layout.items[i]!.key)
+        onSelectedChange(next)
+        return
+      }
+      if (event.metaKey || event.ctrlKey || selecting || selected.size > 0) {
+        toggle(item)
+        return
+      }
+      openPreview({
+        item,
+        items: layout.items,
+        folder: parentKey(item.key),
+        origin: event.currentTarget,
+      })
     }
-    if (event.metaKey || event.ctrlKey || selecting || selected.size > 0) {
-      toggle(item)
-      return
-    }
-    openPreview({ item, items: layout.items, folder: parentKey(item.key), origin: event.currentTarget })
-  })
+  )
 
   /* Context menu: acts on the selection when the item is part of it, else on the item alone. */
-  const [menuCtx, setMenuCtx] = React.useState<FileActionContext>({ folder: "", items: [], surface: "context" })
-  const byKey = React.useMemo(() => new Map(layout.items.map((item) => [item.key, item])), [layout.items])
+  const [menuCtx, setMenuCtx] = React.useState<FileActionContext>({
+    folder: "",
+    items: [],
+    surface: "context",
+  })
+  const byKey = React.useMemo(
+    () => new Map(layout.items.map((item) => [item.key, item])),
+    [layout.items]
+  )
   const prepareMenu = (target: EventTarget | null): boolean => {
-    const key = (target as HTMLElement | null)?.closest<HTMLElement>("[data-key]")?.dataset.key
+    const key = (target as HTMLElement | null)?.closest<HTMLElement>(
+      "[data-key]"
+    )?.dataset.key
     const item = key ? byKey.get(key) : undefined
     if (!item) return false
     if (selected.has(item.key)) {
-      setMenuCtx({ folder: "", items: layout.items.filter((entry) => selected.has(entry.key)), surface: "context" })
+      setMenuCtx({
+        folder: "",
+        items: layout.items.filter((entry) => selected.has(entry.key)),
+        surface: "context",
+      })
     } else {
       onSelectedChange(new Set([item.key]))
       anchorIndex.current = indexOf.get(item.key) ?? null
-      setMenuCtx({ folder: parentKey(item.key), items: [item], surface: "context" })
+      setMenuCtx({
+        folder: parentKey(item.key),
+        items: [item],
+        surface: "context",
+      })
     }
     return true
   }
@@ -376,18 +454,35 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
 
   const showChecks = selecting || selected.size > 0
   const renderDay = (row: DayRow) => (
-    <DayHeading row={row} items={layout.items} selected={selected} selecting={showChecks} onToggleDay={toggleDay} />
+    <DayHeading
+      row={row}
+      items={layout.items}
+      selected={selected}
+      selecting={showChecks}
+      onToggleDay={toggleDay}
+    />
   )
 
   return (
     <div className="relative">
       {width > 0 ? (
-        <PinnedDay layout={layout} scroller={scroller} scrollMargin={scrollMargin} dayHeight={metrics.dayHeight} render={renderDay} />
+        <PinnedDay
+          layout={layout}
+          scroller={scroller}
+          scrollMargin={scrollMargin}
+          dayHeight={metrics.dayHeight}
+          render={renderDay}
+        />
       ) : null}
       {pointerFine && width >= 640 && layout.months.length > 1 ? (
         <div className="pointer-events-none sticky top-0 z-30 h-0">
           <div className="absolute top-0 -right-4 sm:-right-6 lg:-right-10">
-            <Scrubber months={layout.months} height={layout.height} scroller={scroller} scrollMargin={scrollMargin} />
+            <Scrubber
+              months={layout.months}
+              height={layout.height}
+              scroller={scroller}
+              scrollMargin={scrollMargin}
+            />
           </div>
         </div>
       ) : null}
@@ -418,24 +513,45 @@ export function Timeline({ items, scroller, selected, selecting, onSelectedChang
                 <div
                   key={row.key}
                   className="absolute inset-x-0 top-0 flex items-end pb-2"
-                  style={{ height: row.height, transform: `translateY(${y}px)` }}
+                  style={{
+                    height: row.height,
+                    transform: `translateY(${y}px)`,
+                  }}
                 >
-                  <h2 className="text-[1.375rem] leading-none font-semibold tracking-[-0.02em] sm:text-2xl">{monthLabel(row.date, locale)}</h2>
-                  <span className="numeric mb-0.5 ml-3 text-[0.8125rem] text-muted-foreground">
-                    {t("media.photosCount", { count: formatNumber(row.count, locale) })}
+                  <h2 className="text-[1.375rem] leading-none font-semibold tracking-[-0.02em] sm:text-2xl">
+                    {monthLabel(row.date, locale)}
+                  </h2>
+                  <span className="mb-0.5 ml-3 numeric text-[0.8125rem] text-muted-foreground">
+                    {t("media.photosCount", {
+                      count: formatNumber(row.count, locale),
+                    })}
                   </span>
                 </div>
               )
             }
             if (row.kind === "day") {
               return (
-                <div key={row.key} className="absolute inset-x-0 top-0 flex items-center" style={{ height: row.height, transform: `translateY(${y}px)` }}>
+                <div
+                  key={row.key}
+                  className="absolute inset-x-0 top-0 flex items-center"
+                  style={{
+                    height: row.height,
+                    transform: `translateY(${y}px)`,
+                  }}
+                >
                   {renderDay(row)}
                 </div>
               )
             }
             return (
-              <div key={row.key} className="absolute inset-x-0 top-0" style={{ height: row.photoHeight, transform: `translateY(${y}px)` }}>
+              <div
+                key={row.key}
+                className="absolute inset-x-0 top-0"
+                style={{
+                  height: row.photoHeight,
+                  transform: `translateY(${y}px)`,
+                }}
+              >
                 <PhotoRow
                   row={row}
                   items={layout.items}

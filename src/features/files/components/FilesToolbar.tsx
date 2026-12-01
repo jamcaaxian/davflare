@@ -1,4 +1,10 @@
-import { ArrowDownWideNarrowIcon, ImagesIcon, LayoutGridIcon, ListIcon, PanelRightIcon } from "lucide-react"
+import {
+  ArrowDownWideNarrowIcon,
+  ImagesIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PanelRightIcon,
+} from "lucide-react"
 
 import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
@@ -13,16 +19,27 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useT, type MessageKey } from "@/lib/i18n"
-import { usePrefs, type Density, type SortField, type SortOrder, type ViewMode } from "@/lib/prefs"
+import {
+  usePrefs,
+  type Density,
+  type SortField,
+  type SortOrder,
+  type ViewMode,
+} from "@/lib/prefs"
 import { cn } from "@/lib/utils"
 
 import { useMediaQuery } from "../hooks/use-media-query"
 import { useInspector } from "../model/stores"
 import { DOCK_QUERY } from "./Inspector"
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+const isMac =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
 const SORT_LABELS: Record<SortField, MessageKey> = {
   name: "files.sortName",
@@ -55,10 +72,22 @@ export function FilesToolbar({
   const setDensity = usePrefs((state) => state.setDensity)
 
   return (
-    <div className="mb-4 flex min-h-8 items-center justify-between gap-3" data-no-marquee>
-      <p className="numeric flex min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground" aria-live="polite">
-        {ready ? <span className="truncate">{t("files.summary", { folders, files })}</span> : null}
-        {loadingMore ? <Spinner className="size-3.5" aria-label={t("files.loadingMore")} /> : null}
+    <div
+      className="mb-4 flex min-h-8 items-center justify-between gap-3"
+      data-no-marquee
+    >
+      <p
+        className="flex min-w-0 items-center gap-2 numeric text-[0.8125rem] text-muted-foreground"
+        aria-live="polite"
+      >
+        {ready ? (
+          <span className="truncate">
+            {t("files.summary", { folders, files })}
+          </span>
+        ) : null}
+        {loadingMore ? (
+          <Spinner className="size-3.5" aria-label={t("files.loadingMore")} />
+        ) : null}
       </p>
 
       <div className="flex shrink-0 items-center gap-1.5">
@@ -79,7 +108,10 @@ export function FilesToolbar({
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuGroup>
               <DropdownMenuLabel>{t("files.sortBy")}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortField, order)}>
+              <DropdownMenuRadioGroup
+                value={sort}
+                onValueChange={(value) => setSort(value as SortField, order)}
+              >
                 {(Object.keys(SORT_LABELS) as SortField[]).map((field) => (
                   <DropdownMenuRadioItem key={field} value={field}>
                     {t(SORT_LABELS[field])}
@@ -88,16 +120,30 @@ export function FilesToolbar({
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuRadioGroup value={order} onValueChange={(value) => setSort(sort, value as SortOrder)}>
-              <DropdownMenuRadioItem value="asc">{t("files.ascending")}</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="desc">{t("files.descending")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioGroup
+              value={order}
+              onValueChange={(value) => setSort(sort, value as SortOrder)}
+            >
+              <DropdownMenuRadioItem value="asc">
+                {t("files.ascending")}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="desc">
+                {t("files.descending")}
+              </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>{t("files.density")}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={density} onValueChange={(value) => setDensity(value as Density)}>
-                <DropdownMenuRadioItem value="comfortable">{t("files.densityComfortable")}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="compact">{t("files.densityCompact")}</DropdownMenuRadioItem>
+              <DropdownMenuRadioGroup
+                value={density}
+                onValueChange={(value) => setDensity(value as Density)}
+              >
+                <DropdownMenuRadioItem value="comfortable">
+                  {t("files.densityComfortable")}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="compact">
+                  {t("files.densityCompact")}
+                </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -139,14 +185,18 @@ function InspectorToggle() {
             aria-label={label}
             aria-pressed={open}
             onClick={() => setOpen(!open)}
-            className={cn("text-muted-foreground", open && "bg-muted text-foreground")}
+            className={cn(
+              "text-muted-foreground",
+              open && "bg-muted text-foreground"
+            )}
           />
         }
       >
         <PanelRightIcon />
       </TooltipTrigger>
       <TooltipContent>
-        {label} <span className="ml-1 opacity-60">{isMac ? "⌘I" : "Ctrl+I"}</span>
+        {label}{" "}
+        <span className="ml-1 opacity-60">{isMac ? "⌘I" : "Ctrl+I"}</span>
       </TooltipContent>
     </Tooltip>
   )
