@@ -73,6 +73,20 @@ describe("refreshStaleExif", () => {
     })
   })
 
+  it("gives copies of one file in different folders their own entries", async () => {
+    readExif.mockResolvedValue({ DateTimeOriginal: "2024:05:01 18:30:00" })
+    const media = { w: 10, h: 10, exifStale: true as const }
+    refreshStaleExif({ key: "Trips/a.jpg", etag: "same", media })
+    refreshStaleExif({ key: "Backup/a.jpg", etag: "same", media })
+    await flush()
+    await flush()
+    expect(queuePhotoMeta).toHaveBeenCalledTimes(2)
+    expect(queuePhotoMeta.mock.calls.map((call) => call[0])).toEqual([
+      "Trips",
+      "Backup",
+    ])
+  })
+
   it("skips embed mode, where the URL reader cannot authenticate", async () => {
     configureApi({ mode: "embed" })
     refreshStaleExif({

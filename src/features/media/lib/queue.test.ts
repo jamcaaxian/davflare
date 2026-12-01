@@ -89,7 +89,7 @@ describe("thumbnail queue", () => {
     })
   })
 
-  it("does not rewrite the photo index when the thumbnails already existed", async () => {
+  it("records the photo index entry even when the thumbnails already existed (copies, other devices)", async () => {
     api.generateThumbs.mockResolvedValue({
       etag: "x",
       generated: false,
@@ -100,7 +100,11 @@ describe("thumbnail queue", () => {
     const source = photo()
     requestThumbnail(source, { probe: true })
     expect(await settle(source.etag)).toBe("ready")
-    expect(recordServerThumbnail).not.toHaveBeenCalled()
+    expect(recordServerThumbnail).toHaveBeenCalledWith({
+      key: source.key,
+      etag: source.etag,
+      display: dims,
+    })
   })
 
   it("builds in the browser, without probing, when the server says it will not", async () => {

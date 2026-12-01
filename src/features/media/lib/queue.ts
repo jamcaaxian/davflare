@@ -78,12 +78,14 @@ async function generateOnServer(
       signal
     )
     learnAspect(source.etag, result.grid.width, result.grid.height)
-    if (result.generated)
-      recordServerThumbnail({
-        key: source.key,
-        etag: source.etag,
-        display: result.display,
-      })
+    // Only items without photo-index facts get here, so record them even when the thumbnails
+    // already existed: they are keyed by content, and a copy in another folder (or one thumbnailed
+    // elsewhere) has no entry in this folder's index yet — without one it has no capture date.
+    recordServerThumbnail({
+      key: source.key,
+      etag: source.etag,
+      display: result.display,
+    })
     return "ready"
   } catch (error) {
     if (signal.aborted || (error as Error)?.name === "AbortError") throw error

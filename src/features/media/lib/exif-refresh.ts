@@ -23,15 +23,17 @@ export interface ExifRefreshSource {
   media: MediaInfo
 }
 
+/** `etag path`: copies of one file in different folders each need their own index entry. */
 const seen = new Set<string>()
 const waiting: ExifRefreshSource[] = []
 let running = false
 
 export function refreshStaleExif(source: ExifRefreshSource): void {
-  if (!source.media.exifStale || seen.has(source.etag)) return
+  const id = `${source.etag} ${source.key}`
+  if (!source.media.exifStale || seen.has(id)) return
   // Embed mode authenticates with a header the URL reader cannot send.
   if (getApiConfig().mode !== "web") return
-  seen.add(source.etag)
+  seen.add(id)
   waiting.push(source)
   void pump()
 }
