@@ -28,6 +28,34 @@ export default defineConfig({
     worker: {
       build: { sourcemap: true },
     },
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            // Libraries in their own chunks: their file names (content hashes) only change when a
+            // dependency is upgraded, so after a deploy returning browsers re-download the app
+            // code, not ~600 kB of React, Base UI and motion — on a slow link that is most of it.
+            codeSplitting: {
+              groups: [
+                { name: "vendor-react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
+                {
+                  name: "vendor-motion",
+                  test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/,
+                  priority: 30,
+                },
+                { name: "vendor-tanstack", test: /[\\/]node_modules[\\/]@tanstack[\\/]/, priority: 30 },
+                {
+                  name: "vendor-ui",
+                  // Icons stay with the pages that use them (most are only needed by lazy routes).
+                  test: /[\\/]node_modules[\\/](@base-ui|@floating-ui|@radix-ui|cmdk|vaul|sonner|react-remove-scroll[^/\\]*|zustand|clsx|tailwind-merge|class-variance-authority)[\\/]/,
+                  priority: 20,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
   },
   build: {
     chunkSizeWarningLimit: 900,
