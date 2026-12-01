@@ -71,7 +71,13 @@ The original per-slice briefs are in this file's previous version: `git show 787
      `extension/README.md` (drive build), architecture updates;
    - delete `legacy/` (its tests are ported; check nothing imports it);
    - CI: `.github/workflows/ci.yml` is already v2-shaped; running it needs a push — ask first.
-4. Then: merge `refactor/v2` into `main` only with the user's approval (it is the published branch).
+4. Then (user's go-ahead 2026-12-01: "在合适的时机更新 jamcaaxian/davflare", as a semi-independent project):
+   once 5b is done and the gate is green, merge every slice, rewrite the author/committer email of the
+   unpushed commits (`origin/main..refactor/v2`) from the local iCloud address to
+   `63292209+jamcaaxian@users.noreply.github.com` (backup ref first; the repo now commits with the
+   noreply address), merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
+   (private, not a GitHub fork). README/docs present davflare as its own project with a
+   "relationship to the original" section.
 
 ## Known follow-ups
 
