@@ -10,7 +10,7 @@
 
 拥有者功能开关存在 R2（`_$flaredrive$/config.json`）。`GET /api/config`（会话）返回 `username`、`publicRead`、`sitesHost` 以及 `webdav` / `mcp` / `apiKey` / `sites` / `imageHost`（默认全部 **true**）。`PATCH /api/config` 提交这些布尔字段，**仅允许 Basic 会话** —— 带 `Bearer` 或 `X-Api-Key` 返回 **403**。
 
-`GET /api/setup`（仅 Basic 会话）跑部署后检查清单（R2、WebDAV PROPFIND、功能开关、`SITES_HOST`、MCP `tools/list`），供 `#/setup` 使用。见 [deploy.zh-CN.md](./deploy.zh-CN.md)。
+`GET /api/setup`（仅 Basic 会话）跑部署后检查清单（R2、WebDAV PROPFIND、功能开关、`SITES_HOST`、MCP `tools/list`），供 `/setup` 使用。见 [deploy.zh-CN.md](./deploy.zh-CN.md)。
 
 内部 `_$flaredrive$/` 路径会被拒绝。单次操作覆盖超过 1000 个对象会返回 **400**，需要分批处理。
 
@@ -277,9 +277,9 @@ Cursor（`mcp.json`）：
 
 ### 用 Cursor 试 MCP
 
-网页试玩台：打开 `#/mcp`（`#/settings` 也有入口），粘贴 API Key，点「列出工具」（`tools/list`）与「试一下」（只读 `list` 根目录），两项通过后复制 Cursor `mcp.json`。桌面客户端不想粘贴明文密钥时，用设置页 → **接入 Claude / Cursor MCP**（环境变量占位；Cursor `mcp.json` + Claude Desktop `mcp-remote` 桥接）。仍走现有 `POST /mcp`，不新增接口。
+网页试玩台：打开 `/playground`（`/settings` 也有入口），粘贴 API Key，点「列出工具」（`tools/list`）与「试一下」（只读 `list` 根目录），两项通过后复制 Cursor `mcp.json`。桌面客户端不想粘贴明文密钥时，用设置页 → **接入 Claude / Cursor MCP**（环境变量占位；Cursor `mcp.json` + Claude Desktop `mcp-remote` 桥接）。仍走现有 `POST /mcp`，不新增接口。
 
-1. `#/settings` 保持 **API Key**、**MCP**、**静态站点** 打开，创建一把密钥。
+1. `/settings` 保持 **API Key**、**MCP**、**静态站点** 打开，创建一把密钥。
 2. 粘贴到 Cursor 的 `mcp.json`（换成你的域名和密钥）——与上方 JSON 相同。
 3. 打开本仓库 [`agents/examples/hello-site/`](../agents/examples/hello-site/)，让 Cursor 按 `SKILL.md` 做（只用现有 `publish_site`，可选 `image_upload`）。
 4. 跑完得到 `https://sites.<你的域>/hello/`（你真实的 `SITES_HOST`）。没有别人能打开的公共演示站。

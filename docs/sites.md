@@ -50,7 +50,7 @@ jobs:
       - run: npm ci && npm run build        # produces dist/
       - name: Deploy to Davflare Site
         id: davflare
-        uses: fanchenggang/Davflare@main
+        uses: jamcaaxian/davflare@main
         with:
           path: dist
           slug: my-site
@@ -78,7 +78,7 @@ jobs:
 
 ## Management API & UI
 
-- Web UI: in the file manager, select a folder → **Publish as site** (`POST /api/sites` with `source`, same semantics as MCP `publish_site`); **Sites** section (`#/sites`) — list/stats, zip deploy, SPA toggle, optional access password, optional custom hostname, delete. "Manage files" opens `sites/<slug>/`.
+- Web UI: in the file manager, select a folder → **Publish as site** (`POST /api/sites` with `source`, same semantics as MCP `publish_site`); **Sites** section (`/sites`) — list/stats, zip deploy, SPA toggle, optional access password, optional custom hostname, delete. "Manage files" opens `sites/<slug>/`.
 - MCP: `sites_list`, `sites_config`, `sites_delete` (same `/api/sites` handlers). `publish_site` copies a drive folder onto `sites/{slug}/` (overwrite same names; SPA config is kept).
 - `GET /api/sites` — list sites (`?stats=1` adds cached object count / total size). Session (Basic) or API key.
 - `POST /api/sites` — `{"slug":"blog","source":"my-folder"}` publishes a drive folder to `sites/{slug}/` (overwrite same names; SPA config kept; 404 if Sites switch is off); or `{"slug":"blog","spa":true}` toggles SPA fallback; or `{"slug":"blog","hostname":"blog.example.com"}` sets/clears a custom hostname (`null`/empty clears; site must already exist).
@@ -89,7 +89,7 @@ jobs:
 
 Optional: bind a hostname such as `blog.example.com` to one slug so the site is served at the **domain root** (`https://blog.example.com/`), not at `https://sites.<domain>/blog/`.
 
-1. In **Sites** (`#/sites`), open the DNS / custom-domain control for the slug and set the hostname (or `POST /api/sites` with `{"slug":"blog","hostname":"blog.example.com"}`; `hostname: null` clears it).
+1. In **Sites** (`/sites`), open the DNS / custom-domain control for the slug and set the hostname (or `POST /api/sites` with `{"slug":"blog","hostname":"blog.example.com"}`; `hostname: null` clears it).
 2. DNS: create a **CNAME** for that hostname pointing at your Pages project hostname (e.g. `flaredrive-xxx.pages.dev` or the project’s Cloudflare target).
 3. Cloudflare Dashboard → Pages → your project → **Custom domains** → add the **same** hostname so TLS terminates on this Worker/Pages deploy.
 4. Wait for the domain to become Active, then open `https://blog.example.com/` (root). Path-based `SITES_HOST` URLs keep working.
@@ -132,7 +132,7 @@ Two zone settings on the sites hostname can override this:
 
 Use the same `POST /api/images` + API Key from Markdown editors — **no new APIs**.
 
-1. Bind `SITES_HOST`, leave **API Key** and **Image host** on in `#/settings`, create a key.
+1. Bind `SITES_HOST`, leave **API Key** and **Image host** on in `/settings`, create a key.
 2. Export clients from the **Image host clients** card (or copy from [`agents/examples/image-host-export/`](../agents/examples/image-host-export/)):
    - **ShareX** — `.sxcu` with Binary body, `Authorization` / `X-Api-Key`, `X-File-Name: {filename}`, URL `{json:url}`. Replace `YOUR_API_KEY` before import.
    - **Typora** — Custom Command one-liner (`curl` + `sed` to print `url`); `$1` is the local path.
@@ -163,10 +163,10 @@ Select an audio/video folder → **Publish as podcast / RSS**. Writes `sites/{sl
 
 ## Paste screenshot → image host
 
-In the file manager, `#/images`, or `#/settings` (Image host clients), press **Ctrl/Cmd+V**: clipboard images go through existing `POST /api/images`, and the toast one-click-copies `https://<SITES_HOST>/i/{id}`. In the file manager the same paste also queues into the current folder. Does not conflict with toolbar Quick paste (text). Sample: [agents/examples/paste-image-host/](../agents/examples/paste-image-host/).
+In the file manager, `/images`, or `/settings` (Image host clients), press **Ctrl/Cmd+V**: clipboard images go through existing `POST /api/images`, and the toast one-click-copies `https://<SITES_HOST>/i/{id}`. In the file manager the same paste also queues into the current folder. Does not conflict with toolbar Quick paste (text). Sample: [agents/examples/paste-image-host/](../agents/examples/paste-image-host/).
 
 ## Image host UI
 
-Upload images in the drive UI (`#/images`): drag/drop, copy the public URL or Markdown `![](url)`, list and delete. Blobs live at `_$flaredrive$/img/{id}` with an unguessable id (not the original filename). Public URL is only `https://<SITES_HOST>/i/{id}` (no scheme in `SITES_HOST`). SVG is served as a download (`Content-Disposition: attachment` + `nosniff`), never as a navigable document.
+Upload images in the drive UI (`/images`): drag/drop, copy the public URL or Markdown `![](url)`, list and delete. Blobs live at `_$flaredrive$/img/{id}` with an unguessable id (not the original filename). Public URL is only `https://<SITES_HOST>/i/{id}` (no scheme in `SITES_HOST`). SVG is served as a download (`Content-Disposition: attachment` + `nosniff`), never as a navigable document.
 
 On the sites host, `/i/{id}` is matched **before** slug static sites. The image-host switch is independent of the sites switch: sites off + image host on → slugs 404 but `/i/{id}` works; image host off → `/i/*` 404 even if sites is on. If `SITES_HOST` is unset, the switch can still exist but the UI tells you to bind the host first.

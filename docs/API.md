@@ -10,7 +10,7 @@ If the **API Key** feature switch is off, Bearer / `X-Api-Key` calls fail with *
 
 Owner feature flags live in R2 (`_$flaredrive$/config.json`). `GET /api/config` (session) returns `username`, `publicRead`, `sitesHost`, and `webdav` / `mcp` / `apiKey` / `sites` / `imageHost` (all default **true**). `PATCH /api/config` with a JSON object of those booleans is **Basic session only** — presenting `Bearer` or `X-Api-Key` returns **403**.
 
-`GET /api/setup` (Basic session only) runs the post-deploy checklist (R2, WebDAV PROPFIND, flags, `SITES_HOST`, MCP `tools/list`) used by `#/setup`. See [deploy.md](./deploy.md).
+`GET /api/setup` (Basic session only) runs the post-deploy checklist (R2, WebDAV PROPFIND, flags, `SITES_HOST`, MCP `tools/list`) used by `/setup`. See [deploy.md](./deploy.md).
 
 Internal `_$flaredrive$/` keys are rejected. Operations covering more than 1000 objects return **400** and must be batched.
 
@@ -289,9 +289,9 @@ Cursor (`mcp.json`):
 
 ### Try MCP from Cursor
 
-In-browser playground: open `#/mcp` (also linked from `#/settings`), paste an API Key, run **List tools** (`tools/list`) and **Try it** (read-only `list` on root), then copy Cursor `mcp.json` when both are green. For desktop clients without pasting a live key, use Settings → **Connect Claude / Cursor MCP** (env placeholders; Cursor `mcp.json` + Claude Desktop `mcp-remote` bridge). Same `POST /mcp` — no new APIs.
+In-browser playground: open `/playground` (also linked from `/settings`), paste an API Key, run **List tools** (`tools/list`) and **Try it** (read-only `list` on root), then copy Cursor `mcp.json` when both are green. For desktop clients without pasting a live key, use Settings → **Connect Claude / Cursor MCP** (env placeholders; Cursor `mcp.json` + Claude Desktop `mcp-remote` bridge). Same `POST /mcp` — no new APIs.
 
-1. Leave **API Key** + **MCP** + **Sites** on in `#/settings`. Create a key.
+1. Leave **API Key** + **MCP** + **Sites** on in `/settings`. Create a key.
 2. Paste into Cursor `mcp.json` (replace host + key) — same JSON as above.
 3. Open this repo's [`agents/examples/hello-site/`](../agents/examples/hello-site/) and tell Cursor to follow `SKILL.md` (uses only `publish_site` / optional `image_upload`).
 4. When it finishes you get `https://sites.<your-domain>/hello/` (your real `SITES_HOST`). No public shared demo.
