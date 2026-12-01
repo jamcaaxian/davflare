@@ -1,7 +1,8 @@
 # v2 refactor — status and resume guide
 
 2026-12-01: phase 5b done (87c580fe); v2.0.0 is released: merge `915291c` on `main` of
-jamcaaxian/davflare, tag `v2.0.0`; development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
+jamcaaxian/davflare, tag `v2.0.0`; v2.0.1 (extension fixes, local release flow) released the same day with
+`npm run release` (merge `36f23e6`, Worker version b489fd5c); development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
