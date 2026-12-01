@@ -36,7 +36,7 @@ bash scripts/package-extension.sh [输出目录]     # 生成 davflare-extension
 
 脚本会先运行 `npm run build:extension`（需要 `node_modules`，先 `npm ci`），检查 `drive/drive.js` 存在、`manifest.json` 里没有 `chrome_url_overrides` 和 `options_ui`，然后把 `extension/` 目录（含网盘构建产物）打成 zip，README 和 `screenshots/` 不打进去（Chrome 用不到）。设置 `EXTENSION_VERSION=2.1.0` 会把这个版本号写进 zip 里的 manifest（`-beta.1` 这类预发布后缀写进 `version_name`）。解压后按上面的方式加载即可。
 
-**发布：** 推送 `vX.Y.Z` 标签会运行[发布工作流](../.github/workflows/release.yml)，构建 `davflare-extension-vX.Y.Z.zip`（manifest 版本号取自标签），并附到一个 GitHub Release 草稿上。CI 每次推送也会打包扩展，zip 作为工作流产物保留 14 天。
+**发布：** `npm run release -- X.Y.Z`（[scripts/release.sh](../scripts/release.sh)）会构建 `davflare-extension-vX.Y.Z.zip`（manifest 版本号取自标签），并附到一个 GitHub Release 草稿上；`npm run check` 也会打包扩展，打包出错在推送前就能发现。
 
 ## 书签库截图（三轮视觉）
 

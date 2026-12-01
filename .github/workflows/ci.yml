@@ -1,9 +1,10 @@
 name: CI
 
+# Optional: the same checks as `npm run check`, which is what gates pushes and releases
+# (`npm run release`). GitHub Actions is not required, so this only runs when started by hand
+# (Actions → CI → Run workflow).
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

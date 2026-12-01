@@ -205,9 +205,9 @@ npm run deploy
 
 ## 开发与发布
 
-- `develop` 是开发分支；`main` 只接收发布：把 `develop` 合并进 `main`，再推送与 `package.json` 版本一致的 `vX.Y.Z` 标签。
-- 标签会运行[发布工作流](.github/workflows/release.yml)：打包 Chrome 扩展（`davflare-extension-vX.Y.Z.zip`），附到一个 GitHub Release **草稿**上，检查后手动发布。已有的标签可以在 Actions 页（*Release → Run workflow*）重新运行。
-- [CI](.github/workflows/ci.yml) 在两个分支的推送和 PR 上运行：类型检查、lint、格式、单元测试、构建、API + WebDAV litmus 端到端、CLI 和扩展打包。
+- `develop` 是开发分支；`main` 只接收发布。
+- 推送前在本机运行 `npm run check`：类型检查、lint、格式、单元测试、构建 + API 端到端（Docker 在运行时再加 WebDAV litmus）、CLI 测试和扩展打包。不需要 GitHub Actions；[CI 工作流](.github/workflows/ci.yml)做同样的检查，只在手动启动时运行。
+- `npm run release -- X.Y.Z` 在干净且已推送的 `develop` 上发布：设置版本号、运行 `npm run check`、合并进 `main`、打 `vX.Y.Z` 标签、推送、用 `gh` 创建附带 Chrome 扩展（`davflare-extension-vX.Y.Z.zip`）的 GitHub Release **草稿**，再用 wrangler 部署。最后在 GitHub 上发布草稿。`DRY_RUN=1` 只做检查不改动任何东西；`SKIP_DEPLOY=1` 跳过部署。
 
 ## 与原项目的关系
 

@@ -205,9 +205,9 @@ Details: [docs/sites.md#markdown-image-host-in-10-minutes](docs/sites.md#markdow
 
 ## Development and releases
 
-- `develop` is the development branch; `main` only receives releases: merge `develop` into `main`, then push a `vX.Y.Z` tag that matches `package.json`.
-- The tag runs [the release workflow](.github/workflows/release.yml): it packages the Chrome extension (`davflare-extension-vX.Y.Z.zip`) and attaches it to a **draft** GitHub Release, which is reviewed and published by hand. For an existing tag, run it from the Actions tab (*Release → Run workflow*).
-- [CI](.github/workflows/ci.yml) runs on pushes to both branches and on pull requests: typecheck, lint, format, unit tests, build, the API + WebDAV litmus e2e, the CLI and the extension package.
+- `develop` is the development branch; `main` only receives releases.
+- `npm run check` runs every check on your machine before a push: typecheck, lint, format, unit tests, build + API e2e (+ the WebDAV litmus when Docker is running), the CLI's tests and the extension package. GitHub Actions is not needed; [the CI workflow](.github/workflows/ci.yml) runs the same checks only when started by hand.
+- `npm run release -- X.Y.Z` releases from a clean, pushed `develop`: it sets the version, runs `npm run check`, merges into `main`, tags `vX.Y.Z`, pushes, creates a **draft** GitHub Release with the Chrome extension (`davflare-extension-vX.Y.Z.zip`, through `gh`) and deploys with wrangler. Publish the draft on GitHub. `DRY_RUN=1` stops before anything changes; `SKIP_DEPLOY=1` leaves the deploy out.
 
 ## Relationship to the original project
 

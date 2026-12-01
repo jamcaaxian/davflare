@@ -86,10 +86,10 @@ The original per-slice briefs are in this file's previous version: `git show 787
 
 ## Known follow-ups
 
-- GitHub Actions: the first runs on `main`/`develop` (2026-12-01) ended in `startup_failure` —
-  the account's Actions are locked by a GitHub billing issue (another private repo's runs say so
-  since 2026-09-28). CI starts once the owner fixes billing or makes the repo public; until then
-  the local gate (typecheck, lint, format, vitest, e2e + litmus) is the check.
+- GitHub Actions is not used (the account's Actions are locked by a GitHub billing issue, even for
+  this public repo; the user chose to work without it, 2026-12-01): `npm run check` is the gate before
+  pushes, `npm run release -- X.Y.Z` releases (draft GitHub Release via `gh`, deploy via wrangler);
+  `.github/workflows/ci.yml` only runs when started by hand.
 - Settings: the phone section nav scrolls the active section into view on load, not after a resize.
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).

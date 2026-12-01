@@ -36,7 +36,7 @@ bash scripts/package-extension.sh [output-dir]     # writes davflare-extension.z
 
 The script runs `npm run build:extension` (it needs `node_modules`, so run `npm ci` first), checks that `drive/drive.js` exists and that `manifest.json` has no `chrome_url_overrides` or `options_ui`, then zips the `extension/` folder with the drive build — leaving out the README files and `screenshots/`, which Chrome does not need. `EXTENSION_VERSION=2.1.0` stamps that version into the zipped manifest (a pre-release suffix such as `-beta.1` goes to `version_name`). Unzip the result and load it unpacked.
 
-**Releases:** pushing a `vX.Y.Z` tag runs [the release workflow](../.github/workflows/release.yml), which builds `davflare-extension-vX.Y.Z.zip` (manifest version taken from the tag) and attaches it to a draft GitHub Release. CI also packages the extension on every push and keeps the zip as a workflow artifact for 14 days.
+**Releases:** `npm run release -- X.Y.Z` ([scripts/release.sh](../scripts/release.sh)) builds `davflare-extension-vX.Y.Z.zip` (manifest version taken from the tag) and attaches it to a draft GitHub Release; `npm run check` packages the extension too, so a broken package is caught before any push.
 
 ## Library screenshots (round 3 redesign)
 
