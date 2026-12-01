@@ -141,4 +141,17 @@ describe("apiJson", () => {
     expect(init?.credentials).toBe("omit")
     expect(new Headers(init?.headers).get("Authorization")).toBe("Basic abc")
   })
+
+  it("a request's own headers win over the configured ones", async () => {
+    configureApi({
+      mode: "embed",
+      baseUrl: "https://drive.example.com",
+      headers: () => ({ Authorization: "Basic saved" }),
+    })
+    fetchMock.mockResolvedValue(respond("{}", { status: 200, json: true }))
+    await apiJson("/api/auth/me", { headers: { Authorization: "Basic typed" } })
+    const [, init] = fetchMock.mock.calls[0]
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Basic typed")
+    expect(new Headers(init?.headers).get("Accept")).toBe("application/json")
+  })
 })

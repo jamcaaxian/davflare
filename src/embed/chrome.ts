@@ -66,3 +66,18 @@ export function chromeCredentialStore(
     },
   }
 }
+
+/** Calls `onChange` when the saved credentials change in chrome.storage.local; returns the unsubscribe. */
+export function watchStoredCredentials(
+  onChange: () => void,
+  chromeApi: ChromeLike | undefined = getChrome()
+): () => void {
+  const events = chromeApi?.storage?.onChanged
+  if (!events) return () => {}
+  const listener = (changes: Record<string, unknown>, area: string) => {
+    if (area === "local" && CREDENTIAL_KEYS.some((key) => key in changes))
+      onChange()
+  }
+  events.addListener(listener)
+  return () => events.removeListener(listener)
+}

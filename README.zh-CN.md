@@ -203,13 +203,19 @@ npm run deploy
 | 书签可移植性 | [docs/bookmarks-portability.zh-CN.md](docs/bookmarks-portability.zh-CN.md) |
 | 架构、鉴权模型、R2 布局、测试（`npm test`、`npm run test:e2e`、`npm run test:litmus`） | [docs/architecture.md](docs/architecture.md) |
 
+## 开发与发布
+
+- `develop` 是开发分支；`main` 只接收发布。
+- 推送前在本机运行 `npm run check`：类型检查、lint、格式、单元测试、构建 + API 端到端（Docker 在运行时再加 WebDAV litmus）、CLI 测试和扩展打包。不需要 GitHub Actions；[CI 工作流](.github/workflows/ci.yml)做同样的检查，只在手动启动时运行。
+- `npm run release -- X.Y.Z` 在干净且已推送的 `develop` 上发布：设置版本号、运行 `npm run check`、合并进 `main`、打 `vX.Y.Z` 标签、推送、用 `gh` 创建附带 Chrome 扩展（`davflare-extension-vX.Y.Z.zip`）的 GitHub Release **草稿**，再用 wrangler 部署。最后在 GitHub 上发布草稿。`DRY_RUN=1` 只做检查不改动任何东西；`SKIP_DEPLOY=1` 跳过部署。
+
 ## 与原项目的关系
 
 Davflare 起源于 [fanchenggang/Davflare](https://github.com/fanchenggang/Davflare)（本仓库的基线是它的提交 `79d16fd`），感谢原作者。现在它在这里独立开发，有自己的功能和路线。
 
 - **v2 是完整重写**（Workers + Static Assets、React、Tailwind、shadcn/ui），但**保留了原项目的全部功能**。开放接口、WebDAV 行为、MCP 工具名和参数、R2 数据布局都保持兼容，所以从原版部署可以零迁移切换过来，见 [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md#从-pages-版迁移)。
 - **两边选择性同步**：本项目有时会同步原项目的新功能，这里做得好的改动也可能以 PR 的形式提回原项目。
-- **许可证**：沿用原项目，[MIT](./LICENSE)（版权所有 Siyu Long）。原有的版权和许可声明保留在 `LICENSE` 中。
+- **许可证**：沿用原项目，[MIT](./LICENSE)。原作者的版权声明（Siyu Long）和许可声明保留在 `LICENSE` 中，旁边是 v2 作者（jamcaaxian）的版权行。
 
 ## 致谢
 

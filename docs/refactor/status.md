@@ -1,7 +1,7 @@
 # v2 refactor — status and resume guide
 
-2026-12-01: phase 5b done (87c580fe); v2.0.0 is published to `main` of jamcaaxian/davflare and
-development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
+2026-12-01: phase 5b done (87c580fe); v2.0.0 is released: merge `915291c` on `main` of
+jamcaaxian/davflare, tag `v2.0.0`; development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
@@ -72,25 +72,29 @@ The original per-slice briefs are in this file's previous version: `git show 787
      `extension/README.md` (drive build), architecture updates;
    - delete `legacy/` (its tests are ported; check nothing imports it);
    - CI: `.github/workflows/ci.yml` is already v2-shaped; running it needs a push — ask first.
-4. Then (user's go-ahead 2026-12-01: "在合适的时机更新 jamcaaxian/davflare", as a semi-independent project):
+4. Done 2026-12-01. Then (user's go-ahead 2026-12-01: "在合适的时机更新 jamcaaxian/davflare", as a semi-independent project):
    once 5b is done and the gate is green, merge every slice, rewrite the author/committer email of the
    unpushed commits (`origin/main..refactor/v2`) from the local iCloud address to
    `63292209+jamcaaxian@users.noreply.github.com` (backup ref first; the repo now commits with the
    noreply address; commits already on upstream are excluded with `^upstream/main`, so the history
    still meets upstream at 79d16fd — GitHub-signed commits would otherwise get new hashes), update `.git-blame-ignore-revs` to the rewritten hash of the Prettier commit, merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
-   (private, not a GitHub fork). README/docs present davflare as its own project with a
+   (not a GitHub fork; public since 2026-12-01). README/docs present davflare as its own project with a
    "relationship to the original" section.
-5. After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
+5. Done 2026-12-01 (`develop` pushed). After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
    further work happens on `develop`; `main` is only the official release branch (merge develop →
    main to release, deploy production from the release). GitHub's default branch stays `main`.
 
 ## Known follow-ups
 
+- GitHub Actions is not used (the account's Actions are locked by a GitHub billing issue, even for
+  this public repo; the user chose to work without it, 2026-12-01): `npm run check` is the gate before
+  pushes, `npm run release -- X.Y.Z` releases (draft GitHub Release via `gh`, deploy via wrangler);
+  `.github/workflows/ci.yml` only runs when started by hand.
 - Settings: the phone section nav scrolls the active section into view on load, not after a resize.
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
 - Sites: republishing a nav page always warns "will overwrite" (the server reports nav sites as static); publish dialogs are covered by real flows and screenshots, not component tests.
-- Embed: videos and PDFs load as whole blobs (no Range streaming); `/playground`'s MCP client sends no Authorization in embed mode; `extension/README.md` still describes a single-file `drive.js`; headless Playwright clicks did not reach the drive iframe inside `bookmarks.html` (flows were tested on `drive-frame.html` directly) — check in real Chrome; `drive-app.js` is 5.1 MB (heic-to and other lazy deps inlined).
+- Embed: videos and PDFs load as whole blobs (no Range streaming); `/playground`'s MCP client sends no Authorization in embed mode; `extension/README.md` still describes a single-file `drive.js`; the extension was run end to end on 2026-12-01 in Chrome for Testing (new headless, the full browser) — settings, drive iframe (folders, lightbox, text, upload, trash, photos), sign-in, bookmarks, popup: 17/17 after fixing three bugs (a refused password lost its error, Settings changes needed a Reload, and `dav.js` without `credentials: "omit"` opened Chrome's Basic-auth prompt on a wrong password). Not automatable: Chrome's host-permission prompt (pre-granted in the test copy) and a headed run on a busy Mac (input stalls when the window is covered); `drive-app.js` is 5.1 MB (heic-to and other lazy deps inlined).
 - Shares page asks `/api/stat` once per share (N requests; ~1 s each from mainland China) — return target facts with `GET /api/shares` instead.
 - A client that disconnects mid-upload makes `Storage.putFile` throw "Network connection lost", logged as an unhandled 500 — treat as a client abort.
 - Bundle: libraries are in long-lived vendor chunks (5b); next candidates are motion's `LazyMotion` (~90 kB of the 155 kB motion chunk) and lazy-loading the ⌘K palette.

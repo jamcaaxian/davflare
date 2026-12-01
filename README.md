@@ -203,13 +203,19 @@ Details: [docs/sites.md#markdown-image-host-in-10-minutes](docs/sites.md#markdow
 | Bookmark portability | [docs/bookmarks-portability.md](docs/bookmarks-portability.md) |
 | Architecture, auth model, R2 layout, testing (`npm test`, `npm run test:e2e`, `npm run test:litmus`) | [docs/architecture.md](docs/architecture.md) |
 
+## Development and releases
+
+- `develop` is the development branch; `main` only receives releases.
+- `npm run check` runs every check on your machine before a push: typecheck, lint, format, unit tests, build + API e2e (+ the WebDAV litmus when Docker is running), the CLI's tests and the extension package. GitHub Actions is not needed; [the CI workflow](.github/workflows/ci.yml) runs the same checks only when started by hand.
+- `npm run release -- X.Y.Z` releases from a clean, pushed `develop`: it sets the version, runs `npm run check`, merges into `main`, tags `vX.Y.Z`, pushes, creates a **draft** GitHub Release with the Chrome extension (`davflare-extension-vX.Y.Z.zip`, through `gh`) and deploys with wrangler. Publish the draft on GitHub. `DRY_RUN=1` stops before anything changes; `SKIP_DEPLOY=1` leaves the deploy out.
+
 ## Relationship to the original project
 
 Davflare started from [fanchenggang/Davflare](https://github.com/fanchenggang/Davflare) (this repository's baseline is its commit `79d16fd`), and we are grateful to its author. It is now developed independently here, with its own features and roadmap.
 
 - **v2 is a full rewrite** (Workers + Static Assets, React, Tailwind, shadcn/ui) that **keeps every feature of the original**. The Open API, WebDAV behaviour, MCP tool names and arguments, and the R2 data layout are compatible, so an install of the original can be switched over with zero migration: see [docs/deploy.md](docs/deploy.md#migrating-from-the-pages-version).
 - **Selective sync both ways**: we sometimes bring over new features from the original, and well-made changes from here may be offered back to it as pull requests.
-- **License**: unchanged from the original, [MIT](./LICENSE) (copyright Siyu Long). The original copyright and permission notice stay in `LICENSE`.
+- **License**: unchanged from the original, [MIT](./LICENSE). The original copyright (Siyu Long) and permission notice stay in `LICENSE`, next to the v2 author's line (jamcaaxian).
 
 ## Acknowledgments
 

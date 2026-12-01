@@ -32,6 +32,16 @@ export function extRecordToCredentials(
   return { username, password }
 }
 
+export function sameCredentials(
+  a: Credentials | null,
+  b: Credentials | null
+): boolean {
+  return (
+    a === b ||
+    (!!a && !!b && a.username === b.username && a.password === b.password)
+  )
+}
+
 export function credentialsToExtRecord(
   credentials: Credentials | null
 ): ExtCredentialRecord {

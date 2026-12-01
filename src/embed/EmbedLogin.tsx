@@ -19,14 +19,16 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { meQueryOptions } from "@/features/auth"
-import { isApiError } from "@/lib/api"
+import { authApi, isApiError } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 
 import type { DriveController } from "./controller"
+import { basicAuthHeader } from "./credentials"
 
 /**
  * Sign-in for the embedded drive: HTTP Basic credentials checked against `/api/auth/me` (no cookie
  * session, no passkeys), saved to chrome.storage on success so the rest of the extension shares them.
+ * Until then the drive keeps its current credentials.
  */
 export function EmbedLogin({
   controller,
@@ -54,21 +56,17 @@ export function EmbedLogin({
     const credentials = { username: username.trim(), password }
     setPending(true)
     setError(null)
-    const previous = controller.getState().credentials
-    controller.useCredentials(credentials)
     try {
-      const me = await queryClient.fetchQuery({
-        ...meQueryOptions(),
-        staleTime: 0,
-      })
+      // Checked on their own: switching the drive's credentials first would swap this form for the
+      // splash screen, and a refused password would come back to a fresh form without the error.
+      const me = await authApi.me(basicAuthHeader(credentials))
       if (!me) {
-        controller.useCredentials(previous)
         setError(t("auth.invalidCredentials"))
         return
       }
       await controller.persist(credentials)
+      queryClient.setQueryData(meQueryOptions().queryKey, me)
     } catch (failure) {
-      controller.useCredentials(previous)
       setError(
         isApiError(failure) && failure.status === 429
           ? t("auth.rateLimited")

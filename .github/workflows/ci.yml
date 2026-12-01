@@ -1,9 +1,10 @@
 name: CI
 
+# Optional: the same checks as `npm run check`, which is what gates pushes and releases
+# (`npm run release`). GitHub Actions is not required, so this only runs when started by hand
+# (Actions → CI → Run workflow).
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -39,6 +40,23 @@ jobs:
       - name: Install litmus
         run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq litmus
       - run: npm run test:e2e
+
+  extension:
+    name: Extension package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/package-extension.sh dist-extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: davflare-extension
+          path: dist-extension/davflare-extension.zip
+          retention-days: 14
 
   cli:
     name: CLI

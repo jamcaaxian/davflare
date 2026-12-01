@@ -104,10 +104,10 @@ export async function apiFetch(
   init: ApiRequestInit = {}
 ): Promise<Response> {
   const { query, json, allowUnauthorized, headers, body, ...rest } = init
-  const merged = new Headers(headers)
+  // The request's own headers win: the embed's sign-in checks typed credentials this way.
+  const merged = new Headers(config.headers())
+  new Headers(headers).forEach((value, name) => merged.set(name, value))
   merged.set("Accept", merged.get("Accept") ?? "application/json")
-  for (const [name, value] of Object.entries(config.headers()))
-    merged.set(name, value)
 
   let requestBody: BodyInit | null | undefined = body
   if (json !== undefined) {

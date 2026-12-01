@@ -2860,6 +2860,7 @@ async function submitNavPublish(event) {
     var base = String(made.cfg.instanceUrl).replace(/\/+$/, "");
     var res = await fetch(base + "/api/sites", {
       method: "POST",
+      credentials: "omit",
       headers: {
         Authorization: basicAuthHeader(made.cfg.username, made.cfg.password),
         "Content-Type": "application/json",

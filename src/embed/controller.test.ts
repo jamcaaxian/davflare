@@ -74,7 +74,7 @@ describe("embed API configuration", () => {
       document.createElement("div"),
       "https://drive.example.com"
     )
-    controller.useCredentials({ username: "bob", password: "x" })
+    await controller.persist({ username: "bob", password: "x" })
     expect(getApiConfig().headers().Authorization).toBe(
       `Basic ${btoa("bob:x")}`
     )
@@ -111,7 +111,7 @@ describe("mount / reload state machine", () => {
     const { controller, setStored } = setup({ username: "ada", password: "pw" })
     const target = document.createElement("div")
     await controller.mount(target, "https://a.example.com")
-    controller.useCredentials({ username: "typed", password: "locally" })
+    await controller.persist({ username: "typed", password: "locally" })
     setStored(null)
     await controller.mount(target, "https://b.example.com")
     expect(controller.getState().credentials).toBeNull()
@@ -145,6 +145,36 @@ describe("mount / reload state machine", () => {
     )
     expect(listener).toHaveBeenCalled()
     expect(view.render).toHaveBeenCalledTimes(1)
+  })
+
+  it("credentials saved elsewhere apply at once and refetch", async () => {
+    const { controller, setStored } = setup()
+    await controller.mount(
+      document.createElement("div"),
+      "https://a.example.com"
+    )
+    setStored({ username: "ada", password: "from-settings" })
+    await controller.credentialsChanged()
+    expect(controller.getState()).toMatchObject({
+      epoch: 1,
+      credentials: { password: "from-settings" },
+    })
+    expect(getApiConfig().headers().Authorization).toBe(
+      `Basic ${btoa("ada:from-settings")}`
+    )
+  })
+
+  it("a storage change to the credentials already in use does not refetch", async () => {
+    const { controller, store } = setup()
+    await controller.credentialsChanged()
+    expect(store.read).not.toHaveBeenCalled()
+    await controller.mount(
+      document.createElement("div"),
+      "https://a.example.com"
+    )
+    await controller.persist({ username: "ada", password: "new" })
+    await controller.credentialsChanged()
+    expect(controller.getState().epoch).toBe(0)
   })
 
   it("reload before any mount does nothing", async () => {

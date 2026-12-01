@@ -4,6 +4,7 @@ import type { CredentialStore } from "./chrome"
 import {
   basicAuthHeader,
   instanceOrigin,
+  sameCredentials,
   type Credentials,
 } from "./credentials"
 
@@ -15,6 +16,8 @@ import {
  *   The same target + address again is a no-op; a different address tears the view down first, so
  *   nothing from the old instance survives.
  * - `reload()` re-reads the credentials and bumps `epoch`; the view refetches its data.
+ * - `credentialsChanged()` does the same when chrome.storage changed elsewhere (the extension's
+ *   settings view), unless the stored credentials are the ones already in use.
  */
 
 export interface DriveState {
@@ -37,11 +40,10 @@ export interface DriveView {
 export interface DriveController {
   mount(target: HTMLElement, instanceUrl: string): Promise<void>
   reload(): Promise<void>
+  credentialsChanged(): Promise<void>
   getState(): DriveState
   subscribe(listener: () => void): () => void
-  /** Use credentials for requests right now, without saving them (login validates first). */
-  useCredentials(credentials: Credentials | null): void
-  /** Save validated credentials to chrome.storage. */
+  /** Save validated credentials to chrome.storage and use them. */
   persist(credentials: Credentials): Promise<void>
   /** Sign out: forget the credentials here and in chrome.storage. */
   signOut(): Promise<void>
@@ -127,16 +129,21 @@ export function createDriveController(deps: {
     set({ credentials, epoch: state.epoch + 1 })
   }
 
+  async function credentialsChanged() {
+    if (!unmountView) return
+    const credentials = await deps.store.read()
+    if (!unmountView || sameCredentials(credentials, state.credentials)) return
+    set({ credentials, epoch: state.epoch + 1 })
+  }
+
   const controller: DriveController = {
     mount,
     reload,
+    credentialsChanged,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    },
-    useCredentials(credentials) {
-      set({ credentials })
     },
     async persist(credentials) {
       await deps.store.write(credentials)
