@@ -2,7 +2,7 @@ import type { SetupCheck, SetupCheckStatus, SetupDocsSlug } from "@shared/api"
 
 import type { Locale } from "@/lib/i18n/core"
 
-const DOCS_BASE = "https://github.com/fanchenggang/Davflare/blob/main/docs"
+const DOCS_BASE = "https://github.com/jamcaaxian/davflare/blob/main/docs"
 
 /** Repository doc that explains a fix (`docs/<slug>.md`, `.zh-CN.md` for Chinese). */
 export function setupDocsUrl(slug: SetupDocsSlug, locale: Locale): string {

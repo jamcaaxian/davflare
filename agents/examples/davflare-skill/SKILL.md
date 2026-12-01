@@ -8,7 +8,7 @@ description: Install the official Davflare agent skill from this repo. Prefer sk
 Do not duplicate the long playbook here. Use the canonical file:
 
 - Repo: `skills/davflare/SKILL.md`
-- Install: `npx skills add fanchenggang/Davflare --skill davflare` (optional `-g -a cursor`)
+- Install: `npx skills add jamcaaxian/davflare --skill davflare` (optional `-g -a cursor`)
 - Live drive: `#/settings` → **Agents skill** → copy / download `SKILL.md`
 
 Then connect MCP (Settings → **Connect Claude / Cursor MCP**) with `${env:DAVFLARE_API_KEY}` only.

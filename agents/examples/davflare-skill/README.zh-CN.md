@@ -10,9 +10,9 @@
 ## 30 秒安装
 
 ```bash
-npx skills add fanchenggang/Davflare --skill davflare
+npx skills add jamcaaxian/davflare --skill davflare
 # Cursor 全局：
-npx skills add fanchenggang/Davflare --skill davflare -g -a cursor
+npx skills add jamcaaxian/davflare --skill davflare -g -a cursor
 ```
 
 手动拷贝：

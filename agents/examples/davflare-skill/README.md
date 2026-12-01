@@ -10,9 +10,9 @@ Settings card: `#/settings` → **Agents skill (official)** (copy / download `SK
 ## 30-second install
 
 ```bash
-npx skills add fanchenggang/Davflare --skill davflare
+npx skills add jamcaaxian/davflare --skill davflare
 # Cursor, global:
-npx skills add fanchenggang/Davflare --skill davflare -g -a cursor
+npx skills add jamcaaxian/davflare --skill davflare -g -a cursor
 ```
 
 Manual copy:

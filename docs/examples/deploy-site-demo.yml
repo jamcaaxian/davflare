@@ -43,7 +43,7 @@ jobs:
       - name: Deploy to Davflare Site
         if: env.HAS_SECRETS == 'true'
         id: deploy
-        uses: fanchenggang/Davflare@main
+        uses: jamcaaxian/davflare@main
         with:
           path: dist
           slug: ${{ inputs.slug }}

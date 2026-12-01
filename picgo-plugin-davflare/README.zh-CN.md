@@ -1,6 +1,6 @@
 # picgo-plugin-davflare
 
-[Davflare](https://github.com/fanchenggang/Davflare) 的 [PicGo](https://github.com/Molunerfinn/PicGo) / [PicList](https://github.com/Kuingsmile/PicList) 上传插件。
+[Davflare](https://github.com/jamcaaxian/davflare) 的 [PicGo](https://github.com/Molunerfinn/PicGo) / [PicList](https://github.com/Kuingsmile/PicList) 上传插件。
 
 走现有 `POST /api/images`（API Key），公开地址为响应里的 `https://<SITES_HOST>/i/{id}`。**不新增 Davflare 接口。**
 

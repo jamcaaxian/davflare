@@ -1,6 +1,6 @@
 # picgo-plugin-davflare
 
-[PicGo](https://github.com/Molunerfinn/PicGo) / [PicList](https://github.com/Kuingsmile/PicList) uploader for [Davflare](https://github.com/fanchenggang/Davflare).
+[PicGo](https://github.com/Molunerfinn/PicGo) / [PicList](https://github.com/Kuingsmile/PicList) uploader for [Davflare](https://github.com/jamcaaxian/davflare).
 
 Uploads via existing `POST /api/images` (API Key auth). Public URL is `https://<SITES_HOST>/i/{id}` from the JSON response. **No new Davflare APIs.**
 

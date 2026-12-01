@@ -1,6 +1,6 @@
 name: Deploy to Davflare Site
 description: Publish a static build directory (e.g. dist/) to a Davflare static site (sites/{slug}/) via davflare-cli.
-author: fanchenggang
+author: jamcaaxian
 
 branding:
   icon: upload-cloud

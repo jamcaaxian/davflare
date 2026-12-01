@@ -17,14 +17,14 @@
   ],
   "author": "Davflare",
   "license": "MIT",
-  "homepage": "https://github.com/fanchenggang/Davflare/tree/main/picgo-plugin-davflare",
+  "homepage": "https://github.com/jamcaaxian/davflare/tree/main/picgo-plugin-davflare",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fanchenggang/Davflare.git",
+    "url": "git+https://github.com/jamcaaxian/davflare.git",
     "directory": "picgo-plugin-davflare"
   },
   "bugs": {
-    "url": "https://github.com/fanchenggang/Davflare/issues"
+    "url": "https://github.com/jamcaaxian/davflare/issues"
   },
   "engines": {
     "node": ">=16"
