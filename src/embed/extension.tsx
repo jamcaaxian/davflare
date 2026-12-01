@@ -8,7 +8,7 @@ import "../app/shell/builtin-commands"
 
 import { translate } from "@/lib/i18n"
 
-import { chromeCredentialStore } from "./chrome"
+import { chromeCredentialStore, watchStoredCredentials } from "./chrome"
 import { createDriveController, type DriveView } from "./controller"
 import { EmbedApp } from "./EmbedApp"
 import { syncThemeWithExtension } from "./theme"
@@ -44,6 +44,8 @@ window.DavflareDrive = {
 }
 
 syncThemeWithExtension()
+// Credentials saved in the extension's settings view apply here at once, without a reload.
+watchStoredCredentials(() => void controller.credentialsChanged())
 
 const root = document.getElementById("root")
 const instance = new URLSearchParams(window.location.search).get("instance")

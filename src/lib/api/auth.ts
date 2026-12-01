@@ -24,11 +24,15 @@ export const authApi = {
     })
   },
 
-  /** The signed-in owner, or `null` when there is no valid session. */
-  async me(): Promise<MeResponse | null> {
+  /**
+   * The signed-in owner, or `null` when there is no valid session. `authorization` checks those
+   * credentials instead of the configured ones (the embed's sign-in form).
+   */
+  async me(authorization?: string): Promise<MeResponse | null> {
     try {
       return await apiJson<MeResponse>("/api/auth/me", {
         allowUnauthorized: true,
+        ...(authorization ? { headers: { Authorization: authorization } } : {}),
       })
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return null

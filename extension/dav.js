@@ -75,6 +75,10 @@ var DavflareDav = (function () {
           // Avoid HTTP-cache serving a stale ETag after a 412 (#71). Extension
           // SW fetch can otherwise re-GET an old body+etag and fail If-Match again.
           cache: "no-store",
+          // Auth is the explicit header only. With browser credentials a refused
+          // password (401 + WWW-Authenticate) opens Chrome's own sign-in prompt
+          // and the request waits on it instead of reporting `unauthorized`.
+          credentials: "omit",
         };
         if (
           timeoutMs > 0 &&
