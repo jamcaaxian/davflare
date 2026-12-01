@@ -76,7 +76,8 @@ The original per-slice briefs are in this file's previous version: `git show 787
    once 5b is done and the gate is green, merge every slice, rewrite the author/committer email of the
    unpushed commits (`origin/main..refactor/v2`) from the local iCloud address to
    `63292209+jamcaaxian@users.noreply.github.com` (backup ref first; the repo now commits with the
-   noreply address), update `.git-blame-ignore-revs` to the rewritten hash of the Prettier commit, merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
+   noreply address; commits already on upstream are excluded with `^upstream/main`, so the history
+   still meets upstream at 79d16fd — GitHub-signed commits would otherwise get new hashes), update `.git-blame-ignore-revs` to the rewritten hash of the Prettier commit, merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
    (private, not a GitHub fork). README/docs present davflare as its own project with a
    "relationship to the original" section.
 5. After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
