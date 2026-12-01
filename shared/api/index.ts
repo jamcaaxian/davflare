@@ -1,0 +1,22 @@
+/**
+ * API contract: request/response DTOs shared by the Worker and the web app.
+ * Each domain file documents its endpoints. Legacy endpoints keep their wire format exactly
+ * (docs/API.md); v2 additions are optional fields or new endpoints.
+ */
+export * from "./errors"
+export * from "./auth"
+export * from "./config"
+export * from "./tokens"
+export * from "./files"
+export * from "./uploads"
+export * from "./thumbs"
+export * from "./photos"
+export * from "./usage"
+export * from "./trash"
+export * from "./sites"
+export * from "./shares"
+export * from "./collect"
+export * from "./images"
+export * from "./passkeys"
+export * from "./setup"
+export * from "./mcp"

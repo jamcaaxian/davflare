@@ -7,14 +7,39 @@
 
 var DEFAULT_SETTINGS = {
   instanceUrl: "",
+  toolbarMode: "drive",
+  bookmarkPath: "bookmarks",
 };
 
-var DEFAULT_NTP = "chrome://new-tab-page/";
+var TOOLBAR_MODES = ["drive", "bookmarks"];
+
+var DEFAULT_BOOKMARK_PATH = "bookmarks";
+
+/**
+ * Relative WebDAV directory for all bookmark data (issue #54). Accepts
+ * nested segments like "qa/bookmarks"; empty/./.. segments or anything
+ * suspicious falls back to the default.
+ */
+function sanitizeBookmarkPath(raw) {
+  if (typeof raw !== "string") return DEFAULT_BOOKMARK_PATH;
+  var trimmed = raw.trim().replace(/^\/+|\/+$/g, "");
+  if (!trimmed) return DEFAULT_BOOKMARK_PATH;
+  var segs = [];
+  var parts = trimmed.split("/");
+  for (var i = 0; i < parts.length; i++) {
+    var seg = parts[i];
+    if (seg === "." || seg === "..") return DEFAULT_BOOKMARK_PATH;
+    if (seg) segs.push(seg);
+  }
+  return segs.length ? segs.join("/") : DEFAULT_BOOKMARK_PATH;
+}
 
 function mergeSettings(stored) {
   var src = stored && typeof stored === "object" ? stored : {};
   return {
     instanceUrl: typeof src.instanceUrl === "string" ? src.instanceUrl : "",
+    toolbarMode: src.toolbarMode === "bookmarks" ? "bookmarks" : "drive",
+    bookmarkPath: sanitizeBookmarkPath(src.bookmarkPath),
   };
 }
 
@@ -49,26 +74,27 @@ function normalizeInstanceUrl(raw) {
   return href;
 }
 
+/**
+ * Where the extension home page (bookmarks.html) lands when opened without an
+ * explicit ?view=: the configured default view. An empty or invalid instance
+ * URL routes to the in-shell settings view instead of guessing a host. The
+ * toolbar click itself opens the save popup (popup.html).
+ */
 function resolveToolbarTarget(settings) {
   var merged = mergeSettings(settings);
-  var url = normalizeInstanceUrl(merged.instanceUrl);
-  if (url) return { action: "open", url: url };
-  return { action: "options" };
-}
-
-function resolveNewTabTarget(settings) {
-  var url = normalizeInstanceUrl(mergeSettings(settings).instanceUrl);
-  if (url) return { action: "open", url: url };
-  return { action: "default-ntp", url: DEFAULT_NTP };
+  if (merged.toolbarMode === "bookmarks") return { action: "bookmarks" };
+  if (normalizeInstanceUrl(merged.instanceUrl)) return { action: "drive" };
+  return { action: "settings" };
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    DEFAULT_NTP: DEFAULT_NTP,
+    DEFAULT_BOOKMARK_PATH: DEFAULT_BOOKMARK_PATH,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    TOOLBAR_MODES: TOOLBAR_MODES,
     mergeSettings: mergeSettings,
     normalizeInstanceUrl: normalizeInstanceUrl,
-    resolveNewTabTarget: resolveNewTabTarget,
     resolveToolbarTarget: resolveToolbarTarget,
+    sanitizeBookmarkPath: sanitizeBookmarkPath,
   };
 }

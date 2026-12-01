@@ -41,9 +41,24 @@ export DAVFLARE_KEY=fd_xxx
 | `mv [--overwrite] <from> <to>` | 重命名/移动（目录整树） |
 | `cp <src> <dst>` | 本地⇄远端复制：源是本地文件则上传（>100MB 自动分块），否则下载（支持 Range 断点续传） |
 | `sync push\|pull [--dry-run] [--delete] [--backup-conflicts] <localDir> <remoteDir>` | 目录同步 |
+| `sites list [--stats] [--json]` | 列出已发布静态站 |
+| `sites publish <本地目录> --slug <slug>` | 发布本地目录到 `sites/{slug}/`（同 MCP `publish_site`） |
+| `sites delete <slug> [--purge]` | 删除站点（默认保留配置） |
 | `login` / `logout` | 登录/登出 |
 
 进度输出走 stderr，管道安全；`ls --json` 输出机器可读 JSON。
+
+
+一键发布静态站（宣传示例）：
+
+```bash
+davflare sites publish ./dist --slug blog
+# → https://sites.example.com/blog/
+```
+
+`sites publish` 先把文件上传到根目录临时的 `.davflare-publish-<uuid>/`，发布后（失败时同样）删除，不留痕迹；旧版本遗留的空 `.davflare-publish/` 会在下次发布成功后自动清理。它会先用 `GET /api/sites` 预检密钥与服务地址：密钥无效/过期/吊销（401/403）时在上传前即失败，报 `Davflare API key rejected (HTTP 401: …)`，退出码 1。
+
+在 GitHub Actions 里发布可直接用官方 action `uses: jamcaaxian/davflare@main`（封装本命令），见 [docs/sites.zh-CN.md](../docs/sites.zh-CN.md#github-actiondeploy-to-davflare-site) / [docs/sites.md](../docs/sites.md#github-action-deploy-to-davflare-site)。
 
 ## 同步语义
 
@@ -51,6 +66,13 @@ export DAVFLARE_KEY=fd_xxx
 - `push`：本地新增/变更 → 上传；**local wins**，可用 `--backup-conflicts` 先把远端旧内容备份为 `name.conflict-<UTC>`。
 - `pull`：远端新增/变更 → 下载；**remote wins**。
 - `--delete`：额外删除目标端多出的文件（默认保留）。建议先 `--dry-run`。
+
+## 定时备份（crontab / GitHub Actions）
+
+设置页 **定时备份** 可一键复制 crontab；仓库样例见 [`agents/examples/backup-cron/`](../agents/examples/backup-cron/)。
+
+- 交互机：`davflare login` → 凭据在 `~/.config/davflare/config.json`，crontab **不要**写 Key。
+- CI：Secrets `DAVFLARE_SERVER` + `DAVFLARE_KEY`（与上方环境变量同名），参考样例 workflow。
 
 ## 测试
 

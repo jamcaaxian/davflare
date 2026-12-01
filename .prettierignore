@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+dist/
+extension/
+cli/
+picgo-plugin-davflare/
+agents/
+skills/
+.claude/
+package-lock.json
+worker-configuration.d.ts
+*.md

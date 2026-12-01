@@ -2,263 +2,221 @@
 
 [English](README.md) | [中文](README.zh-CN.md)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/fanchenggang/Davflare)
+[![部署到 Cloudflare Workers](https://img.shields.io/badge/Deploy%20to-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](docs/deploy.zh-CN.md) · [部署说明](docs/deploy.zh-CN.md)
 
-基于 Cloudflare Pages + Workers 的 R2 网盘 —— 免费 10 GB 存储、每天 10 万次 Worker 调用。[R2 定价](https://developers.cloudflare.com/r2/platform/pricing/)
+**Davflare** 是建在 **Cloudflare R2** 上的个人网盘，在 [jamcaaxian/davflare](https://github.com/jamcaaxian/davflare) 独立开发（Issue 和 PR 请提到这里）。一个 Worker 同时提供网页端（React 单页应用，由 Workers Static Assets 托管）、WebDAV、开放接口、MCP、分享与文件收集页面，以及静态站点和图床。所有元数据都存在你的 R2 存储桶里：不需要数据库，也不需要 KV。[R2 定价](https://developers.cloudflare.com/r2/platform/pricing/)
+
+> **v2 是 Workers，不再是 Pages。** 用 `npm run deploy`（`wrangler deploy`）部署，需要 Workers **付费**套餐。它直接沿用已有的存储桶和同名变量，Pages 时代的实例可以零迁移切过来，见 [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md#从-pages-版迁移)。
 
 ## 截图
 
-网格浅色：
+| | |
+| --- | --- |
+| ![文件](docs/screenshots/files-light.webp) | ![照片文件夹（深色）](docs/screenshots/files-dark.webp) |
+| ![照片时间线](docs/screenshots/photos-light.webp) | ![灯箱与底部缩略条](docs/screenshots/lightbox-dark.webp) |
+| ![分享文件](docs/screenshots/share-light.webp) | ![上传与传输卡片](docs/screenshots/upload-light.webp) |
 
-![网格浅色](docs/screenshots/grid-light.png)
+<p align="center">
+  <img src="docs/screenshots/mobile-files-light.webp" alt="手机上的文件页" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-photos-dark.webp" alt="手机上的照片页（深色）" width="260">
+</p>
 
-网格深色：
-
-![网格深色](docs/screenshots/grid-dark.png)
-
-图片预览：
-
-![图片预览](docs/screenshots/preview.png)
-
-分享（有效期 + 提取码）：
-
-![分享（有效期 + 提取码）](docs/screenshots/share.png)
+截图中的文件是生成的演示数据。`scripts/screenshots.ts` 可以按当前界面截图（桌面和手机、浅色和深色），输出到 `test-results/screens/`。
 
 ## 功能
 
-- 网页端分片上传大文件
-- 文件夹、搜索、拖放，以及图片 / 视频 / PDF 缩略图
-- 分享链接（限时或永久）、提取码、文件夹 zip 下载
-- 回收站，由 `TRASH_RETENTION_DAYS` 控制（默认 30 天；`-1` 关闭；打开回收站时惰性清理最多 200 项）
-- WebDAV Class 1/2，路径 `/webdav`（可关闭，不影响网页端文件管理）
-- API Key，可用于脚本上传、下载与双向同步
-- 远程 MCP，路径 `/mcp`（21 个工具：文件、搜索、移动/复制、分享、站点、`pull` / `push` / `publish_site`，以及 `image_upload` / `image_list` / `image_delete`）。上传超过 1 MiB 自动分块，上限 25 MB；下载用 `part` 分页。**MCP 依赖 API Key**：若 API Key 开关关闭，即使 MCP 开关打开，`/mcp` 也是 404
-- 网页端站点管理（`#/sites`）：zip 一键部署、SPA 开关、按站删除
-- 静态站点走单独域名（`SITES_HOST` + `sites/{slug}/`）；[docs/sites.zh-CN.md](docs/sites.zh-CN.md)
-- 图床走同一站点域名的 `/i/{id}`（对象存在 `_$flaredrive$/img/`，不与 `sites/` 或分享链接混用）
-- 拥有者设置页（`#/settings`）五个功能开关（默认全部开启，持久化到 R2）
-- `davflare-cli`：login / ls / mkdir / rm / mv / cp / sync（[cli/README.md](cli/README.md)）
-- 可选 Chrome MV3 扩展（`extension/`）：工具栏打开**你自己的**实例；默认 zip **不会**改 Chrome 新标签页
-- Agent 目录约定：`agents/{global|agent|agent/project}/{skills|rules|mcp}/`（`pull` / `push` 工具，见 [docs/agents.zh-CN.md](docs/agents.zh-CN.md)）；可复现示例见 [`agents/examples/hello-site/`](agents/examples/hello-site/)
-- 中 / 英界面（标题栏地球图标；默认跟随浏览器语言，并保存在本地）
+- **文件**：网格 / 列表 / 照片墙三种视图，文件夹、搜索、拖放、框选多选、键盘导航、⌘K 命令面板，分片上传（带进度坞），文件夹和多选打 zip 下载
+- **照片时间线**：整个网盘的照片和视频放在一页，等高行布局，拍摄时间取自 EXIF；缩略图由服务器用 Cloudflare Images 生成（有免费额度，用完回落到浏览器生成）
+- **灯箱**：缩放与滑动、底部缩略条、EXIF 面板，视频 / 音频播放（支持 Range），PDF，文本 / 代码编辑，Markdown，HEIC
+- **分享**：限时或永久链接，可选提取码，文件夹 zip，二维码；图片 / 音视频 / PDF 零脚本预览，纯文本等宽预览并可一键复制
+- **文件收集**：只写的上传链接，任何人都能把文件投进指定文件夹
+- **图床**：上传或粘贴截图，得到公开链接 `https://<SITES_HOST>/i/{id}`，支持 PicGo / ShareX / Typora
+- **文本快传**：文本变成 `.txt` 加分享链接，相当于自建 Pastebin
+- **回收站**：软删除，保留天数可配（`TRASH_RETENTION_DAYS`），可还原、可清空
+- **站点**：把文件夹发布成静态站点、相册、公开目录、文档站、播客 RSS、下载页、PDF 书架或导航页，走单独域名（`SITES_HOST`）；可设访问密码和自定义域名；支持 zip 部署与 GitHub Action
+- **MCP**：`/mcp`（25 个工具，协议版本 2024-11-05 至 2025-11-25），网页端有试玩台 `/playground`，另有官方 Agent Skill（`skills/davflare/`）
+- **WebDAV** Class 1/2，路径 `/webdav`；可以给每台设备单独发密码，支持只读或限定文件夹
+- **登录与令牌**：HttpOnly 会话、可选通行密钥；访问令牌分 scope（api / mcp / webdav），可设只读、限定文件夹和有效期；同源 Origin 校验与边缘限流
+- **浏览器扩展**（Chrome MV3）：书签库（数据在你自己的 WebDAV）加网盘视图，见 [extension/README.zh-CN.md](extension/README.zh-CN.md)
+- `davflare-cli`、R2 上的 Agent 目录约定（`pull` / `push`）、定时备份方案
+- 中 / 英界面
 
-## 用 Cursor 试一把（复制即用）
+## 快速开始
 
-1. `#/settings` 保持 **API Key**、**MCP**、**静态站点** 打开，创建一把密钥。
-2. 粘贴到 Cursor 的 `mcp.json`（换成你的域名和密钥）：
-
-```json
-{
-  "mcpServers": {
-    "davflare": {
-      "url": "https://<your-domain.com>/mcp",
-      "headers": { "Authorization": "Bearer <apiKey>" }
-    }
-  }
-}
-```
-
-3. 打开本仓库 [`agents/examples/hello-site/`](agents/examples/hello-site/)，让 Cursor 按 `SKILL.md` 做（只用现有 `publish_site`，可选 `image_upload`）。
-4. 跑完得到 **`https://sites.<你的域>/hello/`**（你真实的 `SITES_HOST`）。没有别人能打开的公共演示站。
-
-## 跟着做
-
-三条短路径。请用**你自己绑定的域名**——没有别人能打开的公开演示站。
-
-### 用 Cursor 对话发布静态站
-
-1. 按 [用 Cursor 试一把](#用-cursor-试一把复制即用) 配好 MCP，并绑定 Pages 环境变量 `SITES_HOST` 后重新部署。
-2. 对 Cursor 说（可直接粘贴），上下文带上 `agents/examples/hello-site/`：
-
-   ```
-   按 agents/examples/hello-site/SKILL.md 做：上传 index.html，再 publish_site slug=hello。完成标准：https://<SITES_HOST>/hello/ 返回 200。
-   ```
-
-3. 在你绑到**本** Pages 项目的主机上打开 `https://<SITES_HOST>/hello/`。未设置 `SITES_HOST` 并重新部署之前，这个地址打不开。
-
-### 图床拖放并复制链接
-
-1. 打开网盘里的 `#/images`。
-2. 把图片拖到页面上（或点上传）。
-3. 点 **复制链接** 或 **复制 Markdown**（`![](https://<SITES_HOST>/i/{id})`）。公开地址只有在绑定自定义域并设置 Pages 环境变量 `SITES_HOST`（只要主机名）之后才可用。
-
-### 设置里的五个开关
-
-1. 从账号菜单打开 `#/settings`。
-2. 五个开关是 WebDAV、MCP、API Key、静态站点、图床（默认全部开启）。关闭开关不会删除已有文件。
-3. MCP 依赖 API Key：Key 关闭时，即使 MCP 打开，`/mcp` 也是 404。站点和图床的公开地址还需要 `SITES_HOST`。
-
-### 用 rclone 挂 WebDAV（可选）
-
-1. `rclone config` → New remote → 类型 `webdav` → URL `https://<your-domain.com>/webdav` → vendor `other` → 用户名/密码 = Pages 里的 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD`。
-2. `#/settings` 里保持 WebDAV 开关打开。
-3. `rclone ls davflare:`（远程名随你）应能列出网盘根目录。
-
-## 部署
-
-一键部署：
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/fanchenggang/Davflare)
-
-你需要一个已绑定支付方式、并已开通 R2 的 [Cloudflare](https://dash.cloudflare.com/) 账号（至少创建一个 bucket）。
-
-首次部署之后：
-
-1. 将 R2 bucket 绑定到 `BUCKET` 变量
-2. 设置 `WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`
-3. 可选：`WEBDAV_PUBLIC_READ=1` 开启公开读取；`TRASH_RETENTION_DAYS`（默认 `30`，`-1` 关闭清理）
-4. 可选静态站点：把 `sites.<你的域>` 绑到同一个 Pages 项目，并设置 `SITES_HOST=sites.<你的域>`
-5. 重新部署，使绑定和环境变量生效
-6. 可选：给网盘界面绑自定义域名
-
-### 手动部署 Cloudflare Pages
-
-- 框架预设：**None（React CRA，不是 Docusaurus）**
-- 输出目录：`build`
-- 然后绑定 `BUCKET`、设置上述环境变量，并重新部署
-
-### Wrangler CLI
-
-`wrangler.toml` 将 R2 绑定为 `BUCKET`（默认 bucket 名为 `webdav`）。如有需要，把 `bucket_name` 改成你的 bucket。
+前提：Cloudflare 账号开通 Workers **付费**套餐和 R2，本机有 Node.js 22.12+，并克隆本仓库（`git clone https://github.com/jamcaaxian/davflare.git`）。
 
 ```bash
-npm run build
-npx wrangler pages deploy build
+npm ci
+npx wrangler r2 bucket create <你的存储桶>        # 已有存储桶就跳过
+# 编辑 wrangler.jsonc：r2_buckets[0].bucket_name 和 routes（你的自定义域名）
+npx wrangler secret put WEBDAV_USERNAME
+npx wrangler secret put WEBDAV_PASSWORD
+npm run deploy
 ```
 
-## WebDAV
+然后打开部署好的地址，用上面设的用户名和密码登录，再访问 `/setup` 做健康检查。可选变量（`SITES_HOST`、`TRASH_RETENTION_DAYS`、`WEBDAV_PUBLIC_READ`）、Images 绑定、自定义域名和 Pages 迁移见 [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md)。
 
-地址：`https://<your-domain.com>/webdav`
+## 10 分钟搭一个免费的 Obsidian 同步
 
-可用任意 WebDAV 客户端（例如 [Cx File Explorer](https://play.google.com/store/apps/details?id=com.cxinventor.file.explorer) 或 [BD File Manager](https://play.google.com/store/apps/details?id=com.liuzho.file.explorer)）。填入上述地址以及你设置的用户名和密码。
+用 Obsidian 社区插件 [Remotely Save](https://github.com/remotely-save/remotely-save) 把库同步到 Davflare 的 WebDAV（`/webdav`），多台设备共用一份，不用额外服务器。
 
-Cloudflare Workers 单次 PUT 上限为 **128 MB**。超限会返回 **HTTP 413**（提示使用网页上传）。大文件请走网页端分片上传。
+1. 按上面「快速开始」部署 Davflare，「设置 → 功能」里 WebDAV 开关保持打开（默认开）。
+2. 打开「设置 → 集成 → **Obsidian 同步**」，点「复制服务器地址」（形如 `https://<你的域名>/webdav/`）和「复制用户名」。密码有两种：在「设置 → 访问令牌 → 新建令牌」里选「WebDAV 设备」生成设备专用密码（只显示一次，用户名随便填），或者直接用主密码 `WEBDAV_PASSWORD`。
+3. Obsidian → 设置 → 第三方插件。新建的库要先点「**退出受限模式**」（开启社区插件），之后才会出现「**浏览**」按钮；点「浏览」，搜索安装并启用 **Remotely Save**。
+4. Remotely Save 设置里：
+   - 选择远程服务：**Webdav**
+   - 服务器地址 / 用户名 / 密码：填第 2 步的内容
+   - 鉴权类型：**basic**
+   - 发送到服务器的 Depth header：保持默认 **只支持 depth='1'**
+   - 远端基文件夹：留空（默认用库名，在 WebDAV 根目录下建同名文件夹）；两台设备库名不同时，改成同一个名字（单层，不能含 `/`），改完要点旁边的「**确认**」，再在弹出的对话框里点「**确认修改**」，否则不会保存
+5. 点「检查可否连接」→「检查」，看到连接成功的提示。
+6. 点左侧边栏的 Remotely Save 图标同步一次。第一次同步前插件会弹出「**同步算法有重大更新**」说明：勾选两个复选框后点「**同意**」（点「不同意」会停用插件）。
+7. 第二台设备：建议先**新建一个同名的空库**，按第 3–5 步同样配置，再同步一次就能拿到同样的内容。
 
-应用内 WebDAV 面板会显示 URL、用户名，以及是否开启公开读取。**不会**显示密码。
+已实测（本地 Worker + 与插件相同的 `webdav` 客户端，按 Remotely Save 0.5.25 的请求序列模拟两台设备双向同步）：中文文件名、空格、`+ & ' % #` 等特殊字符、多层目录、空目录、PNG / PDF 附件、5MB / 12MB 大文件、删除、文件改名、目录改名，以及 depth='1' 与 depth='infinity' 两种列目录方式。
 
-## 开放接口
+限制：单个文件需小于 100MB（Cloudflare 单次请求体上限）。PUT 100MB 及以上会返回 HTTP 413，所以请在 Remotely Save 设置里把「跳过大文件」（Skip Large Files）阈值设到 100MB 以下；Remotely Save 把改名同步为「删除旧文件 + 上传新文件」。
 
-在网页端「API」 / 「开放接口」创建密钥。鉴权：`Authorization: Bearer <apiKey>` 或 `X-Api-Key: <apiKey>`。完整请求示例见 [开放接口文档](docs/API.zh-CN.md)。
 
-| 方法 | 路径 | 作用 |
-| --- | --- | --- |
-| GET / PATCH | `/api/config` | 会话：用户名、公开读取、sitesHost、功能开关。PATCH 仅 Basic |
-| GET / POST / DELETE | `/api/images` | 图床（会话或 API Key）：列出、上传、删除。公开字节在 `SITES_HOST /i/{id}` |
-| GET / POST / DELETE | `/api/keys` | 创建、列出、作废密钥（需网页登录会话） |
-| POST / PUT / DELETE | `/api/upload` | 上传文件（multipart / 原始 body / 覆盖 / >100MB 分片） |
-| GET | `/api/list` | 列出当前目录（size、uploaded、etag） |
-| GET | `/api/download` | 下载单个文件（Range / 206 断点续传） |
-| POST | `/api/mkdir` | 创建文件夹（自动补齐父目录） |
-| POST | `/api/rename` | 重命名 / 移动文件或文件夹 |
-| POST | `/api/copy` | 复制文件 |
-| GET | `/api/stat` | 对象元数据 |
-| GET | `/api/search` | 按文件名子串搜索 |
-| POST | `/api/backup` | 冲突时把远端改名为 `name.conflict-<UTC>` |
-| DELETE | `/api/delete` | 硬删除，或 `soft=1` 进回收站 |
-| POST | `/api/shares` | 分享文件或文件夹（文件夹为 zip） |
-| GET / POST / DELETE | `/api/sites` | 列出、配置 SPA、删除静态站 |
-| POST | `/mcp` | 远程 MCP（JSON-RPC 2.0；同一把 API 密钥；21 个工具） |
+## 2 分钟把 Davflare 接到 Claude / Cursor
 
-同一把密钥可做双向同步（本地优先，冲突时先备份远端）。详见 [开放接口文档](docs/API.zh-CN.md)。
+把 Cursor、Claude Desktop 或 Claude Code 接到同源 `POST /mcp`，用一枚访问令牌即可。
 
-`GET /api/config`（网页会话）返回用户名、公开读取、`sitesHost` 以及五个功能开关。`PATCH /api/config` 更新开关，**仅允许网页会话（Basic）**，API Key 不能改开关。
+1. 部署 Davflare，在「设置 → 功能」保持 **API Key** 与 **MCP** 开启，到「设置 → 访问令牌」创建一枚带 MCP 权限的令牌。
+2. 打开「设置 → 集成 → **AI 助手**」，复制或下载：
+   - **Cursor** → `mcp.json`（`url` + `Authorization: Bearer ${env:DAVFLARE_API_KEY}`）
+   - **Claude Desktop** → `claude_desktop_config.json`（`mcp-remote` 桥接；启动前把 `DAVFLARE_API_KEY` 写进环境变量）
+   - **Claude Code** → 一条 `claude mcp add-json` 命令
+3. 重启客户端，让它调用 `tools/list`。想先试试令牌能不能用，可以打开试玩台 `/playground`。
 
-## 功能开关
+说明与样例：[docs/agents.zh-CN.md#2-分钟把-davflare-接到-ai-助手](docs/agents.zh-CN.md#2-分钟把-davflare-接到-ai-助手) · [`agents/examples/mcp-export/`](agents/examples/mcp-export/)。
 
-拥有者在设置页（`#/settings`，账号菜单）开关五项能力。配置存在 R2 的 `_$flaredrive$/config.json`，部署后仍保留，**不要**写进 `wrangler.toml`。默认全部**开启**。
 
-| 开关 | 关闭后 |
+## 两分钟免费 R2 AI 工作区（官方 skill）
+
+让 Cursor / Claude / Codex 把你的 Davflare 网盘当工作区：存文件、建分享链接、`publish_site` 发布到 `sites/{slug}/`——同源 `/mcp`（约 25 个工具）+ Open API，**不新增接口**。
+
+1. 部署 Davflare；在「设置 → 功能」保持 **API Key** + **MCP** 开启，并到「设置 → 访问令牌」创建令牌。
+2. 先接线：「设置 → 集成 → **AI 助手**」（或 [`agents/examples/mcp-export/`](agents/examples/mcp-export/)）。设置 `DAVFLARE_API_KEY`，文件里不要写明文 `fd_…`。
+3. 安装技能：
+   ```bash
+   npx skills add jamcaaxian/davflare --skill davflare -g -a cursor
+   ```
+   或「设置 → 集成 → **Agent 技能**」→ 复制 / 下载 `SKILL.md` 到 `~/.cursor/skills/davflare/`。
+4. 让助手执行 `tools/list`，再试 `list` / `publish_site`（见 [`agents/examples/hello-site/`](agents/examples/hello-site/)）。
+
+**Agent 技能**教 agent 怎么用；**AI 助手**卡片只导出客户端配置。说明：[docs/agents.zh-CN.md#官方-skill](docs/agents.zh-CN.md#官方-skill) · [`agents/examples/davflare-skill/`](agents/examples/davflare-skill/) · [`skills/davflare/`](skills/davflare/)。
+
+## 10 分钟自建 Pastebin（文本快传）
+
+网页端顶栏点 **文本快传**（移动端在「创建」菜单里）：粘贴文本 → 选过期时间与可选提取码 → 生成分享链接。文件会写成当前目录下的 `.txt`，再走现有 `/api/shares`，**不新增 API**。
+
+打开链接即可等宽预览全文、一键复制，或下载 `.txt`。有提取码时先输入提取码（与普通分享相同）。适合临时传代码片段、日志、会议纪要——搜索「Cloudflare R2 自建 Pastebin」时正好能用上。
+
+脚本侧仍可用：`PUT /webdav/.../note.txt` 后 `POST /api/shares`，落地页对 `Content-Type: text/plain` 自动走等宽预览。
+
+
+## 10 分钟把 R2 当成免费备份盘（定时同步）
+
+复用现有 `davflare-cli` 的 sync，不新增接口。
+
+1. `npm i -g davflare-cli`，再 `davflare login --server https://<你的域名>`（CI 则用 Secrets：`DAVFLARE_SERVER` / `DAVFLARE_KEY`）。
+2. 打开「设置 → 集成 → **定时备份**」 → 复制 **push** 或 **pull** 的 crontab 行（密钥只在 `~/.config/davflare`，不进复制文本）。
+3. `crontab -e` 粘贴；或把 [`agents/examples/backup-cron/github-actions-backup.yml`](agents/examples/backup-cron/github-actions-backup.yml) 拷进你仓库的 workflows。
+
+样例：[`agents/examples/backup-cron/`](agents/examples/backup-cron/)。同步语义见 [cli/README.md](cli/README.md)。
+
+
+## 十分钟挂上软件下载页（「R2 上的 Releases」）
+
+选中一个放安装包 / zip 的文件夹 → **发布为下载页**。Davflare 把文件复制进 `sites/{slug}/`，生成带 **文件名、大小、SHA-256** 的下载页；同目录若有 `README.md` 会渲染成更新说明。复制 `https://<SITES_HOST>/{slug}/`。复用现有静态站发布流程，**不新增 API**。
+
+1. 部署并配置 `SITES_HOST`，保持 **站点** 开启。
+2. 文件管理器里打开含 `.zip` / `.exe` / `.dmg` 等的文件夹（或选中该文件夹）→ **发布为下载页**。
+3. 复制 `https://<SITES_HOST>/{slug}/` 发给别人即可。
+
+与公开目录、相册、文档站、播客 RSS、导航站入口与文案均分开。样例：[`agents/examples/folder-downloads/`](agents/examples/folder-downloads/)。
+
+## 十分钟挂上 PDF 资料库 / 电子书架
+
+选中一个 PDF（可选 EPUB）文件夹 → **发布为书架**。Davflare 把文件复制进 `sites/{slug}/`，生成带 **文件名、大小、浏览器打开/下载** 的书架页；源文件若已有缩略图会复制为封面。复制 `https://<SITES_HOST>/{slug}/`。复用现有静态站发布流程，**不新增 API**。
+
+1. 部署并配置 `SITES_HOST`，保持 **站点** 开启。
+2. 文件管理器里打开含 `.pdf` / `.epub` 的文件夹（或选中该文件夹）→ **发布为书架**。
+3. 复制 `https://<SITES_HOST>/{slug}/` 发给别人即可。
+
+与软件下载页、文档站、相册、播客 RSS、公开目录、导航站入口与文案均分开。样例：[`agents/examples/folder-bookshelf/`](agents/examples/folder-bookshelf/)。
+
+## 十分钟挂上播客客户端
+
+选中一个音视频文件夹 → **发布为播客**。Davflare 把媒体复制进 `sites/{slug}/`，写出 **RSS 2.0** 的 `feed.xml`（enclosure 直链 `SITES_HOST`）和简易列表播放页。复用现有静态站发布流程，**不新增 API**。
+
+1. 部署并配置 `SITES_HOST`，保持 **站点** 开启。
+2. 文件管理器里打开含 `.mp3` / `.m4a` / `.mp4` 等的文件夹（或选中该文件夹）→ **发布为播客**。
+3. 复制 `https://<SITES_HOST>/{slug}/feed.xml`，粘贴到 Apple 播客 / AntennaPod / 小宇宙 等客户端。
+
+与相册、文档站、公开目录、导航站入口与文案均分开。样例：[`agents/examples/podcast-rss/`](agents/examples/podcast-rss/)。
+
+## 手机 30 秒丢进免费 R2（iOS 快捷指令 / Android）
+
+从系统分享菜单把照片或文件丢进免费 R2。打开「设置 → 集成 → **手机上传**」：复制填好的上传地址 / 鉴权头，自建一条 iOS 快捷指令（或把 curl 粘进 Android HTTP Shortcuts）。复用现有 `POST /api/upload`（网盘目录）与 `POST /api/images`（公开 CDN）——**不新增接口 / MCP**。
+
+与 WebDAV 挂载、PicGo/ShareX、粘贴截图上图床、文件收集链接均不重复。
+
+样例：[`agents/examples/mobile-upload/`](agents/examples/mobile-upload/)。
+
+## 粘贴截图，两秒拿 CDN 链
+
+在**文件管理器**、**`/images` 图床页**或**设置 → 集成（图床客户端卡片）**按 **Ctrl/Cmd+V**，剪贴板里是截图就会上传到现有 `POST /api/images`——**不新增接口**——toast 一键复制 `https://<SITES_HOST>/i/{id}`。在文件管理器里同一张图还会入队到当前目录。
+
+顶栏「文本快传」仍只处理文本分享；粘贴图片不会打开文本 Paste 对话框。
+
+说明样例：[`agents/examples/paste-image-host/`](agents/examples/paste-image-host/)。
+
+## 10 分钟把 R2 变成 Markdown 图床
+
+把 R2 当成私有 Markdown 图床（PicGo / ShareX / Typora）。复用 `POST /api/images`，**不新增接口**。
+
+1. 部署并配置 `SITES_HOST`，保持 **API Key** 与 **图床** 开启，创建一枚访问令牌（`fd_…`，在「设置 → 访问令牌」）。
+2. 打开「设置 → 集成 → **图床客户端**」：
+   - **ShareX** — 下载 `.sxcu`，替换 `YOUR_API_KEY` 后导入。
+   - **Typora** — 复制一行 Custom Command 的 curl（先换密钥；`$1` 为本地文件）。
+   - **PicGo / PicList** — 安装 [`picgo-plugin-davflare`](picgo-plugin-davflare/)（本地目录，或仓库主人 npm publish 后 `picgo install picgo-plugin-davflare`）。
+3. 上传一张测试图（或在文件管理器 / `/images` / 设置 → 集成 **Ctrl/Cmd+V** 粘贴截图）；公开地址为 `https://<SITES_HOST>/i/{id}`。
+
+说明：[docs/sites.zh-CN.md#10-分钟把-r2-变成-markdown-图床](docs/sites.zh-CN.md#10-分钟把-r2-变成-markdown-图床) · [`agents/examples/image-host-export/`](agents/examples/image-host-export/) · [`picgo-plugin-davflare/`](picgo-plugin-davflare/)。
+
+
+## 文档
+
+| 主题 | 链接 |
 | --- | --- |
-| WebDAV | 隐藏 WebDAV 按钮/面板。客户端无法挂载 `/webdav`（404）。网页端文件管理仍走会话接口。 |
-| MCP | `POST /mcp` → 404；隐藏 API 面板里的 MCP 说明。 |
-| API Key | 隐藏密钥管理。Bearer / `X-Api-Key` 开放接口返回 401。网页会话接口不受影响。**MCP 也会 404/不可用**（因为它用 API Key 鉴权）。 |
-| 静态站点 | 隐藏 `#/sites`。`SITES_HOST` 上的 slug 站点 404。不会删除 `sites/` 下的对象。 |
-| 图床 | 隐藏图床界面。`SITES_HOST` 上的 `/i/*` 404。不会删除已存图片。 |
+| 部署（Workers）、环境变量、Images 绑定、Pages 迁移、功能开关、部署后 `/setup` 检查清单 | [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md) |
+| WebDAV 客户端与限制；**兼容实测表 + litmus** | [docs/webdav.zh-CN.md](docs/webdav.zh-CN.md) · [docs/webdav-clients.zh-CN.md](docs/webdav-clients.zh-CN.md) |
+| 开放接口、鉴权方式与 MCP（含对话分享 / 目录打 zip 示例、`/playground`） | [docs/API.zh-CN.md](docs/API.zh-CN.md) |
+| 静态站点与图床；**播客 RSS / 软件下载页 / 粘贴截图 / PicGo / 手机上传** | [docs/sites.zh-CN.md](docs/sites.zh-CN.md) · [agents/examples/podcast-rss/](agents/examples/podcast-rss/) · [agents/examples/folder-downloads/](agents/examples/folder-downloads/) · [agents/examples/folder-bookshelf/](agents/examples/folder-bookshelf/) · [agents/examples/paste-image-host/](agents/examples/paste-image-host/) · [picgo-plugin-davflare/](picgo-plugin-davflare/) · [agents/examples/image-host-export/](agents/examples/image-host-export/) · [agents/examples/mobile-upload/](agents/examples/mobile-upload/) |
+| GitHub Action —— CI 一步发布构建目录为静态站（`uses: jamcaaxian/davflare@main`） | [docs/sites.zh-CN.md#github-actiondeploy-to-davflare-site](docs/sites.zh-CN.md#github-actiondeploy-to-davflare-site) |
+| Agent 目录约定（`pull` / `push`）；MCP 一键导出；**官方 Agents 技能** | [docs/agents.zh-CN.md](docs/agents.zh-CN.md) · [skills/davflare/](skills/davflare/) · [agents/examples/davflare-skill/](agents/examples/davflare-skill/) · [agents/examples/mcp-export/](agents/examples/mcp-export/) |
+| 命令行（`davflare-cli`）；定时备份（crontab + Actions） | [cli/README.md](cli/README.md) · [agents/examples/backup-cron/](agents/examples/backup-cron/) |
+| Chrome 扩展（安装、书签、网盘视图） | [extension/README.zh-CN.md](extension/README.zh-CN.md) |
+| 书签可移植性 | [docs/bookmarks-portability.zh-CN.md](docs/bookmarks-portability.zh-CN.md) |
+| 架构、鉴权模型、R2 布局、测试（`npm test`、`npm run test:e2e`、`npm run test:litmus`） | [docs/architecture.md](docs/architecture.md) |
 
-`SITES_HOST` 为空时，基础设施层仍不对外提供站点/图床。绑定主机后，站点与图床开关是额外的产品开关。
+## 与原项目的关系
 
-## MCP
+Davflare 起源于 [fanchenggang/Davflare](https://github.com/fanchenggang/Davflare)（本仓库的基线是它的提交 `79d16fd`），感谢原作者。现在它在这里独立开发，有自己的功能和路线。
 
-同源 Model Context Protocol（Streamable HTTP），路径 `POST /mcp`。鉴权与开放接口相同（`Authorization: Bearer <apiKey>` 或 `X-Api-Key`）。**MCP 依赖 API Key：API Key 开关关闭后，即使 MCP 开关仍打开也无法使用。**
-
-工具（21 个）：`list`、`upload`、`download`、`mkdir`、`delete`、`search`、`move`、`copy`、`stat`、`share_create`、`share_list`、`share_revoke`、`sites_list`、`sites_config`、`sites_delete`、`pull`、`push`、`publish_site`、`image_upload`、`image_list`、`image_delete`。
-
-不超过 1 MiB 的上传走内联；更大内容自动分块（上限 **25 MB**）。再大请用网页端或 `davflare-cli`。下载超过 1 MiB 用 `part` / `partSize` 分页。`delete` 默认进回收站，`hard=true` 永久删除。把文件上传到 `sites/{slug}/`（或用 `publish_site` 从网盘目录同步）即发布静态站，需要 SPA 回退再调 `sites_config`。`pull` / `push` 走 `agents/…`（合并：project 覆盖 agent 覆盖 global）。详见 [docs/API.zh-CN.md](docs/API.zh-CN.md)。
-
-Cursor（`mcp.json`）：
-
-```json
-{
-  "mcpServers": {
-    "davflare": {
-      "url": "https://<your-domain.com>/mcp",
-      "headers": {
-        "Authorization": "Bearer <apiKey>"
-      }
-    }
-  }
-}
-```
-
-## 静态站点
-
-`sites/{slug}/` 下的 HTML 只在**单独域名**（`SITES_HOST`）上提供。同一个 Worker，按 Host 分流，不是网盘源上的 `/sites`。
-
-网页端「站点」（`#/sites`）可看每个 slug 的统计、zip 一键部署、SPA 开关和删除。MCP 的 `sites_list` / `sites_config` / `sites_delete` 包装同一套 `/api/sites`。详见 [docs/sites.zh-CN.md](docs/sites.zh-CN.md)。
-
-## 命令行
-
-[`davflare-cli`](cli/README.md) 是开放接口的命令行客户端：`login`、`ls`、`mkdir`、`rm`、`mv`、`cp`、`sync`。超过 100 MB 自动分块上传，下载支持 HTTP Range 断点续传。安装与同步语义见 `cli/README.md`。
-
-## 扩展
-
-Chrome Manifest V3 辅助扩展，用来打开**你自己部署的** Davflare。不在 Chrome 网上应用店上架。
-
-- 选项页：粘贴你部署的 Pages / 自定义域名。默认空白，没有内置站点。
-- 点击工具栏图标打开该地址。未填写时改为打开选项页。
-- **默认包不会改 Chrome 新标签页。** 只要已加载的 `manifest.json` 里有 `chrome_url_overrides`，Chrome 就会把新标签页当成被覆盖；扩展里再开关也无法恢复。
-
-同一 GitHub Release 附两个 zip：
-
-| Zip | 作用 |
-| --- | --- |
-| `davflare-extension.zip` | 仅工具栏 + 选项。不想改新标签页就装这个。 |
-| `davflare-extension-newtab.zip` | 默认包之外另加新标签页覆盖，打开你的实例。需单独下载；不要指望默认 zip 提供该行为。 |
-
-**加载未打包扩展（默认，不改新标签页）：** Chrome → `chrome://extensions` → 开发者模式 → 加载已解压的扩展程序 → 选本仓库的 `extension/` 目录。
-
-**Release zip：** 从 [GitHub Releases](https://github.com/fanchenggang/Davflare/releases) 下载后解压再按上面的方式加载。打 tag（`v*` / `extension-*`）或在 **Actions → Release extension** 里运行工作流会附上两个 zip。
-
-## 图床
-
-在网盘界面（`#/images`）拖放上传图片，复制公开 URL 或 Markdown `![](url)`，列出并删除。对象存在 `_$flaredrive$/img/{id}`，`{id}` 为不可猜测的随机值，不是原文件名。公开地址仅为 `https://<SITES_HOST>/i/{id}`（`SITES_HOST` 不含协议）。SVG 以附件下发（`Content-Disposition: attachment` + `nosniff`），不会当成可执行页面打开。
-
-站点域名上先匹配 `/i/{id}`，再走 slug 静态站。图床开关与站点开关独立：站点关、图床开 → slug 404 但 `/i/{id}` 可用；图床关 → 即使站点开，`/i/*` 也是 404。未配置 `SITES_HOST` 时开关仍在，界面会提示先绑定该域名。
-
-## Agent 目录
-
-skills / rules / MCP 片段放在 R2 的 `agents/` 下。仓库示例：[`agents/examples/hello-site/`](agents/examples/hello-site/)。v2 的 `pull` / `push` 会走这棵树（也可用网页端）。合并顺序：project 覆盖 agent 覆盖 global。`mcp.json` 里不要存明文密钥，用 `${env:DAVFLARE_API_KEY}`。Cursor 落地路径见 [docs/agents.zh-CN.md](docs/agents.zh-CN.md)。
-
-## 开发与测试
-
-```bash
-npm install
-
-npm run typecheck   # tsc --noEmit (covers src/ and functions/)
-npm test            # Jest unit tests (interactive watch)
-npm run test:ci     # Jest unit tests, single CI-friendly run
-npm run build       # production build into build/
-
-npm run test:e2e    # one-shot API regression: build → wrangler pages dev (local miniflare R2) → scripts/api-e2e.sh
-SKIP_BUILD=1 npm run test:e2e   # reuse an existing build/ for faster iterations
-```
-
-`test:e2e` 会在缺少时创建本地 `.dev.vars`（已 gitignore）写入开发凭据，在 8788 端口启动 `wrangler pages dev`（可用 `PORT` 覆盖），等待就绪后跑约 79 条断言，再关掉服务。数据在 `.wrangler/state/` —— 删除该目录即可重置本地 bucket。完整验证记录见 [TESTING.md](./TESTING.md)，手工 GUI 用例库见 [TEST_CASES.md](./TEST_CASES.md)。
+- **v2 是完整重写**（Workers + Static Assets、React、Tailwind、shadcn/ui），但**保留了原项目的全部功能**。开放接口、WebDAV 行为、MCP 工具名和参数、R2 数据布局都保持兼容，所以从原版部署可以零迁移切换过来，见 [docs/deploy.zh-CN.md](docs/deploy.zh-CN.md#从-pages-版迁移)。
+- **两边选择性同步**：本项目有时会同步原项目的新功能，这里做得好的改动也可能以 PR 的形式提回原项目。
+- **许可证**：沿用原项目，[MIT](./LICENSE)（版权所有 Siyu Long）。原有的版权和许可声明保留在 `LICENSE` 中。
 
 ## 致谢
 
+- [fanchenggang/Davflare](https://github.com/fanchenggang/Davflare) by [fanchenggang](https://github.com/fanchenggang)：Davflare 的出发点。
 - [longern/FlareDrive](https://github.com/longern/FlareDrive) by [longern](https://github.com/longern) —— 最初的 fork 来源；本项目此后已全面重写。内部对象前缀仍为 `_$flaredrive$/`。
 - [r2-webdav](https://github.com/abersheeran/r2-webdav) by [abersheeran](https://github.com/abersheeran) —— WebDAV 实现。
+- [HamHome](https://github.com/bingoYB/ham_home) by [bingoYB](https://github.com/bingoYB) —— 书签库交互参考，感谢开源。
 
 ## 许可证
 
