@@ -1,0 +1,63 @@
+name: Release
+
+# A `vX.Y.Z` tag on `main` (matching package.json) packages the Chrome extension and attaches it to a
+# draft GitHub Release; the draft is reviewed and published by hand. Re-run for an existing tag from
+# the Actions tab (Release → Run workflow); a release that already exists gets its zip replaced.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to package, e.g. v2.0.1
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  extension:
+    name: Extension zip → draft release
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check the tag against package.json
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::tag $TAG does not match package.json version $version"
+            exit 1
+          fi
+      - run: npm ci
+      - name: Package the extension
+        run: EXTENSION_VERSION="$TAG" bash scripts/package-extension.sh dist-release
+      - name: Check the packaged manifest
+        run: |
+          zipped="$(unzip -p dist-release/davflare-extension.zip manifest.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=JSON.parse(s);console.log(m.version_name||m.version)})')"
+          if [ "$zipped" != "${TAG#v}" ]; then
+            echo "::error::the zipped manifest says $zipped, expected ${TAG#v} (this tag's packaging script cannot stamp versions)"
+            exit 1
+          fi
+          mv dist-release/davflare-extension.zip "dist-release/davflare-extension-$TAG.zip"
+      - name: Attach to the draft release
+        run: |
+          zip="dist-release/davflare-extension-$TAG.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --clobber
+          else
+            gh release create "$TAG" "$zip" --draft --verify-tag --title "Davflare $TAG" --generate-notes
+          fi

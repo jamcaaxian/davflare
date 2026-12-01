@@ -203,13 +203,19 @@ Details: [docs/sites.md#markdown-image-host-in-10-minutes](docs/sites.md#markdow
 | Bookmark portability | [docs/bookmarks-portability.md](docs/bookmarks-portability.md) |
 | Architecture, auth model, R2 layout, testing (`npm test`, `npm run test:e2e`, `npm run test:litmus`) | [docs/architecture.md](docs/architecture.md) |
 
+## Development and releases
+
+- `develop` is the development branch; `main` only receives releases: merge `develop` into `main`, then push a `vX.Y.Z` tag that matches `package.json`.
+- The tag runs [the release workflow](.github/workflows/release.yml): it packages the Chrome extension (`davflare-extension-vX.Y.Z.zip`) and attaches it to a **draft** GitHub Release, which is reviewed and published by hand. For an existing tag, run it from the Actions tab (*Release → Run workflow*).
+- [CI](.github/workflows/ci.yml) runs on pushes to both branches and on pull requests: typecheck, lint, format, unit tests, build, the API + WebDAV litmus e2e, the CLI and the extension package.
+
 ## Relationship to the original project
 
 Davflare started from [fanchenggang/Davflare](https://github.com/fanchenggang/Davflare) (this repository's baseline is its commit `79d16fd`), and we are grateful to its author. It is now developed independently here, with its own features and roadmap.
 
 - **v2 is a full rewrite** (Workers + Static Assets, React, Tailwind, shadcn/ui) that **keeps every feature of the original**. The Open API, WebDAV behaviour, MCP tool names and arguments, and the R2 data layout are compatible, so an install of the original can be switched over with zero migration: see [docs/deploy.md](docs/deploy.md#migrating-from-the-pages-version).
 - **Selective sync both ways**: we sometimes bring over new features from the original, and well-made changes from here may be offered back to it as pull requests.
-- **License**: unchanged from the original, [MIT](./LICENSE) (copyright Siyu Long). The original copyright and permission notice stay in `LICENSE`.
+- **License**: unchanged from the original, [MIT](./LICENSE). The original copyright (Siyu Long) and permission notice stay in `LICENSE`, next to the v2 author's line (jamcaaxian).
 
 ## Acknowledgments
 
