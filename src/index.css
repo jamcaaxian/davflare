@@ -343,6 +343,31 @@
     --toast-offset-bottom: calc(9rem + env(safe-area-inset-bottom));
   }
 }
+/*
+ * The transfers dock (desktop, bottom right) sits above the selection bar when both are up, and
+ * toasts stack above the dock (its height comes from TransfersDock). On phones the transfers bar
+ * above the tab bar gives way to the selection bar and lifts the toasts.
+ */
+:root {
+  --transfers-dock-bottom: 1.5rem;
+}
+:root:has([data-selection-bar]) {
+  --transfers-dock-bottom: 5.5rem;
+}
+:root:has([data-transfers-dock]) {
+  --toast-offset-bottom: calc(var(--transfers-dock-bottom) + var(--transfers-dock-h, 0px) + 0.75rem);
+}
+:root:has([data-selection-bar]) [data-transfers-minibar] {
+  display: none;
+}
+:root:has([data-transfers-minibar]):not(:has([data-selection-bar])) {
+  --toast-mobile-offset-bottom: calc(9.25rem + env(safe-area-inset-bottom));
+}
+@media (width < 48rem) {
+  :root:has([data-transfers-minibar]):not(:has([data-selection-bar])) {
+    --toast-offset-bottom: calc(9.25rem + env(safe-area-inset-bottom));
+  }
+}
 [data-sonner-toaster][data-y-position="bottom"] {
   transition:
     transform 0.4s ease,

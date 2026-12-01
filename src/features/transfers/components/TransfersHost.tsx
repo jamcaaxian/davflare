@@ -21,16 +21,24 @@ import {
   useTransfersState,
 } from "../transfers"
 import { ConflictDialog } from "./ConflictDialog"
+import { TransfersDock, TransfersMiniBar } from "./TransfersDock"
 import { TransfersPanel } from "./TransfersPanel"
 
 const INVALIDATE_DELAY_MS = 600
 const ANNOUNCE_GAP_MS = 2500
 
 /** Connects the engine to the query cache, router, toasts and screen readers. */
-function useEngineBridge(announce: (message: string) => void) {
+function useEngineBridge(announce: (message: string) => void, isMobile: boolean) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const t = useT()
+  // Read inside the engine listener without resubscribing on every breakpoint change.
+  const mobileRef = React.useRef(isMobile)
+  React.useEffect(() => {
+    mobileRef.current = isMobile
+  }, [isMobile])
+  /** Desktop shows progress and results in the dock while it is open; toasts would repeat it. */
+  const dockShowing = () => !mobileRef.current && transfersStore.getState().panelOpen
 
   React.useEffect(() => {
     transferEngine.setDeps({
@@ -71,11 +79,8 @@ function useEngineBridge(announce: (message: string) => void) {
           break
         }
         case "batch-started": {
-          toast.loading(t("transfers.toastUploading", { count: event.batch.total }), {
-            id: `upload-${event.batch.id}`,
-            description: t("transfers.toastUploadingTo", { folder: label(event.batch.folder) }),
-            action: { label: t("transfers.show"), onClick: openTransfersPanel },
-          })
+          // Progress lives in the dock (desktop, opened here) or the bar above the tab bar (phones).
+          if (!mobileRef.current) openTransfersPanel()
           break
         }
         case "batch-settled": {
@@ -87,12 +92,16 @@ function useEngineBridge(announce: (message: string) => void) {
             break
           }
           if (batch.failed === 0) {
+            announce(t("transfers.liveUploaded", { count: batch.completed, folder: label(batch.folder) }))
+            if (dockShowing()) {
+              toast.dismiss(id)
+              break
+            }
             toast.success(t("transfers.toastUploaded", { count: batch.completed }), {
               id,
               description: t("transfers.uploadedTo", { folder: label(batch.folder) }),
               action: { label: t("transfers.view"), onClick: () => openFolder(batch.folder) },
             })
-            announce(t("transfers.liveUploaded", { count: batch.completed, folder: label(batch.folder) }))
           } else {
             const message =
               batch.completed > 0
@@ -169,7 +178,7 @@ export function TransfersHost() {
   const isMobile = useIsMobile()
   const open = useTransfersState((state) => state.panelOpen)
   const [announcement, announce] = useAnnouncer()
-  useEngineBridge(announce)
+  useEngineBridge(announce, isMobile)
   useLeaveGuard()
   useDevDemo()
 
@@ -185,7 +194,10 @@ export function TransfersHost() {
             </div>
           </DrawerContent>
         </Drawer>
-      ) : null}
+      ) : (
+        <TransfersDock />
+      )}
+      {isMobile ? <TransfersMiniBar /> : null}
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>

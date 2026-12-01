@@ -9,6 +9,7 @@ import {
   RotateCwIcon,
   Trash2Icon,
   XCircleIcon,
+  XIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -25,7 +26,13 @@ import { cn } from "@/lib/utils"
 
 import type { TransferStatus, TransferSummary } from "../engine/types"
 import { formatDuration } from "../format"
-import { toggleTransfersCollapsed, transferEngine, transfersStore, useTransfersState } from "../transfers"
+import {
+  setTransfersPanelOpen,
+  toggleTransfersCollapsed,
+  transferEngine,
+  transfersStore,
+  useTransfersState,
+} from "../transfers"
 import { ROW_HEIGHT, TransferRow } from "./TransferRow"
 
 const GROUP: Record<TransferStatus, number> = {
@@ -91,7 +98,11 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
   )
 }
 
-export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | "sheet" }) {
+/**
+ * `dock`: the floating card on desktop (closable); `sheet`: the phone drawer; `popover`: anchored to
+ * a trigger.
+ */
+export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | "sheet" | "dock" }) {
   const t = useT()
   const locale = useLocale()
   const summary = useTransfersState((state) => state.summary)
@@ -161,6 +172,11 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
           >
             <ChevronDownIcon className={cn("transition-transform duration-200 ease-out-strong", collapsed && "-rotate-180")} />
           </HeaderButton>
+          {variant === "dock" ? (
+            <HeaderButton label={t("transfers.close")} onClick={() => setTransfersPanelOpen(false)}>
+              <XIcon />
+            </HeaderButton>
+          ) : null}
         </div>
       </div>
 
@@ -190,7 +206,11 @@ export function TransfersPanel({ variant = "popover" }: { variant?: "popover" | 
           aria-label={t("transfers.transfers")}
           className={cn(
             "overflow-y-auto overscroll-contain border-t border-border/60 px-1.5 py-1.5",
-            variant === "sheet" ? "max-h-[62dvh]" : "max-h-[min(26.5rem,58vh)]"
+            variant === "sheet"
+              ? "max-h-[62dvh]"
+              : variant === "dock"
+                ? "max-h-[min(20rem,42vh)]"
+                : "max-h-[min(26.5rem,58vh)]"
           )}
         >
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>

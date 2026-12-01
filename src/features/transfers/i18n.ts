@@ -53,8 +53,6 @@ export const transfersMessages = defineMessages({
   progress: { zh: "{done} / {total}", en: "{done} of {total}" },
 
   // Toasts and announcements
-  toastUploading: { zh: "正在上传 {count} 项", en: plural("Uploading {count} item", "Uploading {count} items") },
-  toastUploadingTo: { zh: "到 {folder}", en: "To {folder}" },
   toastUploaded: { zh: "已上传 {count} 项", en: plural("Uploaded {count} item", "Uploaded {count} items") },
   toastPartlyFailed: {
     zh: "已上传 {done} 项，{failed} 项失败",
