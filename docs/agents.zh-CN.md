@@ -68,9 +68,11 @@ Cursor 的 `mcp.json` 支持在 `headers` / `url` 里写 `${env:NAME}`。用这�
 
 `GET /api/list` 和 MCP `list` 仍是 **Depth 1**。请用 `pull` / `push`，不必手走目录。
 
-`pull` 参数：`agent`（可选，如 `cursor`）、`project`（可选；需要 `agent`）、`type` 可选过滤（`skills` | `rules` | `mcp`）。会走 `agents/{global|agent|agent/project}/{skills|rules|mcp}/`，返回目录树和文件内容。每个文件带 `layer`、`rel` 和远端 `key`。客户端合并顺序：**project 覆盖 agent 覆盖 global**。超过 1 MiB 的文件与 `download` 一样用 `part` / `partSize` 分页。
+`pull` 参数：`agent`（可选，如 `cursor`）、`project`（可选；需要 `agent`）、`type` 可选过滤（`skills` | `rules` | `mcp`）。会走 `agents/{global|agent|agent/project}/{skills|rules|mcp}/`，返回目录树和文件内容。每个文件带 `layer`、`rel` 和远端 `key`。客户端合并顺序：**project 覆盖 agent 覆盖 global**。超过 1 MiB 的文件只带第一页（`part`、`totalParts` 和一条 `note`），其余用 `download` 加 `part=N` 读取。单次 `pull` 总共最多内联 **8 MiB** 内容：放不下的文件只列出并附 `note`、不带内容，请用 `download` 读取。
 
-`push` 参数：同样的 `agent` / `project`，加上 `files: [{ path, content, encoding? }]`。路径相对该层根目录（两者都省略则写 `agents/global/`）。需要时自动建父目录。`mcp.json` 必须用 `${env:...}` 占位符——明文密钥（`fd_…`、不是 `${env:…}` 的 `Bearer`）会被拒绝。没有本地磁盘监听；由 agent 带着文件内容调用工具。
+`push` 参数：同样的 `agent` / `project`，加上 `files: [{ path, content, encoding? }]`。路径相对该层根目录（两者都省略则写 `agents/global/`）。需要时自动建父目录。`mcp.json` 必须用 `${env:...}` 占位符——明文密钥（`fd_…`、不是 `${env:…}` 的 `Bearer`）会被拒绝。`push` 会先校验**每一个**文件（路径、内容、`mcp.json` 占位符、整次调用合计 25 MB），全部通过才写入，所以有问题的条目不会留下写了一半的结果。没有本地磁盘监听；由 agent 带着文件内容调用工具。
+
+访问令牌的限制和别处一样：只读令牌不能 `push`；带 `root` 的令牌只能看到、写入目录树里自己范围内的部分。
 
 需要时仍可用 Depth-1 的 `list` + `download` / `upload`。MCP 上传超过 1 MiB 会自动分块（上限 25 MB）；再大走网页端或 davflare-cli。
 
@@ -80,29 +82,30 @@ v3 可能再接其它 agent 和冲突策略。不要自动同步、不要监听�
 
 ## 官方 skill
 
-可安装的说明书：让 Cursor / Claude / Codex 用现有 `/mcp`（约 25 个工具）与 Open API——**不新增接口**。
+可安装的说明书：让 Cursor / Claude / Codex 用 `/mcp`（25 个工具）与开放接口。
 
 ```bash
 npx skills add jamcaaxian/davflare --skill davflare
 npx skills add jamcaaxian/davflare --skill davflare -g -a cursor
 ```
 
-或把 [`skills/davflare/SKILL.md`](../skills/davflare/SKILL.md) 拷到 `~/.cursor/skills/davflare/SKILL.md`。已上线的网盘可在设置页 → **Agents 技能（官方 skill）** 复制/下载同一份文案（会填入你的域名）。
+或把 [`skills/davflare/SKILL.md`](../skills/davflare/SKILL.md) 拷到 `~/.cursor/skills/davflare/SKILL.md`。已上线的网盘可在「设置 → 集成 → **Agent 技能**」复制/下载同一份文案（会填入你的域名）。
 
-该卡片与 **接入 Claude / Cursor MCP** 不同：后者导出 `mcp.json` 接线；前者教 agent 接好后怎么用。说明见 [`agents/examples/davflare-skill/`](../agents/examples/davflare-skill/)。
+该卡片与 **AI 助手** 卡片不同：后者导出客户端配置来接线；前者教 agent 接好后怎么用。说明见 [`agents/examples/davflare-skill/`](../agents/examples/davflare-skill/)。
 
 ## 2 分钟把 Davflare 接到 AI 助手
 
-复用现有同源 `POST /mcp` 和 API Key，**不新增接口**。优先用设置页 → **接入 Claude / Cursor MCP**（复制或下载）。密钥只放环境变量，不要写进下载文件。
+使用同源 `POST /mcp` 和一枚访问令牌。优先用「设置 → 集成 → **AI 助手**」（复制或下载）。令牌只放环境变量，不要写进下载文件。
 
-1. 打开 `/settings`，保持 **API Key** 与 **MCP** 开启，创建一把密钥（只显示一次）。
-2. 在 **接入 Claude / Cursor MCP** 卡片上：
+1. 打开「设置 → 功能」，保持 **API Key** 与 **MCP** 开启。再到「设置 → **访问令牌**」点「新建令牌」→「AI 助手」，创建一枚令牌（只显示一次；可选只读或限定文件夹）。
+2. 在「设置 → 集成 → **AI 助手**」卡片上：
    - **Cursor：** 复制/下载 `mcp.json`，保存为 `~/.cursor/mcp.json` 或仓库内 `.cursor/mcp.json`。
+   - **Claude Code：** 复制 `claude mcp add-json` 命令，在终端里运行一次。
    - **Claude Desktop：** 复制/下载 `claude_desktop_config.json`，把 `davflare` 段合并进 Claude 配置（macOS `~/Library/Application Support/Claude/claude_desktop_config.json`，Windows `%APPDATA%\Claude\claude_desktop_config.json`）。Claude Desktop 只支持本地 stdio，因此导出用 [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) 桥接远程 `/mcp`。
-3. 把 `DAVFLARE_API_KEY` 设成你的密钥（启动客户端前 `export DAVFLARE_API_KEY=fd_…`）。Cursor 读取 `mcp.json` 里的 `${env:DAVFLARE_API_KEY}`；Claude Desktop / `mcp-remote` 在 header 参数里展开 `${DAVFLARE_API_KEY}`。
+3. 把 `DAVFLARE_API_KEY` 设成你的令牌（启动客户端前 `export DAVFLARE_API_KEY=fd_…`）。Cursor 读取 `mcp.json` 里的 `${env:DAVFLARE_API_KEY}`；Claude Desktop / `mcp-remote` 在 header 参数里展开 `${DAVFLARE_API_KEY}`。
 4. 完全退出并重新打开客户端。让它列出 Davflare 工具（`tools/list`），或打开 [`agents/examples/hello-site/`](../agents/examples/hello-site/)。
 
-静态样例：[`agents/examples/mcp-export/`](../agents/examples/mcp-export/)。浏览器试玩台 `/playground` 仍可用来先冒烟测一把密钥，再接到桌面客户端。
+静态样例：[`agents/examples/mcp-export/`](../agents/examples/mcp-export/)。浏览器试玩台 `/playground`（登录后直接用你的会话，也可以粘贴令牌）适合在接客户端之前先冒烟测一下令牌。
 
 ## 网页端
 
