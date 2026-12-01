@@ -10,7 +10,19 @@
 
 ## Screenshots
 
-The screenshots that used to be here showed the Pages-era interface and were removed. `scripts/screenshots.ts` captures the current UI (desktop and phone, light and dark) into `test-results/screens/`; see [docs/refactor/status.md](docs/refactor/status.md#environment-notes).
+| | |
+| --- | --- |
+| ![Files](docs/screenshots/files-light.webp) | ![A folder of photos, dark theme](docs/screenshots/files-dark.webp) |
+| ![Photos timeline](docs/screenshots/photos-light.webp) | ![Lightbox with filmstrip](docs/screenshots/lightbox-dark.webp) |
+| ![Share a file](docs/screenshots/share-light.webp) | ![Uploads with the transfers card](docs/screenshots/upload-light.webp) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-files-light.webp" alt="Files on a phone" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-photos-dark.webp" alt="Photos on a phone, dark theme" width="260">
+</p>
+
+Screenshots show a generated demo library. `scripts/screenshots.ts` captures the current UI (desktop and phone, light and dark) into `test-results/screens/`.
 
 ## Features
 

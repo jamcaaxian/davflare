@@ -10,7 +10,19 @@
 
 ## 截图
 
-原先放在这里的截图是 Pages 时代的旧界面，已移除。`scripts/screenshots.ts` 可以按当前界面截图（桌面和手机、浅色和深色），输出到 `test-results/screens/`，见 [docs/refactor/status.md](docs/refactor/status.md#environment-notes)。
+| | |
+| --- | --- |
+| ![文件](docs/screenshots/files-light.webp) | ![照片文件夹（深色）](docs/screenshots/files-dark.webp) |
+| ![照片时间线](docs/screenshots/photos-light.webp) | ![灯箱与底部缩略条](docs/screenshots/lightbox-dark.webp) |
+| ![分享文件](docs/screenshots/share-light.webp) | ![上传与传输卡片](docs/screenshots/upload-light.webp) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-files-light.webp" alt="手机上的文件页" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-photos-dark.webp" alt="手机上的照片页（深色）" width="260">
+</p>
+
+截图中的文件是生成的演示数据。`scripts/screenshots.ts` 可以按当前界面截图（桌面和手机、浅色和深色），输出到 `test-results/screens/`。
 
 ## 功能
 
