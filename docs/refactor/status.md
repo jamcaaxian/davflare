@@ -1,7 +1,6 @@
 # v2 refactor — status and resume guide
 
-Paused on 2026-11-24 (evening) at the user's request, after phase 5a; wait for their go-ahead before
-starting 5b. This file is the single place to pick the work up again; delete it when the refactor is
+Resumed 2026-12-01: upload progress fixes shipped (a17f9636); phase 5b next. This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
@@ -41,6 +40,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 4b | Sites UI (sites page, settings/delete, publish dialogs for all 8 kinds incl. staged dir/docs, zip deploy, file actions + ⌘K) | deployed 2026-11-24 (version c385c28c) |
 | perf | Server-side thumbnails (Images binding, `POST /api/thumbs/generate`), edge-cached thumbnail reads | deployed 2026-11-24 (version 4c75a891) |
 | 5a | Extension embed: `drive.js` loader + iframe app (`drive-frame.html`, `drive-app.js/css`), Basic auth from `chrome.storage`, blob media, login form | merged; web app deployed 2026-11-24 (version 33cf6a4a); extension built by `npm run build:extension` (not packaged) |
+| fix | Transfers: progress dock (desktop) / bar above the tab bar (phones), 60 s stall watchdog, concentric 28 px ring; wrangler 4.169.1 | deployed 2026-12-01 (version a17f9636) |
 | 5b | Polish, bundle splitting, docs, remove `legacy/`, CI | |
 
 ## Branches
@@ -48,7 +48,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | Branch | State |
 | --- | --- |
 | `main` | untouched since the fork (the old Pages project it deployed to is deleted). Never push to it during the refactor. |
-| `refactor/v2` | phases 1–5a + perf merged (HEAD 6327166 + docs). `tsc -b` clean, 808 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites), `npm run build:extension` OK. |
+| `refactor/v2` | phases 1–5a + perf + transfer fixes (HEAD f05e8b4 + docs). `tsc -b` clean, 812 tests, eslint 0 errors, `test:e2e` 232/232, litmus 104/104 (all five suites), `npm run build:extension` OK. |
 
 No open slice branches or worktrees. Phase 5b (polish, docs, legacy removal) runs on `refactor/v2`.
 The original per-slice briefs are in this file's previous version: `git show 787b8c4:docs/refactor/status.md`.
@@ -75,7 +75,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
 
 ## Known follow-ups
 
-- Formatting: `src/features/files/**` (49 files) and `src/features/media/**` are not Prettier-formatted; run `prettier --write` in the polish pass.
+- Formatting: `src/features/{files,media,transfers}/**`, `src/app/shell/**` and `src/index.css` are not Prettier-formatted; run `prettier --write` in the polish pass.
 - Settings: the phone section nav scrolls the active section into view on load, not after a resize.
 - MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
