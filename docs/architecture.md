@@ -25,8 +25,11 @@ against. When the code and this document disagree, fix one of them in the same c
 6. **One of each:** one storage layer, one auth layer, one error format, one path-normalisation rule,
    one multipart implementation, typed contracts in `shared/`. No copy-pasted helpers.
 
-The previous implementation lives in `legacy/` (read-only reference; deleted when the port is done).
-`legacy/functions/**` is the old backend, `legacy/src/**` the old UI and its tests.
+The previous implementation (Cloudflare Pages Functions + the old UI) was kept in `legacy/` during
+the port and removed once v2 shipped. Comments that cite `legacy/functions/…` or `legacy/src/…` refer
+to that code as of upstream commit `79d16fd` (in this repository's history): drop the `legacy/`
+prefix and read it with `git show 79d16fd:functions/api/shares.ts`, or on
+[fanchenggang/Davflare@79d16fd](https://github.com/fanchenggang/Davflare/tree/79d16fd).
 
 ## 1. Repository layout
 
@@ -55,7 +58,6 @@ src/                    React SPA
   lib/                  api client, i18n, formatting, utilities
   hooks/                shared hooks
 public/                 static files copied to the asset root (_headers, manifest, icons)
-legacy/                 old implementation, reference only
 cli/ extension/ picgo-plugin-davflare/ agents/ skills/ action.yml   unchanged clients
 ```
 
@@ -254,7 +256,7 @@ Cookies that must keep working: `fd_share_code` (Path `/share/{token}`).
 
 ### 3.6 HTTP surface
 
-All legacy endpoints keep their contract (`docs/API.md`, `legacy/functions/**`). Changes are additive:
+All legacy endpoints keep their contract (`docs/API.md`; the original code at `79d16fd:functions/**`). Changes are additive:
 every endpoint that accepted the owner's Basic credentials or an API key also accepts the owner's
 session; "API-key only" endpoints (`/api/list`, `/api/download`, `/api/mkdir`, `/api/rename`,
 `/api/copy`, `/api/delete`, `/api/stat`, `/api/backup`, `/api/upload`) now accept owner principals too.

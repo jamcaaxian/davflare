@@ -9,7 +9,7 @@ merged.
   upstream 79d16fd, no more upstream pulls); metadata stays in R2; most modern auth; Workers + Static
   Assets on the paid plan; Tailwind + shadcn/ui on Base UI with the Luma style (`base-luma`); zero
   migration (existing bucket + env vars work as-is). Branch, CI and merge decisions were delegated.
-- **Old implementation:** `legacy/` (reference only; delete at the end).
+- **Old implementation:** removed from the tree in phase 5b; read it at upstream `79d16fd` (`git show 79d16fd:functions/…`), see `docs/architecture.md`.
 
 ## Deployment (phased)
 

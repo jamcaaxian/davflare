@@ -1,7 +1,6 @@
 node_modules/
 coverage/
 dist/
-legacy/
 extension/
 cli/
 picgo-plugin-davflare/
