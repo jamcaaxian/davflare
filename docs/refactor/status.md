@@ -1,6 +1,7 @@
 # v2 refactor — status and resume guide
 
-Resumed 2026-12-01: upload progress fixes shipped (a17f9636); phase 5b next. This file is the single place to pick the work up again; delete it when the refactor is
+2026-12-01: phase 5b done (87c580fe); v2.0.0 is published to `main` of jamcaaxian/davflare and
+development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
@@ -41,7 +42,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | perf | Server-side thumbnails (Images binding, `POST /api/thumbs/generate`), edge-cached thumbnail reads | deployed 2026-11-24 (version 4c75a891) |
 | 5a | Extension embed: `drive.js` loader + iframe app (`drive-frame.html`, `drive-app.js/css`), Basic auth from `chrome.storage`, blob media, login form | merged; web app deployed 2026-11-24 (version 33cf6a4a); extension built by `npm run build:extension` (not packaged) |
 | fix | Transfers: progress dock (desktop) / bar above the tab bar (phones), 60 s stall watchdog, concentric 28 px ring; wrangler 4.169.1 | deployed 2026-12-01 (version a17f9636) |
-| 5b | Polish, bundle splitting, docs, remove `legacy/`, CI | |
+| 5b | Docs + README (semi-independent, screenshots), vendor chunks, Prettier pass + format check in CI, links to jamcaaxian/davflare, `legacy/` removed, photo-index fix for copies | deployed 2026-12-01 (version 87c580fe) |
 
 ## Branches
 
