@@ -78,6 +78,9 @@ The original per-slice briefs are in this file's previous version: `git show 787
    noreply address), merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
    (private, not a GitHub fork). README/docs present davflare as its own project with a
    "relationship to the original" section.
+5. After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
+   further work happens on `develop`; `main` is only the official release branch (merge develop →
+   main to release, deploy production from the release). GitHub's default branch stays `main`.
 
 ## Known follow-ups
 
