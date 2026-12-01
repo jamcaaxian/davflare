@@ -89,7 +89,9 @@ The original per-slice briefs are in this file's previous version: `git show 787
 - Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
 - Sites: republishing a nav page always warns "will overwrite" (the server reports nav sites as static); publish dialogs are covered by real flows and screenshots, not component tests.
 - Embed: videos and PDFs load as whole blobs (no Range streaming); `/playground`'s MCP client sends no Authorization in embed mode; `extension/README.md` still describes a single-file `drive.js`; headless Playwright clicks did not reach the drive iframe inside `bookmarks.html` (flows were tested on `drive-frame.html` directly) — check in real Chrome; `drive-app.js` is 5.1 MB (heic-to and other lazy deps inlined).
-- Bundle splitting (heic-to 3.2 MB is already lazy; main chunk still large).
+- Shares page asks `/api/stat` once per share (N requests; ~1 s each from mainland China) — return target facts with `GET /api/shares` instead.
+- A client that disconnects mid-upload makes `Storage.putFile` throw "Network connection lost", logged as an unhandled 500 — treat as a client abort.
+- Bundle: libraries are in long-lived vendor chunks (5b); next candidates are motion's `LazyMotion` (~90 kB of the 155 kB motion chunk) and lazy-loading the ⌘K palette.
 
 ## Speed (measured 2026-11-24)
 
