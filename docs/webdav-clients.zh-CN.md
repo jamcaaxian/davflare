@@ -24,20 +24,7 @@
 | **Cx File Explorer** / **BD File Manager** | 安卓 | 待验证 | [webdav.zh-CN.md](webdav.zh-CN.md) 里作示例提到；无真机 |
 | **WinSCP** / **Mountain Duck** / **macOS Finder** | 桌面 | 待验证 | 无 GUI |
 
-## CI 里的 litmus
-
-```bash
-# 本地（需 litmus + Node + wrangler）
-npm run test:litmus
-# 复用已有 build/
-SKIP_BUILD=1 npm run test:litmus
-```
-
-CI：现有 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 的 **E2E** job 在 `api-e2e.sh` 之后跑 litmus（`TESTS="basic copymove props"`；自动 `apt install litmus`）。本地：`npm run test:litmus` 或 `npm run test:e2e`。
-
-README 徽章跟 CI 工作流（标签 **WebDAV litmus**）。
-
-### litmus
+## litmus
 
 ```bash
 # 本地（装了 `litmus` 就直接用，否则走 Docker）
