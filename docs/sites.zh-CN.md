@@ -23,7 +23,7 @@ sites/blog/index.html
 sites/blog/style.css
 ```
 
-然后打开 `https://sites.<你的域>/blog/`（或 `/blog/style.css`）。没有文件就是 404。目录 URL 找 `index.html`。不为每个站再建一个 Pages 项目；从 CI 发布请用下方 [GitHub Action](#github-actiondeploy-to-davflare-site)。
+然后打开 `https://sites.<你的域>/blog/`（或 `/blog/style.css`）。没有文件就是 404。目录 URL 找 `index.html`。每个站不需要单独部署；从 CI 发布请用下方 [GitHub Action](#github-actiondeploy-to-davflare-site)。
 
 ## GitHub Action（Deploy to Davflare Site）
 
