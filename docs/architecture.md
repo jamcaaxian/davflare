@@ -266,7 +266,8 @@ New endpoints (DTOs in `shared/api/*`):
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | sessions |
 | `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `DELETE /api/auth/sessions` | list/revoke sessions (all but current) |
 | `POST /api/auth/passkeys/{register,login}/{options,verify}`, `GET/DELETE /api/auth/passkeys[/:id]` | passkeys |
-| `GET/PUT /api/thumbs/:etag/:size` | v2 thumbnails (owner/token read; owner write) |
+| `GET/PUT /api/thumbs/:etag/:size` | v2 thumbnails (owner/token read; owner or writable token write) |
+| `POST /api/thumbs/generate` | build both v2 sizes on the server with the Images binding; errors (404/409/413/415/422/503) mean "generate in the browser" |
 | `GET /api/photos?prefix=&cursor=&limit=` | media across the drive (or a subtree) merged with the photo index |
 | `POST /api/photos/meta` | merge `{ dir, entries }` into the photo index |
 | `GET /api/usage` | `{ objects, bytes, updatedAt }` |
@@ -388,9 +389,9 @@ imports go through the other feature's `index.ts`. `src/app` may import anything
 | `/shares` · `/requests` · `/images` | shared links · file requests · image host | shares |
 | `/sites` | published sites | sites |
 | `/trash` | trash | trash |
-| `/settings/{-$section}` | `appearance` (default) · `features` · `access` · `sessions` · `webdav` · `integrations` | settings |
+| `/settings/{-$section}` | `appearance` (default) · `features` · `access` · `sessions` · `webdav` · `integrations` · `about` | settings |
 | `/setup` | post-deploy checklist | settings |
-| `/playground` | MCP playground | sites |
+| `/playground` | MCP playground | playground |
 | `/login` | sign in (`?redirect=`) | auth |
 
 Everything except `/login` sits under the pathless `_app` route, whose `beforeLoad` ensures
@@ -453,11 +454,11 @@ natively from `fileUrl(key)` (`/webdav/` + encoded segments), `downloadUrl(key)`
 `thumbUrl(etag, size)` and `legacyThumbUrl(digest)` (`@/lib/paths`). **Embed mode**
 (`configureApi({ mode: "embed", baseUrl, headers })`, for the extension drive view) sends an
 explicit `Authorization` header with `credentials: "omit"`; media must then be fetched as blobs and
-the router should be created with hash history (`createAppRouter({ queryClient, history })`).
+the router should be created with an in-memory history (`createAppRouter({ queryClient, history: createMemoryHistory(…) })`, as `src/embed/EmbedApp.tsx` does), so the extension page's URL never changes.
 
 ### 4.7 Media pipeline
 
-- Grid thumbnails: `/api/thumbs/{etag}/grid`; on 404 the client generates it in a Web Worker
+- Grid thumbnails: `/api/thumbs/{etag}/grid`; on 404 the client first asks the server (`POST /api/thumbs/generate`, Images binding) and, when that fails or is unavailable, generates it in a Web Worker
   (`createImageBitmap` + `OffscreenCanvas` → WebP, aspect preserved; HEIC via lazy `heic-to`; video
   poster via `<video>` frame) and `PUT`s it back so every device benefits. v1 144 px thumbnails act
   as blurred placeholders while the v2 thumbnail loads. EXIF (`exifr`, header bytes via Range)
