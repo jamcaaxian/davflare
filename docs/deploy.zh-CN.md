@@ -4,81 +4,143 @@
 
 ← [README](../README.zh-CN.md)
 
-## 本项目是 Cloudflare Pages
+Davflare v2 是**一个带 Static Assets 的 Cloudflare Worker**：同一个 Worker 提供网页端、`/api`、`/webdav`、`/mcp`、`/share`、`/collect`，以及站点 / 图床域名。元数据都在你的 R2 存储桶里，不需要再准备别的资源。
 
-Davflare 以 **Cloudflare Pages** 方式部署（静态 UI 在 `build/`，后端在 `functions/`，即 Pages Functions）。
+## 前提
 
-仓库内依据：
+- Cloudflare 账号开通 Workers **付费**套餐（代码按付费额度设计：单次请求 30 秒 CPU、1 万次子请求），并开通 R2。
+- Node.js 22.12+，以及本仓库（`git clone https://github.com/jamcaaxian/davflare.git`）。
+- 先 `npx wrangler login`（CI 里用 `CLOUDFLARE_API_TOKEN`）。
 
-- `wrangler.toml` 有 `pages_build_output_dir = "build"`
-- **没有** Worker `main` 入口——不要为了迁就 Workers 工具而伪造一个
-- 正确 CLI：`npx wrangler pages deploy build`
-- **错误** CLI：`npx wrangler deploy`（Workers）→ «Missing entry-point / entry point not configured»
-- **错误** 按钮：[Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/?url=https://github.com/fanchenggang/Davflare) —— 同样会踩坑
+## 从零部署
 
-你需要一个已绑定支付方式、并已开通 R2 的 [Cloudflare](https://dash.cloudflare.com/) 账号（至少创建一个 bucket）。
+1. 安装依赖并创建存储桶（已有存储桶就跳过第二条）：
 
-## 用 Cloudflare 控制台部署（推荐）
+   ```bash
+   npm ci
+   npx wrangler r2 bucket create <你的存储桶>
+   ```
 
-Cloudflare **没有**与 Workers「一键 Deploy」对等的官方 Pages 按钮。请走控制台：
+2. 编辑 `wrangler.jsonc`：
+   - `r2_buckets[0].bucket_name`：你的存储桶（绑定名保持 `BUCKET`）。
+   - `routes`：把示例自定义域名换成你的；不想用自定义域名就删掉整个 `routes`，只用 `<name>.<账号>.workers.dev`。不想要 `workers.dev` 地址就把 `workers_dev` 设成 `false`。
+   - `name`：Worker 名称（默认 `davflare`）。
 
-1. 打开 [Workers & Pages → Create](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create)
-2. 选择 **Pages** → **Connect to Git** → 选 `fanchenggang/Davflare`（或你的 fork）
-3. 构建设置：
-   - 框架预设：**None**（React/Vite，不是 Docusaurus）
-   - 构建命令：`npm run build`
-   - 输出目录：`build`
-4. 先部署，再配置绑定 / 环境变量（下一节），并**重新部署**使配置生效
+3. 用 secret 设置主账号（不要写进 `wrangler.jsonc`）：
 
-官方说明：[Pages Git 集成](https://developers.cloudflare.com/pages/get-started/git-integration/)。
+   ```bash
+   npx wrangler secret put WEBDAV_USERNAME
+   npx wrangler secret put WEBDAV_PASSWORD
+   ```
 
-## 首次部署之后
+   它们既是网页登录，也是 WebDAV 的 Basic 凭据。请用足够长的随机密码，低于 12 位 `/setup` 会提醒。
 
-1. 将 R2 bucket 绑定到 `BUCKET` 变量
-2. 设置 `WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`
-3. 可选：`WEBDAV_PUBLIC_READ=1` 开启公开读取；`TRASH_RETENTION_DAYS`（默认 `30`，`-1` 关闭清理）
-4. 可选静态站点：把 `sites.<你的域>` 绑到同一个 Pages 项目，并设置 `SITES_HOST=sites.<你的域>`
-5. 重新部署，使绑定和环境变量生效
-6. 可选：给网盘界面绑自定义域名
+4. 部署：
 
-## Wrangler CLI（Pages）
+   ```bash
+   npm run deploy      # 即 npm run build && wrangler deploy
+   ```
 
-`wrangler.toml` 将 R2 绑定为 `BUCKET`（默认 bucket 名为 `webdav`）。如有需要，把 `bucket_name` 改成你的 bucket。
+   `wrangler deploy` 会按 `routes` 创建自定义域名（域名所在 zone 必须在同一 Cloudflare 账号下），并创建每日定时任务。
+
+5. 打开地址并登录，再访问 `/setup`（设置 → 存储与关于 → 运行检查 也能进），把红色项修好。
+
+也可以用 Cloudflare 的 Git 集成（Workers Builds）：构建命令 `npm run build`，部署命令 `npx wrangler deploy`，secret 和变量在控制台里设置。
+
+## `wrangler.jsonc` 里配了什么
+
+| 配置 | 作用 |
+| --- | --- |
+| `assets`（`ASSETS`、`run_worker_first`、单页应用回退） | 网页端。Worker 先看到所有请求，再按域名和路径分发。 |
+| `r2_buckets` → `BUCKET` | 网盘存储桶。 |
+| `ratelimits` → `AUTH_LIMITER`（每分钟 10 次）、`PUBLIC_LIMITER`（每分钟 120 次） | 按客户端 IP 的边缘限流：登录和通行密钥尝试、分享提取码猜测、文件收集上传、站点密码。不需要在控制台另外配置。 |
+| `images` → `IMAGES` | 服务器端缩略图（见下）。 |
+| `triggers.crons`（`23 3 * * *`，UTC） | 每日维护：回收站保留期、过期会话、未完成的分片上传、收集暂存、孤立缩略图。 |
+| `keep_vars: true` | 在控制台里设的变量部署后不会丢。 |
+| `vars.WEBDAV_PUBLIC_READ` | 已在此文件里声明（`"0"`），要改请改这里，不要在控制台改。 |
+
+## 变量与 secret
+
+| 名称 | 类型 | 默认 | 含义 |
+| --- | --- | --- | --- |
+| `WEBDAV_USERNAME`、`WEBDAV_PASSWORD` | secret | 无（必填） | 主账号。任一为空则无法登录、也无法用主账号 Basic 鉴权（默认拒绝）。改密码：`wrangler secret put WEBDAV_PASSWORD`，再到「设置 → 登录与安全」让其他设备退出登录。 |
+| `SITES_HOST` | 变量 | 未设置 | 提供已发布站点和图床的主机名（不带 `https://`）。必须与网盘域名不同，并且也要作为自定义域名绑到这个 Worker。 |
+| `TRASH_RETENTION_DAYS` | 变量 | `30` | 回收站保留天数。负数表示永不清理，`0` 表示下一轮就清理。 |
+| `WEBDAV_PUBLIC_READ` | 变量 | `0` | `1` 时允许匿名对 `/webdav` 做 `GET`、`HEAD`、`PROPFIND`、`OPTIONS`。 |
+
+`SITES_HOST` 和 `TRASH_RETENTION_DAYS` 可以在控制台设置（Workers & Pages → 你的 Worker → 设置 → 变量和机密），也可以写进 `wrangler.jsonc` 的 `vars`。`SITES_HOST` 为空时静态托管保持关闭，见 [sites.zh-CN.md](./sites.zh-CN.md)。
+
+## 服务器端缩略图（Images 绑定）
+
+`images.binding = "IMAGES"` 让 Worker 自己生成照片缩略图（`POST /api/thumbs/generate`），浏览器不必为了画网格下载原图。Cloudflare Images 每月免费提供 5,000 次独立转换。额度用完、没有这个绑定、或文件不是 Images 能读的位图（视频、RAW、SVG、AVIF）时，请求会失败，由浏览器自己生成并上传缩略图，不会产生费用。想关掉服务器这条路，删掉 `images` 配置块即可。
+
+## 从 Pages 版迁移
+
+存储桶里的数据完全不用动：v2 读写同样的 key、令牌记录、分享、收集链接、站点和缩略图。要切的只是计算这一侧。
+
+1. 拉取 v2，把 `wrangler.jsonc` 指向 Pages 项目用的**同一个存储桶**（`bucket_name`；存储桶不能改名）。旧的 `wrangler.toml` 用的是 `pages_build_output_dir`，默认桶名 `webdav`；实际是哪个桶，以 Pages 项目里 `BUCKET` 绑定的为准。
+2. 用**同样的值**把账号重新设成 Worker 的 secret：`wrangler secret put WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`。Pages 的环境变量不会带到 Workers；`SITES_HOST`、`TRASH_RETENTION_DAYS`、`WEBDAV_PUBLIC_READ` 也照此重设。
+3. 运行 `npm run deploy`，先用 `workers.dev` 地址（如果开着）验证。已有的 API 密钥继续可用，会被当作 `api` + `mcp` 令牌。
+4. 迁域名。一个主机名同一时间只能挂在一个项目上：先在 Pages 项目里移除网盘的自定义域名，再让它出现在 `routes` 里部署（或在 Worker 的 设置 → 域和路由 里添加）。`SITES_HOST`、以及你在「站点」里给各个站点设的自定义主机名，也都这样重新挂到 Worker 上（v2 同样由 Worker 提供服务）。
+5. 用 `/setup` 验证，满意后再删除 Pages 项目。
+
+迁移后有变化的地方：
+
+- 页面地址改成路径（`/files/…`、`/settings/access`）。旧的 `#/…` 和 `?p=` 链接会自动改写。
+- 网页端用 HttpOnly 会话 Cookie 登录，浏览器里存的旧密码不再使用，需要重新登录。通行密钥是可选的（设置 → 登录与安全），并且绑定主机名，换域名后要重新注册。
+- 原来用主账号 Basic 凭据的脚本照常可用。脚本和每台 WebDAV 设备建议改用访问令牌（设置 → 访问令牌）。
+- 回收站除了打开时清理，还有每日定时任务清理（Pages 没有定时触发）。
+
+## 本地开发
 
 ```bash
-npm run build
-npx wrangler pages deploy build
+npm run dev          # Vite 开发服务器，Worker 跑在 workerd 里，R2 为本地模拟（.wrangler/state）
+npm run preview      # 本地运行生产构建
+npm test             # 单元与集成测试
+npm run test:e2e     # 对本地 Worker 跑 API 契约套件（装了 litmus 则一并跑 WebDAV litmus）
 ```
 
-**不要**对本仓库执行 `npx wrangler deploy`——那是 Workers 路径，会报没有配置 entry point。
-
-本地预览（Pages + Functions）：
-
-```bash
-npm run build
-npx wrangler pages dev build
-```
+新建 `.dev.vars`（已被 gitignore）写入 `WEBDAV_USERNAME=…` 和 `WEBDAV_PASSWORD=…`（可选 `SITES_HOST`）。删除 `.wrangler/state` 可重置本地数据。
 
 ## 功能开关
 
-拥有者在设置页（`#/settings`，账号菜单）开关五项能力。配置存在 R2 的 `_$flaredrive$/config.json`，部署后仍保留，**不要**写进 `wrangler.toml`。默认全部**开启**。
+拥有者在「设置 → 功能」里开关五项能力，配置存在 R2 的 `_$flaredrive$/config.json`（部署后保留，不在 `wrangler.jsonc` 里）。默认全部**开启**。
 
 | 开关 | 关闭后 |
 | --- | --- |
-| WebDAV | 隐藏 WebDAV 按钮/面板。客户端无法挂载 `/webdav`（404）。网页端文件管理仍走会话接口。 |
-| MCP | `POST /mcp` → 404；隐藏 API 面板里的 MCP 说明。 |
-| API Key | 隐藏密钥管理。Bearer / `X-Api-Key` 开放接口返回 401。网页会话接口不受影响。**MCP 也会 404/不可用**（因为它用 API Key 鉴权）。 |
-| 静态站点 | 隐藏 `#/sites`。`SITES_HOST` 上的 slug 站点 404。不会删除 `sites/` 下的对象。 |
-| 图床 | 隐藏图床界面。`SITES_HOST` 上的 `/i/*` 404。不会删除已存图片。 |
+| WebDAV | `/webdav` 对已登录的网页端之外的所有请求返回 404，外部客户端无法挂载。 |
+| MCP | `POST /mcp` 返回 404（拥有者和试玩台也一样）。 |
+| API Key | 所有访问令牌都会被拒绝（401），包括设备 WebDAV 密码和 MCP 令牌；网页端和主账号 Basic 凭据照常可用。**MCP 也会变成 404。** |
+| 静态站点 | 隐藏站点页，`SITES_HOST` 上的 slug 站点返回 404，拒绝发布。不会删除 `sites/` 下的对象。 |
+| 图床 | 隐藏图床界面，`SITES_HOST` 上的 `/i/*` 返回 404。不会删除已存图片。 |
 
-`SITES_HOST` 为空时，基础设施层仍不对外提供站点/图床。绑定主机后，站点与图床开关是额外的产品开关。
+站点和图床还需要 `SITES_HOST`。关闭开关不会删除任何已存文件。
 
-在界面里切换：
+## 部署后检查（`/setup`）
 
-1. 从账号菜单打开 `#/settings`。
-2. 切换任意开关。关闭开关不会删除已有文件。
-3. MCP 依赖 API Key：Key 关闭时，即使 MCP 打开，`/mcp` 也是 404。站点和图床的公开地址还需要 `SITES_HOST`。
+`/setup`（仅拥有者；对应 `GET /api/setup`）在 Worker 内部跑下面这些探测，每个失败项都带修复提示：
 
-部署完成后可打开 `#/setup`（设置页也有入口）做会话级检查清单：R2 读写、WebDAV PROPFIND、五个功能开关、`SITES_HOST`、以及 MCP `tools/list`（尚未创建 API 密钥时跳过，不会自动造密钥）。适用项全部通过后，页面提供一键复制 Cursor `mcp.json`（`url` + `Bearer <apiKey>` 占位符）。
+| 检查项 | 绿色表示 | 常见修复 |
+| --- | --- | --- |
+| R2 | 探测对象写入、读回、删除都正常 | `BUCKET` 绑定或桶名不对 |
+| WebDAV | 通过 Worker 的 `PROPFIND` 返回 207 | WebDAV 开关关闭（显示为跳过） |
+| 功能开关 | 列出被关闭的开关 | |
+| `SITES_HOST` | 已设置、是合法主机名、且不同于网盘域名 | 未设置为警告；与网盘域名相同为红色 |
+| MCP | 用短期探测令牌调用 `tools/list` 成功 | MCP 或 API Key 开关关闭 |
+| 登录凭据 | 已设置 `WEBDAV_USERNAME` / `WEBDAV_PASSWORD` | 低于 12 位为警告 |
+| HTTPS | 通过 HTTPS 访问 | 非本机的明文 HTTP 为红色 |
+| 静态资源 | 网页端由 Worker 提供 | 运行 `npm run build` 后重新部署 |
 
-另见 [webdav.zh-CN.md](./webdav.zh-CN.md)、[sites.zh-CN.md](./sites.zh-CN.md)、[API.zh-CN.md](./API.zh-CN.md)。
+所有适用项都为绿色时，页面会给出一段带 `<apiKey>` 占位符的 Cursor `mcp.json`。
+
+## 常见问题
+
+- **登录返回 403 `not_configured`**：两个 secret 没设置。设置后重新部署。
+- **`wrangler deploy` 报自定义域名错误**：该主机名还挂在旧的 Pages 项目或别的 Worker 上，或者它的 zone 不在这个账号下。
+- **能登录但 WebDAV 返回 401 或 404**：用户名或密码不对、WebDAV 开关关了，或者令牌没有 `webdav` scope。
+- **上传在 100 MB 处失败**：大多数套餐下 Cloudflare 限制单次请求体 100 MB。网页端从 50 MB 起自动改用分片上传；WebDAV 的 PUT 达到 100 MB 会返回 413，大文件请用网页端或 `davflare-cli`。
+- **缩略图出得很慢**：Images 免费额度用完了，由浏览器在生成（见上文）。
+- **站点或 `/i/…` 链接 404**：没设 `SITES_HOST`、站点或图床开关关了，或者这个主机名没绑定到 Worker。
+- **大陆无法访问 `*.workers.dev`**：请使用自定义域名。实测的线路和速度说明见 [refactor/status.md](refactor/status.md#speed-measured-2026-11-24)；访问你域名下的 `/cdn-cgi/trace` 可以看到由哪个机房提供服务。
+
+另见 [webdav.zh-CN.md](./webdav.zh-CN.md)、[sites.zh-CN.md](./sites.zh-CN.md)、[API.zh-CN.md](./API.zh-CN.md)、[architecture.md](./architecture.md)。

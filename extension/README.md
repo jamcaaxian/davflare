@@ -6,17 +6,35 @@
 
 A Chrome Manifest V3 helper with two toolbar modes — open **your** Davflare drive, or a full bookmark library backed by your instance’s WebDAV. It is not on the Chrome Web Store.
 
-- **Settings live in the main page** — there is no standalone options page. The first launch of the extension page opens the settings view directly: paste your instance URL (Pages / custom domain, starts empty — no built-in site), bookmark directory, and WebDAV credentials; after saving and granting access you land in the drive/bookmarks view (HamHome-style: configure first, then use). The sidebar "Settings" view is always available for changes.
-- **Toolbar modes:** both click-actions open the extension's own page — *drive* (default) **mounts the same React components as the web UI** to render the file manager natively (no iframe involved, so the instance's `X-Frame-Options: DENY` no longer matters), *bookmarks* opens the bookmark library view. Pick the default in Settings; right-click the toolbar icon to switch anytime. With no instance configured, a toolbar click opens the settings view directly. The first visit to the drive view asks for host permission on the instance origin (the `/api/*` endpoints send no CORS headers, so search/trash/etc. need the grant; `/webdav` is CORS-open already); an "Open in new tab" button stays as a fallback.
+- **Settings live in the main page** — there is no standalone options page. The first launch of the extension page opens the settings view directly: paste your instance URL (your Worker or custom domain, starts empty — no built-in site), bookmark directory, and WebDAV credentials; after saving and granting access you land in the drive/bookmarks view (HamHome-style: configure first, then use). The sidebar "Settings" view is always available for changes.
+- **Toolbar modes:** both click-actions open the extension's own page: *drive* (default) shows your drive, *bookmarks* opens the bookmark library. Pick the default in Settings; right-click the toolbar icon to switch anytime. With no instance configured, a toolbar click opens the settings view directly. Buttons above the drive view reload it or open the instance in a normal tab.
+- **Drive view:** the same React app as the web UI (files, photos timeline, lightbox, shares, sites, trash, settings), built for the extension and shown in an **iframe on the extension's own origin** (`drive/drive-frame.html`). The iframe keeps the app's global styles away from the bookmark page, and because the frame page belongs to the extension, the instance's `X-Frame-Options: DENY` does not apply. It signs in with the **owner's** `WEBDAV_USERNAME` / `WEBDAV_PASSWORD` stored in `chrome.storage.local` (HTTP Basic, no cookie session; passkeys and access tokens are not used here). If none are saved, or the instance rejects them, the view shows a sign-in form that saves them for the rest of the extension. The first visit asks for host permission on the instance origin (a button; the `/api/*` endpoints send no CORS headers, so the grant is required). Images load as blobs; videos and PDFs are fetched whole before playing. Navigation stays inside the view (the extension page's URL does not change).
 - **Save this page** appears in the page context menu — it merges the current tab’s title + URL into your WebDAV bookmark file. A **Save link** item does the same for any link (title = the link text, read from the right-clicked frame via `activeTab` + `scripting` — no extra host permission; falls back to the selection, then the URL), and `Alt+Shift+S` opens the save popup from any page (both shortcuts configurable at chrome://extensions/shortcuts).
 - WebDAV credentials (same values as your deployment’s `WEBDAV_USERNAME` / `WEBDAV_PASSWORD`) are stored **only** in `chrome.storage.local`; they never sync to a Google account. Saving an instance URL asks for per-site host permission (optional permissions — nothing is pre-granted).
 - **Does not change Chrome's new tab.** An older release shipped a second zip with a new-tab override; because Chrome's `chrome_url_overrides` can only be declared statically in the manifest (it takes over permanently once loaded, with no runtime toggle), that variant has been removed — a single package ships now.
 
-One zip on the GitHub Release: `davflare-extension.zip` (toolbar + in-shell settings + bookmark library + drive view).
+One package: `davflare-extension.zip` (toolbar + in-shell settings + bookmark library + drive view), built with `scripts/package-extension.sh` (below).
 
-**Load unpacked:** Chrome → `chrome://extensions` → Developer mode → Load unpacked → select the `extension/` folder in this repo. Note: the drive view is a vite build product — run `npm ci && npm run build:extension` once before loading the source folder (without it, bookmarks and everything else work while the drive view shows a build hint; the release zip already contains the bundle).
+## Build and install
 
-**Release zip:** download from [GitHub Releases](https://github.com/fanchenggang/Davflare/releases), unzip, then load unpacked. A tag (`v*` / `extension-*`) or **Actions → Release extension** attaches the zip.
+The drive view is a build product and is not committed (`extension/drive/` is git-ignored). Everything else in the extension runs from source.
+
+```bash
+npm ci
+npm run build:extension      # two Vite builds into extension/drive/
+```
+
+This writes `drive.js` (a small loader the extension page includes), `drive-frame.html` (the page inside the iframe), `drive-app.js` and `drive-app.css` (the app, one file each; the script is about 5 MB because the lazy dependencies are inlined), plus any font files the stylesheet references under `drive/assets/`. Without a build, bookmarks and everything else still work, and the drive view shows a build hint.
+
+**Load unpacked:** build as above, then Chrome → `chrome://extensions` → Developer mode → Load unpacked → select the `extension/` folder of this repository.
+
+**Package a zip:**
+
+```bash
+bash scripts/package-extension.sh [output-dir]     # writes davflare-extension.zip
+```
+
+The script runs `npm run build:extension` (it needs `node_modules`, so run `npm ci` first), checks that `drive/drive.js` exists and that `manifest.json` has no `chrome_url_overrides` or `options_ui`, then zips the whole `extension/` folder, drive build included. It is unchanged from the earlier layout and still applies. Unzip the result and load it unpacked. This repository has no workflow that publishes extension releases; attach the zip to a GitHub release yourself.
 
 ## Library screenshots (round 3 redesign)
 
