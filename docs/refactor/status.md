@@ -78,7 +78,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
    `63292209+jamcaaxian@users.noreply.github.com` (backup ref first; the repo now commits with the
    noreply address; commits already on upstream are excluded with `^upstream/main`, so the history
    still meets upstream at 79d16fd — GitHub-signed commits would otherwise get new hashes), update `.git-blame-ignore-revs` to the rewritten hash of the Prettier commit, merge into `main`, push `main` and a `v2.0.0` tag to `jamcaaxian/davflare`
-   (private, not a GitHub fork). README/docs present davflare as its own project with a
+   (not a GitHub fork; public since 2026-12-01). README/docs present davflare as its own project with a
    "relationship to the original" section.
 5. Done 2026-12-01 (`develop` pushed). After that release (user, 2026-12-01): create `develop` from the released `main` and push it; all
    further work happens on `develop`; `main` is only the official release branch (merge develop →
