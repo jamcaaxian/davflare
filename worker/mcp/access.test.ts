@@ -243,6 +243,20 @@ describe("rooted tokens", () => {
     expect(
       trash.json.map((item: { originalKey: string }) => item.originalKey)
     ).toEqual(["team/a.txt"])
+    const ownerList = (await (
+      await call("/api/trash", { headers: { Authorization: ownerBasic() } })
+    ).json()) as Array<{ trashKey: string; originalKey: string }>
+    const secret = ownerList.find(
+      (item) => item.originalKey === "other/secret.txt"
+    )!
+    const [hidden, missing] = (
+      await mcpTool(
+        "trash_restore",
+        { trashKeys: [secret.trashKey, "1-gone"] },
+        { key }
+      )
+    ).json as Array<{ status: string; message: string }>
+    expect(hidden).toMatchObject({ status: "error", message: missing!.message })
     await mcpTool("trash_empty", {}, { key })
     const ownerTrash = await call("/api/trash", {
       headers: { Authorization: ownerBasic() },

@@ -6,14 +6,23 @@
  * Tools call worker/services/* directly with the caller's principal (see ./context.ts for how a
  * token's `readOnly` and `root` apply); nothing goes through the HTTP routes.
  */
-import { JSON_RPC_ERRORS, type JsonRpcResponse } from "@shared/api/mcp"
+import {
+  JSON_RPC_ERRORS,
+  MCP_PROTOCOL_VERSIONS,
+  type JsonRpcResponse,
+} from "@shared/api/mcp"
 import { requireScope, type Principal } from "../core/auth"
 import { requestHost } from "../core/hosts"
 import { apiErrorResponse, HttpError, json } from "../core/http"
 import { createRouter } from "../hono"
 import { runInBackground } from "../middleware"
 import type { ToolContext } from "./context"
-import { handleRpcPayload, parseErrorReply, rpcError } from "./rpc"
+import {
+  acceptsProtocolHeader,
+  handleRpcPayload,
+  parseErrorReply,
+  rpcError,
+} from "./rpc"
 import { runTool } from "./tools"
 
 /** A 25 MB upload is ~33.4 MB of base64 inside the JSON-RPC envelope. */
@@ -139,6 +148,18 @@ mcpRoutes.all("*", async (c) => {
     throw error
   }
   if (!payload.ok) return rpcResponse(parseErrorReply())
+  const protocolHeader = request.headers.get("MCP-Protocol-Version")
+  if (!acceptsProtocolHeader(protocolHeader, payload.value)) {
+    return rpcResponse(
+      rpcError(
+        null,
+        JSON_RPC_ERRORS.invalidRequest,
+        "Unsupported MCP-Protocol-Version",
+        { requested: protocolHeader, supported: MCP_PROTOCOL_VERSIONS }
+      ),
+      400
+    )
+  }
 
   const ctx: ToolContext = {
     env: c.env,
@@ -150,7 +171,8 @@ mcpRoutes.all("*", async (c) => {
   }
   const reply = await handleRpcPayload(payload.value, {
     callTool: (name, args) => runTool(ctx, name, args),
-    protocolHeader: request.headers.get("MCP-Protocol-Version"),
+    protocolHeader,
+    readOnly: principal.kind === "token" && principal.readOnly,
   })
   if (reply === null) return new Response(null, { status: 202, headers: CORS })
   return rpcResponse(reply)

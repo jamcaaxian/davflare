@@ -27,6 +27,8 @@ export interface RpcOptions {
   callTool: (name: string, args: ToolArgs) => Promise<ToolOutput>
   /** Value of the `MCP-Protocol-Version` request header, if any. */
   protocolHeader?: string | null
+  /** A read-only token: `tools/list` leaves out the tools that write (they would only refuse). */
+  readOnly?: boolean
 }
 
 /** `null` when nothing needs an answer (only notifications / responses): HTTP 202. */
@@ -77,6 +79,21 @@ export function negotiateProtocolVersion(
   return (MCP_PROTOCOL_VERSIONS as readonly unknown[]).includes(requested)
     ? (requested as McpProtocolVersion)
     : MCP_LATEST_PROTOCOL_VERSION
+}
+
+/**
+ * The `MCP-Protocol-Version` header names a version this server speaks (or is absent: clients before
+ * 2025-06-18 send none). `initialize` is exempt: the version is negotiated there, so a client may
+ * still announce a newer one it prefers.
+ */
+export function acceptsProtocolHeader(
+  header: string | null | undefined,
+  payload: unknown
+): boolean {
+  if (header === null || header === undefined) return true
+  if ((MCP_PROTOCOL_VERSIONS as readonly string[]).includes(header.trim()))
+    return true
+  return isPlainObject(payload) && payload.method === "initialize"
 }
 
 /** Clients on 2025-06-18+ send that version in every request header; older ones send none. */
@@ -161,7 +178,11 @@ export async function handleMessage(
     case "ping":
       return rpcResult(id, {})
     case "tools/list":
-      return rpcResult(id, { tools: MCP_TOOLS })
+      return rpcResult(id, {
+        tools: options.readOnly
+          ? MCP_TOOLS.filter((tool) => tool.annotations.readOnlyHint)
+          : MCP_TOOLS,
+      })
     case "tools/call": {
       const call = parseToolCall(message.params)
       if ("error" in call)
