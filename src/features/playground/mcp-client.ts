@@ -16,7 +16,7 @@ import type {
 } from "@shared/api"
 import { MCP_LATEST_PROTOCOL_VERSION } from "@shared/api"
 
-import { apiUrl, sessionEvents } from "@/lib/api"
+import { apiUrl, getApiConfig, sessionEvents } from "@/lib/api"
 import { appOrigin } from "@/lib/paths"
 
 export type McpAuth = { kind: "session" } | { kind: "token"; token: string }
@@ -86,11 +86,16 @@ function errorMessage(text: string, body: unknown, status: number): string {
   return text.trim() || `HTTP ${status}`
 }
 
+/**
+ * "session" is the signed-in owner: the cookie in the web app, and in the extension's embed (no
+ * cookie there) the drive's own Authorization header. A token always sends itself.
+ */
 export function mcpHeaders(
   auth: McpAuth,
   protocolVersion?: string
 ): Record<string, string> {
   const headers: Record<string, string> = {
+    ...(auth.kind === "session" ? getApiConfig().headers() : {}),
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
   }
@@ -98,6 +103,12 @@ export function mcpHeaders(
   if (auth.kind === "token")
     headers.Authorization = `Bearer ${auth.token.trim()}`
   return headers
+}
+
+function mcpCredentials(auth: McpAuth): RequestCredentials {
+  return auth.kind === "session" && getApiConfig().mode === "web"
+    ? "same-origin"
+    : "omit"
 }
 
 /** One POST /mcp. Non-2xx answers throw McpHttpError; JSON-RPC errors are returned in `body`. */
@@ -113,7 +124,7 @@ export async function mcpExchange(
       method: "POST",
       headers: mcpHeaders(auth, options.protocolVersion),
       body: JSON.stringify(request),
-      credentials: auth.kind === "session" ? "same-origin" : "omit",
+      credentials: mcpCredentials(auth),
       signal: options.signal,
     })
   } catch (error) {
