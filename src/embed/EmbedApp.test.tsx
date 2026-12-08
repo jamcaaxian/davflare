@@ -103,6 +103,37 @@ describe("embedded drive sign-in", () => {
     )
   })
 
+  it("a wrong password saved in the extension's settings shows the sign-in, not 'session expired'", async () => {
+    routeFetch({
+      "GET /api/auth/me": (call) =>
+        call.headers.get("Authorization") === RIGHT
+          ? { json: ME }
+          : { status: 401, json: { error: "unauthorized" } },
+      "GET /api/config": { json: {} },
+      "GET /api/list": (call) =>
+        call.headers.get("Authorization") === RIGHT
+          ? { json: { items: [] } }
+          : { status: 401, json: { error: "unauthorized" } },
+    })
+    const { controller, store } = await mountDrive({
+      username: "ada",
+      password: "right",
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Sign in to your drive")
+      ).not.toBeInTheDocument()
+    )
+    await store.write({ username: "ada", password: "typo" })
+    await controller.credentialsChanged()
+
+    expect(
+      await screen.findByText("That username and password don't match.")
+    ).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument()
+  })
+
   it("signs in again after the saved password was refused", async () => {
     routeFetch({
       "GET /api/auth/me": (call) =>
