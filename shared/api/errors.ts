@@ -32,4 +32,5 @@ export type ApiErrorCode =
   | "rate_limited"
   | "feature_disabled"
   | "not_implemented"
+  | "client_closed_request"
   | "internal"

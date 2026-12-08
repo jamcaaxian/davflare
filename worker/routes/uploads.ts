@@ -36,6 +36,7 @@ import {
   conflict,
   expectKey,
   HttpError,
+  isClientAbort,
   json,
   noContent,
 } from "../core/http"
@@ -312,6 +313,8 @@ uploadRoutes.put("/", async (c) => {
       size: declaredLength(request),
     })
   } catch (error) {
+    // A dropped connection is the client's abort, not a bad part (see renderError).
+    if (isClientAbort(request, error)) throw error
     throw multipartFailure(error, "上传分块失败")
   }
   const body: MultipartPartResponse = {

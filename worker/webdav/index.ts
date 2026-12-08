@@ -14,7 +14,7 @@
  * Every response carries the CORS headers browser-based clients (Obsidian Remotely Save) need.
  */
 import { assertWithinRoot, canSee, type Principal } from "../core/auth"
-import { HttpError } from "../core/http"
+import { clientAborted, HttpError, isClientAbort } from "../core/http"
 import { isInternalKey } from "../core/paths"
 import { Storage } from "../core/storage"
 import type { Env } from "../env"
@@ -93,7 +93,9 @@ export async function handleWebdavRequest(
   try {
     response = await dispatch(request, env, principal)
   } catch (error) {
-    response = errorResponse(error)
+    response = errorResponse(
+      isClientAbort(request, error) ? clientAborted(request) : error
+    )
   }
   return withCors(response, request)
 }
