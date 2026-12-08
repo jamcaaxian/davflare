@@ -32,7 +32,7 @@ if [ "${SKIP_BUILD:-0}" != "1" ] || [ ! -d dist/worker ]; then
   npm run build
 fi
 
-LOG="$(mktemp -t davflare-e2e)"
+LOG="$(mktemp "${TMPDIR:-/tmp}/davflare-e2e.XXXXXX")"
 echo "== start worker (vite preview, port ${PORT}, log ${LOG}) =="
 npx vite preview --port "$PORT" --strictPort --host 127.0.0.1 >"$LOG" 2>&1 &
 SERVER_PID=$!

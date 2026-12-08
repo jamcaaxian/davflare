@@ -9,7 +9,7 @@ BASE="http://127.0.0.1:$PORT"
 WEBDAV_USER="$(grep -E '^WEBDAV_USERNAME=' .dev.vars | cut -d= -f2-)"
 WEBDAV_PASS="$(grep -E '^WEBDAV_PASSWORD=' .dev.vars | cut -d= -f2-)"
 if [ "${SKIP_BUILD:-0}" != "1" ] || [ ! -d dist/worker ]; then npm run build; fi
-LOG="$(mktemp -t davflare-litmus)"
+LOG="$(mktemp "${TMPDIR:-/tmp}/davflare-litmus.XXXXXX")"
 npx vite preview --port "$PORT" --strictPort --host 127.0.0.1 >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true; wait $PID 2>/dev/null || true; rm -f "$LOG"' EXIT
