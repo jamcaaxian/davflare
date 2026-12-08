@@ -332,7 +332,7 @@ Trash retention is `trashRetentionDays` from `GET /api/config` (deploy variable 
 
 - One JSON-RPC 2.0 message, or a **batch** (array, at most 50 messages, answered in order). A body of only notifications or responses gets **202** with no body.
 - Methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications are accepted and ignored. `tools/call` takes `arguments` as an object (a JSON string is tolerated).
-- Protocol versions: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. `initialize` echoes the requested version when supported, otherwise the newest. The `MCP-Protocol-Version` header is read only to decide on `structuredContent`; it is not validated.
+- Protocol versions: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. `initialize` echoes the requested version when supported, otherwise the newest. Clients on `2025-06-18` or newer send the negotiated version in an `MCP-Protocol-Version` header; a version this server does not speak is a **400** with a JSON-RPC error (`-32600`, `data.supported` lists the versions). A missing header is fine (older clients), and `initialize` is exempt because the version is negotiated there.
 - **413** (with a JSON-RPC error) when the body is over 40 MiB. `OPTIONS` answers 204 with permissive CORS; other methods answer 405.
 
 **Results.** Each result is one text block holding the same JSON the Open API returns. Failures set `isError: true` with a text message. Clients that send `MCP-Protocol-Version: 2025-06-18` or newer also get `structuredContent` (the parsed object, for results up to 1 MiB of JSON).
@@ -353,7 +353,7 @@ Behavior worth knowing:
 - **`delete`** moves to the trash unless `hard: true`. Undo with `trash_list` / `trash_restore`; `trash_empty` clears permanently.
 - **`publish_site {slug, source}`** (v2) publishes a drive folder as a plain static site, the same as `POST /api/sites {slug, source}`: it copies the folder's files, **removes files an earlier publish of that slug wrote that are no longer in the source**, removes generated-site manifests (an album, directory, docs, podcast, downloads or bookshelf site becomes a plain site), keeps the SPA / password / hostname settings, and returns `{slug, source, copied, files: [{from, to}], sitesHost}`. It is refused when the Sites switch is off.
 - **`pull` / `push`** work on the `agents/` tree ([agents.md](./agents.md)). `pull` inlines at most **8 MiB** in total; files over 1 MiB carry their first page, and files that no longer fit are listed with a `note` (read them with `download`). `push` validates every file (path, content, `mcp.json` placeholders, 25 MB total) **before** writing any.
-- **Read-only tokens** get a tool error ("This token is read-only") from every writing tool before anything changes; `tools/list` still lists the write tools. **Tokens with a `root`** see nothing outside it: reads answer not-found, listings leave other folders out, writes are refused; the image host tools are unavailable to them.
+- **Read-only tokens** see only the reading tools in `tools/list` (those with `readOnlyHint: true`); a writing tool called anyway answers a tool error ("This token is read-only") before anything changes. **Tokens with a `root`** see nothing outside it: reads answer not-found, listings leave other folders out (`trash_restore` of an entry outside answers "回收站项目不存在", like a missing one), writes are refused; the image host tools are unavailable to them.
 - Image tools (`image_*`) answer a tool error while the Image host switch is off.
 
 ```bash
@@ -410,7 +410,7 @@ Settings → Integrations → **AI assistants** exports this for Cursor, Claude 
 
 ### Try MCP from the browser
 
-Open `/playground` (signed in as the owner it uses your session; or paste an access token), run **List tools** and try a read-only tool such as `list`, then copy the Cursor `mcp.json` when both work. The playground is a page of the web app; it has no separate endpoint.
+Open `/playground` (signed in as the owner it uses your session — in the browser extension's drive view, the extension's saved credentials; or paste an access token), run **List tools** and try a read-only tool such as `list`, then copy the Cursor `mcp.json` when both work. The playground is a page of the web app; it has no separate endpoint.
 
 1. Leave **API Key**, **MCP** and **Sites** on in Settings → Features, and create a token with the MCP permission (Settings → Access tokens).
 2. Paste the config above into Cursor's `mcp.json`, or use Settings → Integrations → AI assistants.
