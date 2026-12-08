@@ -123,6 +123,9 @@ function PaletteBody() {
     })
   }
 
+  const hasProviderResults = providers.some(
+    (provider) => (results[provider.id]?.length ?? 0) > 0
+  )
   const sortedGroups = [...groups].sort((a, b) => a.order - b.order)
   const visible = commands.filter((command) => !command.when || command.when())
 
@@ -135,9 +138,12 @@ function PaletteBody() {
         className="h-10"
       />
       <CommandList className="max-h-[min(28rem,62vh)] p-1">
-        <CommandEmpty>
-          {loading ? t("shell.commandSearching") : t("shell.commandEmpty")}
-        </CommandEmpty>
+        {/* cmdk counts only the items it filters itself, not the force-mounted provider results. */}
+        {hasProviderResults ? null : (
+          <CommandEmpty>
+            {loading ? t("shell.commandSearching") : t("shell.commandEmpty")}
+          </CommandEmpty>
+        )}
 
         {providers.map((provider) => {
           const items = results[provider.id] ?? []
