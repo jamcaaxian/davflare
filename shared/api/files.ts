@@ -58,19 +58,20 @@ export interface ListResponse {
   nextCursor?: string
 }
 
+export interface FileStat {
+  key: string
+  kind: "file"
+  size: number
+  etag: string | null
+  uploaded: string | null
+  contentType: string
+  /** v2 additions */
+  mtime?: string
+  thumbnail?: string
+}
+
 export type StatResponse =
-  | {
-      key: string
-      kind: "file"
-      size: number
-      etag: string | null
-      uploaded: string | null
-      contentType: string
-      /** v2 additions */
-      mtime?: string
-      thumbnail?: string
-    }
-  | { key: string; kind: "directory"; marker: boolean }
+  FileStat | { key: string; kind: "directory"; marker: boolean }
 
 export interface MkdirRequest {
   path: string

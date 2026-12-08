@@ -70,6 +70,31 @@ describe("SharesPage", () => {
     expect(within(cards[2]!).getByText("Folder")).toBeInTheDocument()
   })
 
+  it("uses the listed targets instead of asking /api/stat per share", async () => {
+    const target = {
+      key: "Docs/report.pdf",
+      kind: "file" as const,
+      size: 2048,
+      etag: '"e1"',
+      uploaded: "2026-11-01T00:00:00Z",
+      contentType: "application/pdf",
+    }
+    const api = routeFetch({
+      "GET /api/shares": {
+        json: [
+          share("report.pdf", soon, { target }),
+          share("gone.txt", null, { target: null }),
+          share("Photos", null, { isDir: true }),
+        ],
+      },
+      "GET /api/stat": { status: 404 },
+    })
+    renderWithProviders(<SharesPage />)
+    expect(await screen.findAllByTestId("share-card")).toHaveLength(3)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(api.find("GET", "/api/stat")).toHaveLength(0)
+  })
+
   it("filters by status and search", async () => {
     const user = userEvent.setup()
     routeFetch({

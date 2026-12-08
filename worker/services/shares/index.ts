@@ -26,8 +26,10 @@ import { badRequest, notFound } from "../../core/http"
 import { allowRequest, clientIp } from "../../core/ratelimit"
 import { safeEqual, timingSafeEqualHex, toHex } from "../../core/security"
 import { readCookie } from "../../core/auth/sessions"
-import { Storage } from "../../core/storage"
+import { DEFAULT_CONCURRENCY, mapLimit } from "../../core/concurrency"
+import { isDirectoryMarker, Storage } from "../../core/storage"
 import type { Env } from "../../env"
+import { fileStat } from "../files/browse"
 
 export interface ShareRecord {
   key: string
@@ -129,7 +131,7 @@ export async function listShares(
   bucket: R2Bucket,
   origin: string
 ): Promise<ShareSummary[]> {
-  const shares: ShareSummary[] = []
+  const tokens: string[] = []
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix: R2_KEYS.shares, cursor })
@@ -137,14 +139,37 @@ export async function listShares(
       const token = object.key
         .slice(R2_KEYS.shares.length)
         .replace(/\.json$/, "")
-      if (!object.key.endsWith(".json") || !isShareToken(token)) continue
-      const record = await loadShare(bucket, token)
-      if (record) shares.push(toShareSummary(token, record, origin))
+      if (object.key.endsWith(".json") && isShareToken(token))
+        tokens.push(token)
     }
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
+  const records = await mapLimit(tokens, DEFAULT_CONCURRENCY, (token) =>
+    loadShare(bucket, token)
+  )
+  const shares = tokens.flatMap((token, index) => {
+    const record = records[index]
+    return record ? [toShareSummary(token, record, origin)] : []
+  })
   shares.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return shares
+}
+
+/**
+ * File shares with their `target` (what `/api/stat` would say; null once the file is gone), looked up
+ * here in parallel so the shares page needs no request per card. Folders are returned unchanged.
+ */
+export async function withShareTargets(
+  bucket: R2Bucket,
+  shares: ShareSummary[]
+): Promise<ShareSummary[]> {
+  return mapLimit(shares, DEFAULT_CONCURRENCY, async (share) => {
+    if (share.isDir) return share
+    const object = await bucket.head(share.key)
+    const target =
+      object && !isDirectoryMarker(object) ? fileStat(share.key, object) : null
+    return { ...share, target }
+  })
 }
 
 /**

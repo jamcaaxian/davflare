@@ -87,21 +87,23 @@ export function useRevokeShare() {
 }
 
 /**
- * A listing entry for a shared key (the thumbnail needs its ETag and type). Files are looked up with
- * `/api/stat`; folders and failures fall back to a plain item.
+ * A listing entry for a shared key (the thumbnail needs its ETag and type). The list answers with
+ * each file's `target`; only a share without one (just created, so not from the list) is looked up
+ * with `/api/stat`. Folders, missing files and failures fall back to a plain item.
  */
 export function useShareItem(
-  share: Pick<ShareSummary, "key" | "name" | "isDir">
+  share: Pick<ShareSummary, "key" | "name" | "isDir" | "target">
 ): ListItem {
   const { data } = useQuery({
     queryKey: ["stat", share.key],
     queryFn: ({ signal }): Promise<StatResponse> =>
       filesApi.stat(share.key, signal),
-    enabled: !share.isDir,
+    enabled: !share.isDir && share.target === undefined,
     staleTime: 5 * 60_000,
     retry: false,
   })
-  const file = data?.kind === "file" ? data : null
+  const looked = data?.kind === "file" ? data : null
+  const file = share.target === undefined ? looked : share.target
   return React.useMemo(
     () => ({
       key: share.key,
