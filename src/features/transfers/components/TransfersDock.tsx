@@ -5,7 +5,7 @@ import {
   ChevronUpIcon,
   CircleAlertIcon,
 } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 
 import { useLocale, useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -53,7 +53,7 @@ export function TransfersDock() {
   return (
     <AnimatePresence>
       {visible ? (
-        <motion.section
+        <m.section
           key="transfers-dock"
           ref={measure}
           data-transfers-dock
@@ -69,7 +69,7 @@ export function TransfersDock() {
           className="fixed right-4 bottom-[var(--transfers-dock-bottom)] z-40 w-[25.5rem] max-w-[calc(100vw-2rem)] origin-bottom-right overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-float ring-1 ring-foreground/[0.07] transition-[bottom] duration-300 ease-out-strong dark:ring-foreground/[0.12]"
         >
           <TransfersPanel variant="dock" />
-        </motion.section>
+        </m.section>
       ) : null}
     </AnimatePresence>
   )
@@ -95,7 +95,7 @@ export function TransfersMiniBar() {
   return (
     <AnimatePresence>
       {visible ? (
-        <motion.button
+        <m.button
           key="transfers-minibar"
           type="button"
           data-transfers-minibar
@@ -134,7 +134,7 @@ export function TransfersMiniBar() {
             </span>
           ) : null}
           <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" />
-        </motion.button>
+        </m.button>
       ) : null}
     </AnimatePresence>
   )

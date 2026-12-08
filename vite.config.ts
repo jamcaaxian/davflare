@@ -51,6 +51,9 @@ export default defineConfig({
                 {
                   name: "vendor-motion",
                   test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/,
+                  // Only what the first paint needs: the animation features load later
+                  // (MotionProvider) and the lightbox's `animate` with the lightbox.
+                  tags: ["$initial"],
                   priority: 30,
                 },
                 {
@@ -61,7 +64,10 @@ export default defineConfig({
                 {
                   name: "vendor-ui",
                   // Icons stay with the pages that use them (most are only needed by lazy routes).
-                  test: /[\\/]node_modules[\\/](@base-ui|@floating-ui|@radix-ui|cmdk|vaul|sonner|react-remove-scroll[^/\\]*|zustand|clsx|tailwind-merge|class-variance-authority)[\\/]/,
+                  // cmdk and its Radix dialog stay with the lazy ⌘K palette, and parts only lazy pages
+                  // use stay with those pages.
+                  test: /[\\/]node_modules[\\/](@base-ui|@floating-ui|sonner|zustand|clsx|tailwind-merge|class-variance-authority)[\\/]/,
+                  tags: ["$initial"],
                   priority: 20,
                 },
               ],

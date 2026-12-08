@@ -1,6 +1,7 @@
 import type * as React from "react"
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query"
 
+import { MotionProvider } from "@/components/motion"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -19,7 +20,7 @@ export function AppProviders({
       <ThemeProvider>
         <I18nProvider>
           <TooltipProvider delay={500}>
-            {children}
+            <MotionProvider>{children}</MotionProvider>
             <Toaster
               position="bottom-right"
               offset={{ bottom: "var(--toast-offset-bottom)" }}

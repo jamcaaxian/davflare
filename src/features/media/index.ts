@@ -2,6 +2,7 @@ import * as React from "react"
 import type { ListItem } from "@shared/api"
 import { unquoteEtag } from "@shared/api/thumbs"
 
+import { useIdlePrefetch } from "@/hooks/use-idle-prefetch"
 import { createDialogStore } from "@/lib/dialog-store"
 
 import { LightboxBoundary } from "./components/LightboxBoundary"
@@ -108,28 +109,7 @@ export function MediaHost(): React.ReactNode {
   if (isOpen && payload && shown !== payload.id) setShown(payload.id)
 
   // Fetch the viewer's code once the app is idle, so the first open is instant.
-  React.useEffect(() => {
-    const idle = (
-      globalThis as {
-        requestIdleCallback?: (
-          cb: () => void,
-          options?: { timeout: number }
-        ) => number
-      }
-    ).requestIdleCallback
-    // A failed prefetch is reported by Vite (`vite:preloadError`); opening it handles the error.
-    const prefetch = () => void loadLightbox().catch(() => undefined)
-    const handle = idle
-      ? idle(prefetch, { timeout: 2500 })
-      : window.setTimeout(prefetch, 2000)
-    return () => {
-      const cancel = (
-        globalThis as { cancelIdleCallback?: (id: number) => void }
-      ).cancelIdleCallback
-      if (idle && cancel) cancel(handle)
-      else window.clearTimeout(handle)
-    }
-  }, [])
+  useIdlePrefetch(loadLightbox)
 
   if (!payload || shown !== payload.id) return null
   return React.createElement(

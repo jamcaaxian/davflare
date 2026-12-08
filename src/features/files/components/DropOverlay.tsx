@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 import { ArrowUpIcon } from "lucide-react"
 
 import { useT } from "@/lib/i18n"
@@ -27,7 +27,7 @@ export function DropOverlay({
   return (
     <AnimatePresence>
       {active ? (
-        <motion.div
+        <m.div
           key="drop-overlay"
           aria-hidden
           initial={{ opacity: 0 }}
@@ -37,13 +37,13 @@ export function DropOverlay({
           className="pointer-events-none fixed inset-0 z-[60] p-2.5 md:p-3"
         >
           <div className="absolute inset-0 bg-background/35" />
-          <motion.div
+          <m.div
             initial={reduceMotion ? false : { scale: 0.99 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
             className="relative flex size-full items-end justify-center rounded-[2rem] bg-brand/[0.05] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] ring-2 ring-brand/60 ring-inset md:pb-8"
           >
-            <motion.div
+            <m.div
               initial={reduceMotion ? false : { y: 24, scale: 0.96 }}
               animate={{ y: 0, scale: 1 }}
               transition={{
@@ -56,7 +56,7 @@ export function DropOverlay({
             >
               <div className="relative shrink-0">
                 <FolderGlyph className="w-14 drop-shadow-[0_10px_16px_oklch(0.45_0.12_248/0.25)]" />
-                <motion.span
+                <m.span
                   animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
                   transition={{
                     duration: 1.4,
@@ -66,14 +66,14 @@ export function DropOverlay({
                   className="absolute -top-1.5 -right-1.5 flex size-7 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-[0_6px_16px_-4px_var(--brand)] ring-[3px] ring-popover"
                 >
                   <ArrowUpIcon className="size-3.5" strokeWidth={2.75} />
-                </motion.span>
+                </m.span>
               </div>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-base font-semibold tracking-tight">
                   {t("files.dropTitle")}
                 </p>
                 <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.p
+                  <m.p
                     key={destination}
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -82,15 +82,15 @@ export function DropOverlay({
                     className="truncate text-[0.8125rem] text-muted-foreground"
                   >
                     {t("files.dropDestination", { folder: name })}
-                  </motion.p>
+                  </m.p>
                 </AnimatePresence>
                 <p className="truncate text-xs text-muted-foreground/80">
                   {t("files.dropHint")}
                 </p>
               </div>
-            </motion.div>
-          </motion.div>
-        </motion.div>
+            </m.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   )

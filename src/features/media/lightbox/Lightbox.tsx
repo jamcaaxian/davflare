@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { useRouterState } from "@tanstack/react-router"
 import { animate } from "motion"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 import type { ListItem, ListResponse } from "@shared/api"
 import { parentKey } from "@shared/paths"
 
@@ -1079,7 +1079,7 @@ export default function Lightbox({
 
       <AnimatePresence initial={false}>
         {infoOpen && phase !== "leaving" ? (
-          <motion.aside
+          <m.aside
             key="info"
             initial={
               reducedMotion
@@ -1115,7 +1115,7 @@ export default function Lightbox({
               onClose={() => setInfoOpen(false)}
               onShowInFolder={showInFolder}
             />
-          </motion.aside>
+          </m.aside>
         ) : null}
       </AnimatePresence>
 

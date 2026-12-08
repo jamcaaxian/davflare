@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 import { CheckCheckIcon, EllipsisIcon, XIcon } from "lucide-react"
 
 import {
@@ -65,7 +65,7 @@ export function SelectionBar({
     >
       <AnimatePresence>
         {count > 0 ? (
-          <motion.div
+          <m.div
             key="selection-bar"
             data-selection-bar
             role="toolbar"
@@ -182,7 +182,7 @@ export function SelectionBar({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
-          </motion.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
     </div>
