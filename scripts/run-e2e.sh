@@ -34,9 +34,11 @@ fi
 
 LOG="$(mktemp "${TMPDIR:-/tmp}/davflare-e2e.XXXXXX")"
 echo "== start worker (vite preview, port ${PORT}, log ${LOG}) =="
-npx vite preview --port "$PORT" --strictPort --host 127.0.0.1 >"$LOG" 2>&1 &
+# The local binary, not npx: killing npx can leave vite and workerd running after a failed run.
+./node_modules/.bin/vite preview --port "$PORT" --strictPort --host 127.0.0.1 >"$LOG" 2>&1 &
 SERVER_PID=$!
 cleanup() {
+  pkill -TERM -P "$SERVER_PID" 2>/dev/null || true
   kill "$SERVER_PID" 2>/dev/null || true
   wait "$SERVER_PID" 2>/dev/null || true
   rm -f "$LOG"
