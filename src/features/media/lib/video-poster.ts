@@ -45,18 +45,20 @@ function once(
 }
 
 /**
- * A representative frame (about 10% in) from a same-origin URL or an object URL. The element
- * streams with Range requests, so only the bytes around that frame are fetched.
+ * A representative frame (about 10% in) from a same-origin URL, a signed file link or an object
+ * URL. The element streams with Range requests, so only the bytes around that frame are fetched.
  */
 export async function captureVideoFrame(
   src: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** `anonymous` for a signed link on another origin (no cookie needed, the canvas stays clean). */
+  crossOrigin: "use-credentials" | "anonymous" = "use-credentials"
 ): Promise<VideoFrame> {
   const video = document.createElement("video")
   video.muted = true
   video.playsInline = true
   video.preload = "auto"
-  video.crossOrigin = "use-credentials"
+  video.crossOrigin = crossOrigin
   try {
     const metadata = once(video, "loadedmetadata", signal)
     video.src = src

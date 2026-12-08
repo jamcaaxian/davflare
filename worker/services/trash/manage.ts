@@ -247,8 +247,9 @@ async function restoreOne(
     }
   }
   const { record } = read
+  // Outside a token's root the entry does not exist for it (as in GET /api/trash): same answer.
   if (root && !isWithinRoot(record.originalKey, root)) {
-    return { trashKey, status: "error", message: "无权还原该项目" }
+    return { trashKey, status: "error", message: "回收站项目不存在" }
   }
   const pending = record.state === "moving"
   if (!pending && (await storage.stat(record.originalKey))) {

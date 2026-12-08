@@ -50,6 +50,7 @@
 | `GET /api/usage[?refresh=1]` | 拥有者 | v2：`{objects, bytes, internalObjects, internalBytes, updatedAt}`，缓存一小时 |
 | `GET /api/list` | 拥有者、`api` | 文件夹列表：`path`、`limit` 1-1000 + `cursor`；`media=1`（v2）会为照片索引里已有的文件附上 `media: {w,h,taken?}`。v2 的条目还带 `contentType`、`thumbnail`、`mtime` |
 | `GET /api/stat`、`GET /api/download` | 拥有者、`api` | 元数据；文件内容（`Range` → 206） |
+| `GET /api/file-link?path=` | 拥有者 | v2.1：返回 `{url, expiresAt}`，即单个文件的只读链接（`/webdav/{key}?exp=…&sig=…`），一到两小时内无需凭据即可访问，支持 `Range`。给无法携带凭据的播放器用（浏览器扩展里的视频、音频和 PDF 就靠它边下边播）。只能对这一个文件 `GET`/`HEAD`；链接被改动或已过期返回 **403** `link_invalid`；修改 `WEBDAV_PASSWORD` 会让所有链接失效 |
 | `POST /api/mkdir`、`/api/rename`、`/api/copy`、`/api/backup`；`DELETE /api/delete` | 拥有者、可写的 `api` | 见下文 |
 | `GET /api/search?q=&limit=&cursor=&prefix=&match=` | 拥有者、`api` | `match`：不填（匹配完整 key 的子串）、`name`（文件名完全相等）、`filename`（文件名子串）。每页恰好 `limit` 条（1-500），`hasMore` 为真时用 `nextCursor` 翻页 |
 | `POST /api/counts {paths}` | 拥有者 | 每个文件夹的直接子项数量 |
@@ -194,7 +195,7 @@ curl -X DELETE "https://<your-domain.com>/api/delete?path=folder/sub" \
 
 ### 分享
 
-`POST /api/shares` 也接受文件夹 key，带不带尾斜杠均可（`"文件夹"` 与 `"文件夹/"` 指向同一目标，与 `/api/archive` 一致）。与文件分享一致，直接打开链接显示落地页（标注「文件夹（zip 下载）」）；点页面上的下载按钮，或直接请求 `GET /share/<token>?download=1`，会把整棵子树以 zip 流式下载（以该文件夹为根；提取码和过期时间照常生效）。分享管理（GET/POST/DELETE /api/shares）接受拥有者（会话或 Basic）和带 `api` scope 的令牌；带 `root` 的令牌只能查看、创建、吊销自己范围内的分享。
+`POST /api/shares` 也接受文件夹 key，带不带尾斜杠均可（`"文件夹"` 与 `"文件夹/"` 指向同一目标，与 `/api/archive` 一致）。与文件分享一致，直接打开链接显示落地页（标注「文件夹（zip 下载）」）；点页面上的下载按钮，或直接请求 `GET /share/<token>?download=1`，会把整棵子树以 zip 流式下载（以该文件夹为根；提取码和过期时间照常生效）。分享管理（GET/POST/DELETE /api/shares）接受拥有者（会话或 Basic）和带 `api` scope 的令牌；带 `root` 的令牌只能查看、创建、吊销自己范围内的分享。`GET /api/shares` 里每个文件分享还带 `target`：即 `GET /api/stat` 对该文件的描述，文件已不存在时为 `null`（文件夹分享没有 `target`），列分享的客户端因此不必再逐个请求。
 
 `GET /share/<token>`（无需鉴权）默认返回**服务端渲染的落地页**（`prefers-color-scheme` 亮暗双套，语言跟随 `Accept-Language`）：文件名、类型、大小、分享时间；图片/音视频/PDF 以及非 plain 的 `text/*` 用零脚本预览（`<img>` / `<video>` / `<audio>` / `<iframe>`）；**`text/plain` 改为等宽 `<pre>` 预览 + 一键复制**（截断上限约 512 KiB，完整内容请 `?download=1`），下载按钮仍指向 `?download=1`。网页「文本快传」即：写入 `.txt` 再 `POST /api/shares`，不新增接口。同一 URL 上的查询参数：
 
@@ -320,7 +321,7 @@ curl -X POST "https://<your-domain.com>/api/thumbs/generate" -H "Authorization: 
 
 - 一条 JSON-RPC 2.0 消息，或一个**批量**请求（数组，最多 50 条，按顺序应答）。请求体里只有通知或响应时返回 **202**、无响应体。
 - 方法：`initialize`、`ping`、`tools/list`、`tools/call`；通知会被接收并忽略。`tools/call` 的 `arguments` 是对象（也容忍 JSON 字符串）。
-- 协议版本：`2025-11-25`、`2025-06-18`、`2025-03-26`、`2024-11-05`。`initialize` 在客户端请求的版本受支持时原样返回，否则返回最新版。`MCP-Protocol-Version` 请求头只用来决定是否返回 `structuredContent`，不做校验。
+- 协议版本：`2025-11-25`、`2025-06-18`、`2025-03-26`、`2024-11-05`。`initialize` 在客户端请求的版本受支持时原样返回，否则返回最新版。`2025-06-18` 及更新版本的客户端会在 `MCP-Protocol-Version` 请求头里带上协商好的版本；如果是本服务不支持的版本，返回 **400** 和 JSON-RPC 错误（`-32600`，`data.supported` 列出支持的版本）。不带这个头没关系（旧客户端），`initialize` 也不校验，因为版本正是在那里协商的。
 - 请求体超过 40 MiB 返回 **413**（带 JSON-RPC 错误）。`OPTIONS` 返回 204 和宽松的 CORS；其他方法返回 405。
 
 **结果。** 每个结果是一个文本块，内容就是开放接口返回的同一份 JSON。失败时 `isError: true` 并带文本消息。发送 `MCP-Protocol-Version: 2025-06-18` 或更新版本的客户端还会收到 `structuredContent`（解析后的对象，JSON 不超过 1 MiB 时提供）。
@@ -341,7 +342,7 @@ curl -X POST "https://<your-domain.com>/api/thumbs/generate" -H "Authorization: 
 - **`delete`** 默认移入回收站，`hard: true` 才永久删除。用 `trash_list` / `trash_restore` 撤销；`trash_empty` 永久清空。
 - **`publish_site {slug, source}`**（v2）把网盘文件夹发布成普通静态站点，语义与 `POST /api/sites {slug, source}` 相同：复制文件夹里的文件，**删除该 slug 上次发布写入、但这次源文件夹里已经没有的文件**，移除生成型站点的清单（相册、公开目录、文档站、播客、下载页、书架会变成普通站点），保留单页应用 / 密码 / 自定义主机名设置，返回 `{slug, source, copied, files: [{from, to}], sitesHost}`。静态站点开关关闭时拒绝发布。
 - **`pull` / `push`** 操作 `agents/` 目录树（见 [agents.zh-CN.md](./agents.zh-CN.md)）。`pull` 一次最多内联 **8 MiB**；超过 1 MiB 的文件只带第一页，放不下的文件只列出并附 `note`（用 `download` 读取）。`push` 会先校验所有文件（路径、内容、`mcp.json` 占位符、总计 25 MB），**全部通过后才开始写入**。
-- **只读令牌**调用任何写入类工具都会在改动前得到工具错误（"This token is read-only"）；`tools/list` 仍然会列出写入类工具。**带 `root` 的令牌**看不到范围之外的内容：读取返回 not-found，列表里没有其他文件夹，写入被拒绝；图床类工具对它不可用。
+- **只读令牌**在 `tools/list` 里只能看到读取类工具（`readOnlyHint: true` 的那些）；仍去调用写入类工具时，会在改动前得到工具错误（"This token is read-only"）。**带 `root` 的令牌**看不到范围之外的内容：读取返回 not-found，列表里没有其他文件夹（对范围外的回收站条目调用 `trash_restore` 会和不存在的条目一样回答"回收站项目不存在"），写入被拒绝；图床类工具对它不可用。
 - 图床开关关闭时，`image_*` 返回工具错误。
 
 ```bash
@@ -398,7 +399,7 @@ Cursor（`mcp.json`；用环境变量占位符，不要写明文密钥）：
 
 ### 在浏览器里试 MCP
 
-打开 `/playground`（以拥有者身份登录时直接用你的会话，也可以粘贴一枚访问令牌），点 **列出工具**，再试一个只读工具如 `list`，两项都成功后复制 Cursor 的 `mcp.json`。试玩台是网页端的一个页面，没有单独的接口。
+打开 `/playground`（以拥有者身份登录时直接用你的会话——在浏览器扩展的网盘视图里用扩展保存的账号密码；也可以粘贴一枚访问令牌），点 **列出工具**，再试一个只读工具如 `list`，两项都成功后复制 Cursor 的 `mcp.json`。试玩台是网页端的一个页面，没有单独的接口。
 
 1. 在「设置 → 功能」保持 **API Key**、**MCP**、**静态站点** 开启，并在「设置 → 访问令牌」创建一枚带 MCP 权限的令牌。
 2. 把上面的配置粘进 Cursor 的 `mcp.json`，或用「设置 → 集成 → AI 助手」。

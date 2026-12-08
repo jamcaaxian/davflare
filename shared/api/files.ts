@@ -58,19 +58,20 @@ export interface ListResponse {
   nextCursor?: string
 }
 
+export interface FileStat {
+  key: string
+  kind: "file"
+  size: number
+  etag: string | null
+  uploaded: string | null
+  contentType: string
+  /** v2 additions */
+  mtime?: string
+  thumbnail?: string
+}
+
 export type StatResponse =
-  | {
-      key: string
-      kind: "file"
-      size: number
-      etag: string | null
-      uploaded: string | null
-      contentType: string
-      /** v2 additions */
-      mtime?: string
-      thumbnail?: string
-    }
-  | { key: string; kind: "directory"; marker: boolean }
+  FileStat | { key: string; kind: "directory"; marker: boolean }
 
 export interface MkdirRequest {
   path: string
@@ -146,4 +147,12 @@ export interface ArchiveRequest {
   keys: string[]
   /** Folder the selection lives in: entry paths become relative to it and the zip is `<folder>.zip`. */
   base?: string
+}
+
+/** `GET /api/file-link?path=` (owner): a read-only link to one file, valid until `expiresAt`. */
+export interface FileLinkResponse {
+  /** `/webdav/{key}?exp=…&sig=…`, relative to the instance origin. */
+  url: string
+  /** ISO time; at least one hour after the request, at most two. */
+  expiresAt: string
 }

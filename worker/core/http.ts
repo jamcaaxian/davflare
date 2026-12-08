@@ -78,6 +78,32 @@ export const conflict = (
 ) => new HttpError(409, code, message)
 export const notImplemented = (what: string) =>
   new HttpError(501, "not_implemented", `${what} is not implemented yet`)
+
+/**
+ * The client went away while the Worker was still reading its body (a cancelled or dropped upload):
+ * the runtime fails the read with "Network connection lost". Nobody receives the answer and it is
+ * not a server fault, so error boundaries answer `clientAborted` instead of logging a 500.
+ */
+export function isClientAbort(request: Request, error: unknown): boolean {
+  if (request.signal?.aborted) return true
+  return (
+    error instanceof Error &&
+    /network connection lost|client disconnected/i.test(error.message)
+  )
+}
+
+/** Logs the abort as info and returns the 499 (nginx's "client closed request") to answer with. */
+export function clientAborted(request: Request): HttpError {
+  console.log(
+    JSON.stringify({
+      level: "info",
+      msg: "client aborted",
+      method: request.method,
+      path: new URL(request.url).pathname,
+    })
+  )
+  return new HttpError(499, "client_closed_request", "Client Closed Request")
+}
 export const tooManyObjects = (limit: number) =>
   new HttpError(
     400,

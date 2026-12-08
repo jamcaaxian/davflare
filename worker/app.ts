@@ -7,7 +7,9 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import {
   apiErrorResponse,
+  clientAborted,
   HttpError,
+  isClientAbort,
   json,
   notFound,
   textErrorResponse,
@@ -58,6 +60,8 @@ export function renderError(request: Request, error: unknown): Response {
       error.status >= 500 ? "internal" : "bad_request",
       error.message || undefined
     )
+  } else if (isClientAbort(request, error)) {
+    httpError = clientAborted(request)
   } else {
     console.log(
       JSON.stringify({

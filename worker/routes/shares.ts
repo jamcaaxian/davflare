@@ -39,6 +39,7 @@ import {
   shareCookiePath,
   shareName,
   verifyCodeAttempt,
+  withShareTargets,
   type ShareRecord,
 } from "../services/shares"
 
@@ -62,9 +63,10 @@ sharesApiRoutes.get("/", async (c) => {
   requireShareAccess(principal)
   const root = tokenRoot(principal)
   const shares = await listShares(c.env.BUCKET, new URL(c.req.url).origin)
-  return json(
-    root ? shares.filter((share) => isWithinRoot(share.key, root)) : shares
-  )
+  const visible = root
+    ? shares.filter((share) => isWithinRoot(share.key, root))
+    : shares
+  return json(await withShareTargets(c.env.BUCKET, visible))
 })
 
 sharesApiRoutes.post("/", async (c) => {

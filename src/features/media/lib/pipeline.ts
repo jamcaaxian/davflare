@@ -7,6 +7,7 @@ import { fileUrl } from "@/lib/paths"
 
 import { mediaApi } from "./api"
 import { exifToMeta, readExif } from "./exif"
+import { fileLink } from "./file-links"
 import { heicToJpeg } from "./heic"
 import { blobImageSize, orientedSize, type PixelSize } from "./image-size"
 import { browserDecodesHeic, isHeic, isRaw } from "./kinds"
@@ -40,7 +41,7 @@ export class UnsupportedMediaError extends Error {
 
 /** Larger originals are not downloaded just to make a thumbnail. */
 export const MAX_REMOTE_IMAGE_BYTES = 80 * 1024 * 1024
-/** Embedded videos are downloaded whole to get a poster frame: skip the huge ones. */
+/** Without signed links, embedded videos are downloaded whole for a poster frame: skip huge ones. */
 const MAX_REMOTE_VIDEO_BYTES = 150 * 1024 * 1024
 
 /* —— Worker client ————————————————————————————————————————————————————————————— */
@@ -158,16 +159,32 @@ async function generateVideo(
   source: ThumbSource,
   signal?: AbortSignal
 ): Promise<GeneratedThumbs> {
-  // Embedded in the extension a bare <video src> cannot send Authorization: fetch the bytes instead.
   let file = source.file
+  let remote = fileUrl(source.key)
+  let crossOrigin: "use-credentials" | "anonymous" = "use-credentials"
   if (!file && getApiConfig().mode === "embed") {
-    if (source.size > MAX_REMOTE_VIDEO_BYTES)
-      throw new UnsupportedMediaError("too large to download")
-    file = await (await mediaApi.original(source.key, signal)).blob()
+    // Embedded in the extension a bare <video src> cannot send Authorization: a signed link lets it
+    // fetch only the bytes around the frame. Instances without links get the bytes fetched whole.
+    const link = await fileLink(source.key, signal).catch((error: unknown) => {
+      if (signal?.aborted) throw error
+      return null
+    })
+    if (link) {
+      remote = link
+      crossOrigin = "anonymous"
+    } else {
+      if (source.size > MAX_REMOTE_VIDEO_BYTES)
+        throw new UnsupportedMediaError("too large to download")
+      file = await (await mediaApi.original(source.key, signal)).blob()
+    }
   }
   const local = file ? URL.createObjectURL(file) : null
   try {
-    const frame = await captureVideoFrame(local ?? fileUrl(source.key), signal)
+    const frame = await captureVideoFrame(
+      local ?? remote,
+      signal,
+      local ? "use-credentials" : crossOrigin
+    )
     const rendered = await render(frame.blob, {
       width: frame.width,
       height: frame.height,

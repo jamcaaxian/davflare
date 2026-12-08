@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 import { CheckIcon, CopyIcon, EllipsisIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { ListItem } from "@shared/api"
@@ -362,7 +362,7 @@ export function InspectorDock({ items }: { items: readonly ListItem[] }) {
       className="sticky top-0 h-[calc(100svh-4.75rem)] w-[21rem] shrink-0 py-3 pr-3"
     >
       <AnimatePresence initial>
-        <motion.div
+        <m.div
           key="inspector"
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 12 }}
           animate={{ opacity: 1, x: 0 }}
@@ -370,7 +370,7 @@ export function InspectorDock({ items }: { items: readonly ListItem[] }) {
           className="h-full overflow-hidden rounded-[1.75rem] bg-surface shadow-card ring-1 ring-foreground/[0.04] dark:ring-foreground/[0.08]"
         >
           <InspectorContent items={items} onClose={() => setOpen(false)} />
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     </aside>
   )

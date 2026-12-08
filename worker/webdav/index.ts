@@ -8,13 +8,17 @@
  *   - Owner credentials unset ⇒ 403 "WebDAV protocol is not enabled" (fail closed).
  *   - `WEBDAV_PUBLIC_READ=1` ⇒ anonymous GET/HEAD/PROPFIND.
  *   - Owner (session or Basic) ⇒ everything.
+ *   - A signed file link (`?exp=…&sig=…`, core/auth/fileLinks.ts) ⇒ GET/HEAD of that one file until
+ *     it expires, whoever asks; a wrong or expired link is 403 even for the owner.
  *   - Token with scope `webdav` (its secret as the Basic password, any username) ⇒ everything
  *     inside its `root`; read-only tokens only read; ancestors of the root are listable.
  *   - Anything else ⇒ 401 with the legacy realm.
  * Every response carries the CORS headers browser-based clients (Obsidian Remotely Save) need.
  */
 import { assertWithinRoot, canSee, type Principal } from "../core/auth"
-import { HttpError } from "../core/http"
+import { assertFileLink, hasFileLink } from "../core/auth/fileLinks"
+import { hasOwnerCredentials } from "../core/auth/ownerKey"
+import { clientAborted, HttpError, isClientAbort } from "../core/http"
 import { isInternalKey } from "../core/paths"
 import { Storage } from "../core/storage"
 import type { Env } from "../env"
@@ -93,9 +97,15 @@ export async function handleWebdavRequest(
   try {
     response = await dispatch(request, env, principal)
   } catch (error) {
-    response = errorResponse(error)
+    response = errorResponse(
+      isClientAbort(request, error) ? clientAborted(request) : error
+    )
   }
-  return withCors(response, request)
+  const result = withCors(response, request)
+  // A signed link is a credential in the URL: keep it out of Referer headers.
+  if (hasFileLink(new URL(request.url)))
+    result.headers.set("Referrer-Policy", "no-referrer")
+  return result
 }
 
 function optionsResponse(): Response {
@@ -167,8 +177,16 @@ async function dispatch(
   )
     throw davError(404, "Not Found")
   if (method === "OPTIONS") return optionsResponse()
-  if (!(thumbnail && (method === "GET" || method === "HEAD")))
+  const read = method === "GET" || method === "HEAD"
+  if (read && hasFileLink(url)) {
+    // A signed file link stands on its own: that one file, read-only, until it expires.
+    if (!hasOwnerCredentials(env))
+      throw new HttpError(403, "not_enabled", "WebDAV protocol is not enabled")
+    if (trailingSlash || key === "") throw davError(404, "Not Found")
+    await assertFileLink(env, key, url)
+  } else if (!(thumbnail && read)) {
     authorize(method, key, env, principal)
+  }
 
   const ctx: DavContext = {
     request,

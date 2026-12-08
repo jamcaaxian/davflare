@@ -123,6 +123,30 @@ describe("/api/shares", () => {
     ).toBe(204)
   })
 
+  it("lists file shares with their target, so the page needs no stat per share", async () => {
+    await putFile("docs/a.txt", "hello", {
+      httpMetadata: { contentType: "text/plain" },
+    })
+    await putFile("docs/gone.txt")
+    await putDir("album")
+    const file = await share({ key: "docs/a.txt" })
+    const gone = await share({ key: "docs/gone.txt" })
+    const folder = await share({ key: "album" })
+    expect(file.target).toBeUndefined()
+    await bucket().delete("docs/gone.txt")
+
+    const list = (await (
+      await call("/api/shares", { headers: owner })
+    ).json()) as ShareSummary[]
+    const byToken = new Map(list.map((each) => [each.token, each]))
+    const stat = await (
+      await call("/api/stat?path=docs/a.txt", { headers: owner })
+    ).json()
+    expect(byToken.get(file.token)!.target).toEqual(stat)
+    expect(byToken.get(gone.token)!.target).toBeNull()
+    expect(byToken.get(folder.token)).not.toHaveProperty("target")
+  })
+
   it("confines root tokens and blocks read-only tokens from writing", async () => {
     await putFile("team/a.txt")
     await putFile("private/b.txt")

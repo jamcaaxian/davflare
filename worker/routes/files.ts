@@ -2,7 +2,11 @@
  * File operations Open API (shared/api/files.ts). This module owns `/api/list` and `/api/stat`;
  * the files slice fills in the remaining endpoints declared at the bottom.
  */
-import type { CountsResponse, SearchResponse } from "@shared/api/files"
+import type {
+  CountsResponse,
+  FileLinkResponse,
+  SearchResponse,
+} from "@shared/api/files"
 import { LIST_PAGE_MAX } from "@shared/constants"
 import {
   basename,
@@ -19,6 +23,8 @@ import {
   requireWritable,
   type Principal,
 } from "../core/auth"
+import { signFileLink } from "../core/auth/fileLinks"
+import { hasOwnerCredentials } from "../core/auth/ownerKey"
 import { withUtf8Charset } from "../core/contentType"
 import { contentDisposition } from "../core/disposition"
 import { badRequest, expectKey, HttpError, json, pathError } from "../core/http"
@@ -175,6 +181,22 @@ filesRoutes.get("/download", async (c) => {
   }
   headers.set("Content-Length", String(object.size))
   return new Response(object.body, { status: 200, headers })
+})
+
+/**
+ * A short-lived, read-only link to one file (core/auth/fileLinks.ts), for players that cannot send
+ * credentials: the extension's drive view streams video, audio and PDFs through it with Range.
+ * Owner only; the file is not looked up (a link to a missing file answers 404 when used).
+ */
+filesRoutes.get("/file-link", async (c) => {
+  requireOwner(c.get("principal"))
+  if (!hasOwnerCredentials(c.env))
+    throw new HttpError(403, "not_enabled", "WebDAV protocol is not enabled")
+  const key = expectKey(
+    normalizeFileKey(new URL(c.req.url).searchParams.get("path"))
+  )
+  const response: FileLinkResponse = await signFileLink(c.env, key)
+  return json(response, 200, { "Cache-Control": "no-store" })
 })
 
 /** A single `bytes=` range (`a-b`, `a-`, `-n`); anything else means "send the whole file". */

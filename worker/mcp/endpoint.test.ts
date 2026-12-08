@@ -377,6 +377,59 @@ describe("/mcp JSON-RPC", () => {
     })
   })
 
+  it("lists only the reading tools to a read-only token", async () => {
+    const key = await mcpToken({ readOnly: true })
+    const tools = (
+      await mcpRpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { key })
+    ).result.tools as McpTool[]
+    expect(tools.length).toBeGreaterThan(0)
+    expect(tools.every((tool) => tool.annotations.readOnlyHint)).toBe(true)
+    expect(tools.map((tool) => tool.name)).toEqual(
+      MCP_TOOL_NAMES.filter((name) => tools.some((tool) => tool.name === name))
+    )
+    expect(tools.map((tool) => tool.name)).not.toContain("delete")
+  })
+
+  it("400s an unsupported MCP-Protocol-Version header, except on initialize", async () => {
+    const key = await mcpToken()
+    const post = (body: unknown, version?: string) =>
+      mcpPost(body, {
+        key,
+        headers:
+          version === undefined ? {} : { "MCP-Protocol-Version": version },
+      })
+    expect((await post(ping)).status).toBe(200)
+    for (const version of ["2025-06-18", "2025-11-25", " 2025-03-26 "])
+      expect((await post(ping, version)).status, version).toBe(200)
+    for (const version of ["2099-01-01", "latest", ""]) {
+      const res = await post(ping, version)
+      expect(res.status, version).toBe(400)
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*")
+      expect(await res.json()).toMatchObject({
+        id: null,
+        error: {
+          code: -32600,
+          message: "Unsupported MCP-Protocol-Version",
+          data: { requested: version, supported: expect.any(Array) },
+        },
+      })
+    }
+    const init = await post(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2099-01-01" },
+      },
+      "2099-01-01"
+    )
+    expect(init.status).toBe(200)
+    expect(
+      ((await init.json()) as { result: { protocolVersion: string } }).result
+        .protocolVersion
+    ).toBe(MCP_LATEST_PROTOCOL_VERSION)
+  })
+
   it("validates tools/call params and reports unknown tools as tool errors", async () => {
     const key = await mcpToken()
     const noName = await mcpRpc(

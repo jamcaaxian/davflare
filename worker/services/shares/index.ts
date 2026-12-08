@@ -25,9 +25,12 @@ import { basename, isInternalKey } from "@shared/paths"
 import { badRequest, notFound } from "../../core/http"
 import { allowRequest, clientIp } from "../../core/ratelimit"
 import { safeEqual, timingSafeEqualHex, toHex } from "../../core/security"
+import { ownerHmacKey } from "../../core/auth/ownerKey"
 import { readCookie } from "../../core/auth/sessions"
-import { Storage } from "../../core/storage"
+import { DEFAULT_CONCURRENCY, mapLimit } from "../../core/concurrency"
+import { isDirectoryMarker, Storage } from "../../core/storage"
 import type { Env } from "../../env"
+import { fileStat } from "../files/browse"
 
 export interface ShareRecord {
   key: string
@@ -129,7 +132,7 @@ export async function listShares(
   bucket: R2Bucket,
   origin: string
 ): Promise<ShareSummary[]> {
-  const shares: ShareSummary[] = []
+  const tokens: string[] = []
   let cursor: string | undefined
   do {
     const listing = await bucket.list({ prefix: R2_KEYS.shares, cursor })
@@ -137,14 +140,37 @@ export async function listShares(
       const token = object.key
         .slice(R2_KEYS.shares.length)
         .replace(/\.json$/, "")
-      if (!object.key.endsWith(".json") || !isShareToken(token)) continue
-      const record = await loadShare(bucket, token)
-      if (record) shares.push(toShareSummary(token, record, origin))
+      if (object.key.endsWith(".json") && isShareToken(token))
+        tokens.push(token)
     }
     cursor = listing.truncated ? listing.cursor : undefined
   } while (cursor)
+  const records = await mapLimit(tokens, DEFAULT_CONCURRENCY, (token) =>
+    loadShare(bucket, token)
+  )
+  const shares = tokens.flatMap((token, index) => {
+    const record = records[index]
+    return record ? [toShareSummary(token, record, origin)] : []
+  })
   shares.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return shares
+}
+
+/**
+ * File shares with their `target` (what `/api/stat` would say; null once the file is gone), looked up
+ * here in parallel so the shares page needs no request per card. Folders are returned unchanged.
+ */
+export async function withShareTargets(
+  bucket: R2Bucket,
+  shares: ShareSummary[]
+): Promise<ShareSummary[]> {
+  return mapLimit(shares, DEFAULT_CONCURRENCY, async (share) => {
+    if (share.isDir) return share
+    const object = await bucket.head(share.key)
+    const target =
+      object && !isDirectoryMarker(object) ? fileStat(share.key, object) : null
+    return { ...share, target }
+  })
 }
 
 /**
@@ -234,26 +260,6 @@ export async function revokeShare(
 /* Extract-code gate                                                                           */
 
 const encoder = new TextEncoder()
-// Cache the imported key, never the pending import: a promise created by one request cannot
-// settle in another (and is dropped if its request ends first), see core/cache.ts.
-const keyCache = new Map<string, CryptoKey>()
-
-/** HMAC key derived from the owner credentials (a server-only secret every deploy already has). */
-async function cookieKey(env: Env): Promise<CryptoKey> {
-  const material = `davflare/share-cookie/v2\n${env.WEBDAV_USERNAME ?? ""}\n${env.WEBDAV_PASSWORD ?? ""}`
-  const cached = keyCache.get(material)
-  if (cached) return cached
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(material),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  )
-  keyCache.clear()
-  keyCache.set(material, key)
-  return key
-}
 
 export async function shareCookieValue(
   env: Env,
@@ -262,7 +268,7 @@ export async function shareCookieValue(
 ): Promise<string> {
   const signature = await crypto.subtle.sign(
     "HMAC",
-    await cookieKey(env),
+    await ownerHmacKey(env, "share-cookie/v2"),
     encoder.encode(`${token}\n${code}`)
   )
   return `v2.${toHex(new Uint8Array(signature))}`

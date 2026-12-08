@@ -13,11 +13,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { useLocale, useT } from "@/lib/i18n"
 import { formatBytes } from "@/lib/format"
-import { fileUrl } from "@/lib/paths"
 import { cn } from "@/lib/utils"
 
 import { formatDuration } from "../components/PhotoGrid"
-import { useMediaSrc } from "../lib/hooks"
+import { useStreamSrc } from "../lib/hooks"
 import { play, togglePlayback } from "./playback"
 import type { SlideProps } from "./types"
 import { useZoomPan } from "./use-zoom-pan"
@@ -44,7 +43,7 @@ export function AudioSlide({
   const surfaceRef = React.useRef<HTMLDivElement>(null)
   const bodyRef = React.useRef<HTMLDivElement>(null)
   const audioRef = React.useRef<HTMLAudioElement>(null)
-  const src = useMediaSrc(fileUrl(item.key))
+  const src = useStreamSrc(item.key)
   const [playing, setPlaying] = React.useState(false)
   const [time, setTime] = React.useState(0)
   const [duration, setDuration] = React.useState(

@@ -1,7 +1,8 @@
 # v2 refactor — status and resume guide
 
 2026-12-01: phase 5b done (87c580fe); v2.0.0 is released: merge `915291c` on `main` of
-jamcaaxian/davflare, tag `v2.0.0`; development continues on `develop`. This file is the single place to pick the work up again; delete it when the refactor is
+jamcaaxian/davflare, tag `v2.0.0`; v2.0.1 (extension fixes, local release flow) released the same day with
+`npm run release` (merge `36f23e6`, Worker version b489fd5c); development continues on `develop`. 2026-12-08: the open follow-ups were worked through on `develop` in a cloud session (Node 26; deploy and release still run on the Mac, which holds the Cloudflare sign-in). This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
@@ -90,14 +91,21 @@ The original per-slice briefs are in this file's previous version: `git show 787
   this public repo; the user chose to work without it, 2026-12-01): `npm run check` is the gate before
   pushes, `npm run release -- X.Y.Z` releases (draft GitHub Release via `gh`, deploy via wrangler);
   `.github/workflows/ci.yml` only runs when started by hand.
-- Settings: the phone section nav scrolls the active section into view on load, not after a resize.
-- MCP: `trash_restore` outside a token root answers the service's "无权还原该项目" instead of not-found; `MCP-Protocol-Version` is not validated; read-only tokens still list write tools.
-- Docs (phase 5): API.md MCP section (session/Basic auth, batches, protocol versions, structuredContent, annotations, read-only/root rules, 413, `publish_site` semantics, upload content types, `/playground`), agents.md (pull 8 MiB inline cap, push validates first), architecture.md §4.3 (`/playground` owner).
-- Sites: republishing a nav page always warns "will overwrite" (the server reports nav sites as static); publish dialogs are covered by real flows and screenshots, not component tests.
-- Embed: videos and PDFs load as whole blobs (no Range streaming); `/playground`'s MCP client sends no Authorization in embed mode; `extension/README.md` still describes a single-file `drive.js`; the extension was run end to end on 2026-12-01 in Chrome for Testing (new headless, the full browser) — settings, drive iframe (folders, lightbox, text, upload, trash, photos), sign-in, bookmarks, popup: 17/17 after fixing three bugs (a refused password lost its error, Settings changes needed a Reload, and `dav.js` without `credentials: "omit"` opened Chrome's Basic-auth prompt on a wrong password). Not automatable: Chrome's host-permission prompt (pre-granted in the test copy) and a headed run on a busy Mac (input stalls when the window is covered); `drive-app.js` is 5.1 MB (heic-to and other lazy deps inlined).
-- Shares page asks `/api/stat` once per share (N requests; ~1 s each from mainland China) — return target facts with `GET /api/shares` instead.
-- A client that disconnects mid-upload makes `Storage.putFile` throw "Network connection lost", logged as an unhandled 500 — treat as a client abort.
-- Bundle: libraries are in long-lived vendor chunks (5b); next candidates are motion's `LazyMotion` (~90 kB of the 155 kB motion chunk) and lazy-loading the ⌘K palette.
+- Embed: `drive-app.js` is ~5 MB (heic-to and other lazy deps inlined). Not automatable in the extension E2E: Chrome's host-permission prompt (pre-granted in the test copy) and a headed run on a busy Mac (input stalls when the window is covered).
+- Sites: publish dialogs are covered by real flows and screenshots, not component tests.
+- e2e on Linux: "oversized part = 413" answers 500 under `vite preview` (the local proxy, not the Worker); unit tests cover the 413, so a Linux run reads 231/232. The Mac run is 232/232.
+
+Done on `develop` 2026-12-08 (the user: finish every open follow-up):
+
+- A client that disconnects mid-upload is a client abort (499 `client_closed_request`, logged at info), not an unhandled 500.
+- `GET /api/shares` returns each file share's `target` (stat facts, or `null` when the file is gone); the Shares page no longer asks `/api/stat` per card.
+- MCP: read-only tokens see only `readOnlyHint` tools in `tools/list`; an unsupported `MCP-Protocol-Version` header is a 400 (`initialize` exempt, a missing header is fine); `trash_restore` outside a token root answers not-found.
+- Sites: republishing a nav page no longer warns "will overwrite".
+- Embed: `/playground` signs its MCP calls with the extension's credentials; a refused password in Settings no longer says "session expired" (the grey sign-in button after a refusal is only its hover colour).
+- Settings: the phone section nav keeps the active section centred after a resize; only the exact route is marked current.
+- Bundle: motion's features load lazily (`LazyMotion` + `m.*`), the ⌘K dialog loads on first open (prefetched when idle); first-load JS 424 → 367 kB gzip. ⌘K no longer shows "No results" above file matches.
+- Embed media streams (the user chose server-signed links, 2026-12-08): `GET /api/file-link` (owner) signs a read-only `/webdav/{key}?exp=…&sig=…` link for one to two hours; `<video>`, `<audio>`, the PDF frame and video thumbnails in the extension use it with Range instead of whole-file blobs (older instances fall back to blobs). Checked in Chrome for Testing with the built extension: a 45 MB video had metadata in 61 ms and a seek fetched from byte 31 MB on; a 50 MB video got its thumbnail from a ranged read.
+- Docs: API.md MCP section updated; agents.md, architecture §4.3 and `extension/README.md` (drive build) were already current.
 
 ## Speed (measured 2026-11-24)
 

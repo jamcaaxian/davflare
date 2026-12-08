@@ -3,7 +3,7 @@ import type { McpTool } from "@shared/api"
 
 import "@/app/i18n"
 
-import { sessionEvents } from "@/lib/api"
+import { configureApi, sessionEvents } from "@/lib/api"
 import { translate } from "@/lib/i18n"
 import { routeFetch } from "@/test/render-providers"
 
@@ -214,6 +214,29 @@ describe("mcp client", () => {
     expect(new Headers(token!.headers).get("Authorization")).toBe(
       "Bearer fd_abc"
     )
+  })
+
+  it("signs the session in with the embed's Authorization (no cookie there)", async () => {
+    const fetchMock = routeFetch({
+      "POST /mcp": { json: { jsonrpc: "2.0", id: 1, result: {} } },
+    })
+    configureApi({
+      mode: "embed",
+      baseUrl: "https://drive.example.com",
+      headers: () => ({ Authorization: "Basic abc" }),
+    })
+    try {
+      await mcpExchange({ kind: "session" }, rpcRequest("ping"))
+      await mcpExchange({ kind: "token", token: "fd_x" }, rpcRequest("ping"))
+    } finally {
+      configureApi({ mode: "web", baseUrl: "", headers: () => ({}) })
+    }
+    const [session, token] = fetchMock.mock.mock.calls.map(
+      (call) => call[1] as RequestInit
+    )
+    expect(session!.credentials).toBe("omit")
+    expect(new Headers(session!.headers).get("Authorization")).toBe("Basic abc")
+    expect(new Headers(token!.headers).get("Authorization")).toBe("Bearer fd_x")
   })
 
   it("connects with initialize → notifications/initialized → tools/list", async () => {

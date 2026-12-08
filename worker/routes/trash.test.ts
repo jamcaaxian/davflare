@@ -323,12 +323,15 @@ describe("/api/trash", () => {
       "cam/a.jpg",
     ])
     const results = (await (
-      await restore([outside!.trashKey, inside!.trashKey], bearer)
-    ).json()) as Array<{ status: string }>
+      await restore([outside!.trashKey, inside!.trashKey, "1-gone"], bearer)
+    ).json()) as Array<{ status: string; message?: string }>
     expect(results.map((result) => result.status)).toEqual([
       "error",
       "restored",
+      "error",
     ])
+    // Outside the root an entry does not exist for the token: same answer as a missing one.
+    expect(results[0]!.message).toBe(results[2]!.message)
   })
 })
 

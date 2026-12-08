@@ -304,6 +304,11 @@ describe("sites: generated publishes", () => {
       },
     })
     expect(await nav.json()).toMatchObject({ kind: "nav", count: 2 })
+    // The pre-flight knows a nav page, so the dialog can tell a republish from a takeover.
+    expect(await (await api("/api/sites?check=links")).json()).toMatchObject({
+      exists: true,
+      kind: "nav",
+    })
     const page = await (await site("/links/")).text()
     expect(page).not.toContain("javascript:")
     expect(page).toContain("https://cloudflare.com")

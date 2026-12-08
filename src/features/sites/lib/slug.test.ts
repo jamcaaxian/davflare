@@ -55,10 +55,16 @@ describe("slugConflict", () => {
       slugConflict({ exists: true, kind: "dir", source: null }, "dir", "b")
     ).toBeNull()
   })
-  it("always asks before a nav page replaces something", () => {
+  it("asks before a nav page replaces another site, not before its own republish", () => {
     expect(
       slugConflict({ exists: true, kind: "static", source: null }, "nav", null)
     ).toEqual({ type: "kind", existing: "static" })
+    expect(
+      slugConflict({ exists: true, kind: "album", source: "a" }, "nav", null)
+    ).toEqual({ type: "kind", existing: "album" })
+    expect(
+      slugConflict({ exists: true, kind: "nav", source: null }, "nav", null)
+    ).toBeNull()
   })
 })
 

@@ -7,7 +7,7 @@ import { PageChromeProvider } from "@/components/page-chrome"
 import { ScrollContainerProvider } from "@/components/scroll-container"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { meQueryOptions } from "@/features/auth"
-import { sessionEvents } from "@/lib/api"
+import { getApiConfig, sessionEvents } from "@/lib/api"
 import { translate, useT } from "@/lib/i18n"
 
 import { AppSidebar } from "./AppSidebar"
@@ -16,7 +16,11 @@ import { FeatureHosts } from "./FeatureHosts"
 import { MobileTabBar } from "./MobileTabBar"
 import { Topbar } from "./Topbar"
 
-/** Any 401 from an API call means the session is gone: back to sign-in, keep the place. */
+/**
+ * Any 401 from an API call means the session is gone: back to sign-in, keep the place. The
+ * extension's embed has no session to expire: a 401 there means the saved password was refused, and
+ * the embed swaps the drive for its own sign-in form, which says so.
+ */
 function useSessionExpiry() {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -25,6 +29,7 @@ function useSessionExpiry() {
       sessionEvents.onExpired(() => {
         if (router.state.location.pathname === "/login") return
         queryClient.setQueryData(meQueryOptions().queryKey, null)
+        if (getApiConfig().mode === "embed") return
         toast(translate("shell.sessionExpired"), { id: "session-expired" })
         void router.navigate({
           to: "/login",

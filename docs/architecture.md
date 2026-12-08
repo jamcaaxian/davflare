@@ -190,6 +190,15 @@ env; empty credentials fail closed.
 - An invalid presented credential resolves to `{ kind: "public", failure }` (`bad_credentials`,
   `session_invalid`, `token_invalid`, `token_expired`, `token_disabled`) so routes answer 401 with
   the legacy message (`缺少 API 密钥`, `无效的 API 密钥`, `API 密钥已过期`, `API 密钥已关闭`).
+- **Signed file links** (`core/auth/fileLinks.ts`, v2.1): `GET /api/file-link?path=` (owner)
+  returns `/webdav/{key}?exp=…&sig=…`, an HMAC over (key, exp) with a key derived from the owner
+  credentials (`core/auth/ownerKey.ts`, the same derivation as the share extract-code cookie). The
+  WebDAV handler accepts it for `GET`/`HEAD` of that one key until `exp` (one to two hours, rounded
+  to the hour so a file keeps one URL), whoever sends it; a bad or expired link is 403 even for the
+  owner, changing the password revokes every link, and link responses carry
+  `Referrer-Policy: no-referrer`. The extension's drive view uses them for
+  `<video>`, `<audio>`, the PDF frame and video thumbnails, which cannot send its Basic credentials;
+  without them those were downloaded whole as blobs.
 - **Passkeys (WebAuthn)** are an optional second login method for the owner:
   `_$flaredrive$/passkeys/{credentialId}.json`; `@simplewebauthn/server`.
 - **Guards** (`core/auth/guards.ts`): `requireOwner()`, `requireScope("api" | "mcp" | "webdav")`

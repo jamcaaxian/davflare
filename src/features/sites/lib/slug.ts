@@ -26,7 +26,7 @@ export function suggestSlugFor(name: string, fallback: string): string {
  * - `kind`: another kind of site lives there (its index page / same-named files are replaced);
  * - `source`: the same kind, but published from another folder;
  * - `static`: a plain site of unknown origin gets same-named files overwritten.
- * Generated kinds (album, docs, podcast, downloads, bookshelf) republish over their own files,
+ * Generated kinds (album, docs, podcast, downloads, bookshelf, nav) republish over their own files,
  * so a repeat is silent.
  */
 export type SlugConflict =
@@ -40,6 +40,7 @@ const SELF_REPLACING: ReadonlySet<SiteKind> = new Set([
   "podcast",
   "downloads",
   "bookshelf",
+  "nav",
 ])
 
 export function slugConflict(
@@ -48,9 +49,7 @@ export function slugConflict(
   source: string | null
 ): SlugConflict | null {
   if (!check.exists) return null
-  // The server reports nav pages as plain sites, so a nav page cannot tell its own republish from
-  // a hand-made site: both replace index.html, and asking once is the safe answer.
-  if (kind === "nav") return { type: "kind", existing: check.kind }
+  // A nav page published before v2 has no manifest and reports as "static": that still asks.
   if (check.kind !== kind) return { type: "kind", existing: check.kind }
   if (SELF_REPLACING.has(kind)) return null
   if (check.source && source && check.source === source) return null

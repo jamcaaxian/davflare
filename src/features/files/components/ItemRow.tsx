@@ -1,5 +1,5 @@
 import * as React from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { m, useReducedMotion } from "motion/react"
 import { EllipsisIcon, FolderOpenIcon } from "lucide-react"
 import type { ListItem } from "@shared/api"
 
@@ -58,7 +58,7 @@ export const ItemRow = React.memo(function ItemRow({
     "opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
 
   return (
-    <motion.li
+    <m.li
       initial={reduceMotion || index > 12 ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -151,7 +151,7 @@ export const ItemRow = React.memo(function ItemRow({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </motion.li>
+    </m.li>
   )
 })
 

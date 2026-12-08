@@ -2,7 +2,8 @@
  * Shares — `/api/shares` and the public `/share/{token}` (legacy contract:
  * legacy/functions/api/shares.ts, legacy/functions/share/[[token]].ts, docs/API.md "Shares").
  *
- *   GET    /api/shares                      → ShareSummary[]   (bare array, newest first)
+ *   GET    /api/shares                      → ShareSummary[]   (bare array, newest first; v2: file
+ *                                              shares carry `target`, so no /api/stat per share)
  *   POST   /api/shares  CreateShareRequest  → 200 ShareSummary (files and folders)
  *          400 "Bad Request" | "提取码需为 4–32 位" | "有效期不合法" (v2: NaN/negative/huge hours)
  *          404 "File not found"
@@ -20,6 +21,8 @@
  *   POST     /share/{token}  form `code=`   → 303 + HttpOnly cookie scoped to /share/{token}
  */
 
+import type { FileStat } from "./files"
+
 export interface ShareSummary {
   token: string
   /** Shared file or folder key (folders without trailing slash). */
@@ -33,6 +36,11 @@ export interface ShareSummary {
   extractCode: string | null
   hasExtractCode: boolean
   isDir: boolean
+  /**
+   * v2, `GET /api/shares` only: the shared file as `/api/stat` describes it (null when the file is
+   * gone). Absent for folders and in the other answers.
+   */
+  target?: FileStat | null
 }
 
 export interface CreateShareRequest {

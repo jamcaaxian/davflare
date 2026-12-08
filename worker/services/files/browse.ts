@@ -2,7 +2,12 @@
  * Read side of the Open API (and MCP): folder listings, stat, and opening a file's body.
  * Legacy contract: shared/api/files.ts (`/api/list`, `/api/stat`, `/api/download`).
  */
-import type { ListItem, ListResponse, StatResponse } from "@shared/api/files"
+import type {
+  FileStat,
+  ListItem,
+  ListResponse,
+  StatResponse,
+} from "@shared/api/files"
 import type { PhotoIndexFile } from "@shared/api/photos"
 import { META } from "@shared/constants"
 import { badRequest, notFound } from "../../core/http"
@@ -138,7 +143,11 @@ export async function statEntry(env: Env, key: string): Promise<StatResponse> {
   if (!stat) throw notFound("文件不存在")
   if (stat.kind === "dir")
     return { key, kind: "directory", marker: stat.marker !== null }
-  const { object } = stat
+  return fileStat(key, stat.object)
+}
+
+/** A file's `/api/stat` answer, from its object (also the shares list's `target`). */
+export function fileStat(key: string, object: R2Object): FileStat {
   const extras = fileExtras(object)
   return {
     key,
