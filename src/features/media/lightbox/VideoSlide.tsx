@@ -1,10 +1,10 @@
 import * as React from "react"
 import { unquoteEtag } from "@shared/api/thumbs"
 
-import { fileUrl, thumbUrl } from "@/lib/paths"
+import { thumbUrl } from "@/lib/paths"
 
 import { aspectOf } from "../components/PhotoGrid"
-import { useMediaSrc } from "../lib/hooks"
+import { useMediaSrc, useStreamSrc } from "../lib/hooks"
 import { containRect } from "../lib/sizing"
 import { getThumb } from "../lib/thumb-store"
 import { play, togglePlayback } from "./playback"
@@ -38,7 +38,7 @@ export function VideoSlide({
       : (getThumb(etag).localUrl ?? thumbUrl(etag, "grid"))
     : null
   const posterSrc = useMediaSrc(poster)
-  const src = useMediaSrc(fileUrl(item.key))
+  const src = useStreamSrc(item.key)
   const fit = containRect(aspect, stage)
 
   useZoomPan(frameRef, surfaceRef, {

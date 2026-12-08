@@ -1,16 +1,15 @@
 import * as React from "react"
 
 import { useT } from "@/lib/i18n"
-import { fileUrl } from "@/lib/paths"
 
-import { useMediaSrc } from "../lib/hooks"
+import { useStreamSrc } from "../lib/hooks"
 import { isRaw } from "../lib/kinds"
 import { SlideMessage } from "./SlideMessage"
 import type { SlideProps } from "./types"
 
 /** PDFs in the browser's own viewer, framed like a document on the stage. */
 export function PdfSlide({ item, current, insets }: SlideProps) {
-  const src = useMediaSrc(fileUrl(item.key))
+  const src = useStreamSrc(item.key)
   // Neighbours stay unloaded: a PDF viewer is heavy and starts downloading at once.
   const [activated, setActivated] = React.useState(current)
   if (current && !activated) setActivated(true)

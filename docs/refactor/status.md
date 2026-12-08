@@ -91,7 +91,7 @@ The original per-slice briefs are in this file's previous version: `git show 787
   this public repo; the user chose to work without it, 2026-12-01): `npm run check` is the gate before
   pushes, `npm run release -- X.Y.Z` releases (draft GitHub Release via `gh`, deploy via wrangler);
   `.github/workflows/ci.yml` only runs when started by hand.
-- Embed: videos and PDFs load as whole blobs (no Range streaming) — the open item of the 2026-12-08 pass, waiting on the user's choice of approach (short-lived signed links from the server is the recommendation). `drive-app.js` is ~5 MB (heic-to and other lazy deps inlined). Not automatable in the extension E2E: Chrome's host-permission prompt (pre-granted in the test copy) and a headed run on a busy Mac (input stalls when the window is covered).
+- Embed: `drive-app.js` is ~5 MB (heic-to and other lazy deps inlined). Not automatable in the extension E2E: Chrome's host-permission prompt (pre-granted in the test copy) and a headed run on a busy Mac (input stalls when the window is covered).
 - Sites: publish dialogs are covered by real flows and screenshots, not component tests.
 - e2e on Linux: "oversized part = 413" answers 500 under `vite preview` (the local proxy, not the Worker); unit tests cover the 413, so a Linux run reads 231/232. The Mac run is 232/232.
 
@@ -104,6 +104,7 @@ Done on `develop` 2026-12-08 (the user: finish every open follow-up):
 - Embed: `/playground` signs its MCP calls with the extension's credentials; a refused password in Settings no longer says "session expired" (the grey sign-in button after a refusal is only its hover colour).
 - Settings: the phone section nav keeps the active section centred after a resize; only the exact route is marked current.
 - Bundle: motion's features load lazily (`LazyMotion` + `m.*`), the ⌘K dialog loads on first open (prefetched when idle); first-load JS 424 → 367 kB gzip. ⌘K no longer shows "No results" above file matches.
+- Embed media streams (the user chose server-signed links, 2026-12-08): `GET /api/file-link` (owner) signs a read-only `/webdav/{key}?exp=…&sig=…` link for one to two hours; `<video>`, `<audio>`, the PDF frame and video thumbnails in the extension use it with Range instead of whole-file blobs (older instances fall back to blobs). Checked in Chrome for Testing with the built extension: a 45 MB video had metadata in 61 ms and a seek fetched from byte 31 MB on; a 50 MB video got its thumbnail from a ranged read.
 - Docs: API.md MCP section updated; agents.md, architecture §4.3 and `extension/README.md` (drive build) were already current.
 
 ## Speed (measured 2026-11-24)

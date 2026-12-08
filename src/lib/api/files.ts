@@ -4,6 +4,7 @@ import type {
   CopyResponse,
   CountsResponse,
   DeleteResponse,
+  FileLinkResponse,
   ListResponse,
   MkdirResponse,
   RenameRequest,
@@ -34,6 +35,14 @@ export const filesApi = {
 
   stat(path: string, signal?: AbortSignal) {
     return apiJson<StatResponse>("/api/stat", { query: { path }, signal })
+  },
+
+  /** A short-lived, read-only URL path for one file (owner; see worker/core/auth/fileLinks.ts). */
+  fileLink(path: string, signal?: AbortSignal) {
+    return apiJson<FileLinkResponse>("/api/file-link", {
+      query: { path },
+      signal,
+    })
   },
 
   mkdir(path: string) {

@@ -25,6 +25,7 @@ import { basename, isInternalKey } from "@shared/paths"
 import { badRequest, notFound } from "../../core/http"
 import { allowRequest, clientIp } from "../../core/ratelimit"
 import { safeEqual, timingSafeEqualHex, toHex } from "../../core/security"
+import { ownerHmacKey } from "../../core/auth/ownerKey"
 import { readCookie } from "../../core/auth/sessions"
 import { DEFAULT_CONCURRENCY, mapLimit } from "../../core/concurrency"
 import { isDirectoryMarker, Storage } from "../../core/storage"
@@ -259,26 +260,6 @@ export async function revokeShare(
 /* Extract-code gate                                                                           */
 
 const encoder = new TextEncoder()
-// Cache the imported key, never the pending import: a promise created by one request cannot
-// settle in another (and is dropped if its request ends first), see core/cache.ts.
-const keyCache = new Map<string, CryptoKey>()
-
-/** HMAC key derived from the owner credentials (a server-only secret every deploy already has). */
-async function cookieKey(env: Env): Promise<CryptoKey> {
-  const material = `davflare/share-cookie/v2\n${env.WEBDAV_USERNAME ?? ""}\n${env.WEBDAV_PASSWORD ?? ""}`
-  const cached = keyCache.get(material)
-  if (cached) return cached
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(material),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  )
-  keyCache.clear()
-  keyCache.set(material, key)
-  return key
-}
 
 export async function shareCookieValue(
   env: Env,
@@ -287,7 +268,7 @@ export async function shareCookieValue(
 ): Promise<string> {
   const signature = await crypto.subtle.sign(
     "HMAC",
-    await cookieKey(env),
+    await ownerHmacKey(env, "share-cookie/v2"),
     encoder.encode(`${token}\n${code}`)
   )
   return `v2.${toHex(new Uint8Array(signature))}`

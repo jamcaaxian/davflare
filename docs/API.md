@@ -50,6 +50,7 @@ If the **API Key** feature switch is off, tokens of every kind are rejected (**4
 | `GET /api/usage[?refresh=1]` | owner | v2: `{objects, bytes, internalObjects, internalBytes, updatedAt}`, cached for an hour |
 | `GET /api/list` | owner, `api` | Folder listing: `path`, `limit` 1-1000 + `cursor`, `media=1` (v2) adds `media: {w,h,taken?}` where the photo index knows the file. v2 items also carry `contentType`, `thumbnail`, `mtime` |
 | `GET /api/stat`, `GET /api/download` | owner, `api` | Metadata; bytes (`Range` → 206) |
+| `GET /api/file-link?path=` | owner | v2.1: `{url, expiresAt}` — a read-only link to one file (`/webdav/{key}?exp=…&sig=…`) that works without credentials for one to two hours, with `Range`. For players that cannot send credentials (the browser extension streams video, audio and PDFs through it). Only `GET`/`HEAD` of that file; a changed or expired link is **403** `link_invalid`; changing `WEBDAV_PASSWORD` revokes every link |
 | `POST /api/mkdir`, `/api/rename`, `/api/copy`, `/api/backup`; `DELETE /api/delete` | owner, writable `api` | See below |
 | `GET /api/search?q=&limit=&cursor=&prefix=&match=` | owner, `api` | `match`: none (substring of the key), `name` (exact file name), `filename` (substring of the file name). Pages stop at exactly `limit` (1-500); follow `nextCursor` while `hasMore` |
 | `POST /api/counts {paths}` | owner | Direct child counts per folder |

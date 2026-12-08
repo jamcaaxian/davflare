@@ -50,6 +50,7 @@
 | `GET /api/usage[?refresh=1]` | 拥有者 | v2：`{objects, bytes, internalObjects, internalBytes, updatedAt}`，缓存一小时 |
 | `GET /api/list` | 拥有者、`api` | 文件夹列表：`path`、`limit` 1-1000 + `cursor`；`media=1`（v2）会为照片索引里已有的文件附上 `media: {w,h,taken?}`。v2 的条目还带 `contentType`、`thumbnail`、`mtime` |
 | `GET /api/stat`、`GET /api/download` | 拥有者、`api` | 元数据；文件内容（`Range` → 206） |
+| `GET /api/file-link?path=` | 拥有者 | v2.1：返回 `{url, expiresAt}`，即单个文件的只读链接（`/webdav/{key}?exp=…&sig=…`），一到两小时内无需凭据即可访问，支持 `Range`。给无法携带凭据的播放器用（浏览器扩展里的视频、音频和 PDF 就靠它边下边播）。只能对这一个文件 `GET`/`HEAD`；链接被改动或已过期返回 **403** `link_invalid`；修改 `WEBDAV_PASSWORD` 会让所有链接失效 |
 | `POST /api/mkdir`、`/api/rename`、`/api/copy`、`/api/backup`；`DELETE /api/delete` | 拥有者、可写的 `api` | 见下文 |
 | `GET /api/search?q=&limit=&cursor=&prefix=&match=` | 拥有者、`api` | `match`：不填（匹配完整 key 的子串）、`name`（文件名完全相等）、`filename`（文件名子串）。每页恰好 `limit` 条（1-500），`hasMore` 为真时用 `nextCursor` 翻页 |
 | `POST /api/counts {paths}` | 拥有者 | 每个文件夹的直接子项数量 |

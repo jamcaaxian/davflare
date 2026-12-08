@@ -1,6 +1,9 @@
 import * as React from "react"
 
 import { getApiConfig } from "@/lib/api"
+import { fileUrl } from "@/lib/paths"
+
+import { cachedFileLink, fileLink } from "./file-links"
 
 /* —— Visibility: one shared IntersectionObserver per root margin ——————————————————————— */
 
@@ -142,4 +145,44 @@ export function useMediaQuery(query: string): boolean {
         : false,
     () => false
   )
+}
+
+/* —— Streaming sources (video, audio, PDF) ————————————————————————————————————————————— */
+
+/**
+ * The source for players that stream: `<video>`, `<audio>` and the PDF frame. Web mode uses the
+ * raw file URL (the session cookie rides along, the browser asks for ranges). Embed mode cannot
+ * send credentials with a native load, so it uses a signed, read-only link to the file
+ * (lib/file-links.ts): playback starts at once and a seek fetches only what it needs. An instance
+ * without signed links (older than v2.1) falls back to the whole-file blob.
+ */
+export function useStreamSrc(key: string | null): string | null {
+  const embed = getApiConfig().mode === "embed"
+  const id = key === null ? "" : `${getApiConfig().baseUrl}\n${key}`
+  const [link, setLink] = React.useState<{ for: string; url: string } | null>(
+    null
+  )
+  const [failed, setFailed] = React.useState<string | null>(null)
+  const cached = embed && key !== null ? cachedFileLink(key) : null
+  const missing = embed && key !== null && cached === null
+
+  React.useEffect(() => {
+    if (!missing || key === null) return
+    const controller = new AbortController()
+    fileLink(key, controller.signal)
+      .then((url) => setLink({ for: id, url }))
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(id)
+      })
+    return () => controller.abort()
+  }, [missing, key, id])
+
+  const fallback = useMediaSrc(
+    embed && key !== null && failed === id ? fileUrl(key) : null
+  )
+  if (key === null) return null
+  if (!embed) return fileUrl(key)
+  // Keep the link already handed to the player, even once the cache would mint a newer one.
+  if (link?.for === id) return link.url
+  return cached ?? (failed === id ? fallback : null)
 }

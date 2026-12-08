@@ -19,6 +19,7 @@ Behavior to know:
 
 - Turning the **WebDAV** switch off (Settings → Features) makes `/webdav` answer 404 to external clients; the web app is unaffected. Turning **API Key** off also rejects device passwords.
 - `WEBDAV_PUBLIC_READ=1` allows anonymous `GET`, `HEAD`, `PROPFIND`, `OPTIONS`.
+- A URL with `?exp=…&sig=…` is a signed file link from `GET /api/file-link` (owner): `GET`/`HEAD` of that one file for one to two hours, without credentials. The browser extension streams media through them.
 - `DELETE` through WebDAV moves the item to the **trash** (the same one as the web app), so a misbehaving sync client is recoverable. `DELETE` on the root answers 403, and deleting a tree of more than 3000 objects is refused (507) before anything changes.
 - A client that sends `X-OC-Mtime` on `PUT` sets the file's modification time.
 

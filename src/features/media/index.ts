@@ -18,7 +18,7 @@ import { enqueueLocalThumbnail } from "./lib/queue"
  * justified photo grid, the lightbox / preview and the Photos timeline.
  */
 
-export { useMediaSrc } from "./lib/hooks"
+export { useMediaSrc, useStreamSrc } from "./lib/hooks"
 export {
   FileThumbnail,
   type FileThumbnailProps,
