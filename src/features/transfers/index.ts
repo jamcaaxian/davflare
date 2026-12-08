@@ -43,25 +43,51 @@ export function enqueueUpload(request: UploadRequest): void {
     })
 }
 
-/** Opens the native picker (files, or a whole folder) and enqueues the choice. */
+/** The picker input waiting for the user's choice (kept reachable, see below). */
+let openPicker: HTMLInputElement | null = null
+
+/**
+ * Opens the native picker (files, or a whole folder) and enqueues the choice.
+ *
+ * The input stays in the document until the picker reports back: a detached input is only reachable
+ * from its own listener, so Chrome can garbage-collect it while the user browses the picker, and the
+ * chosen files are then silently dropped (the upload never starts).
+ */
 export function openUploadPicker(options: {
   folder: string
   directory?: boolean
 }): void {
+  openPicker?.remove()
   const input = document.createElement("input")
   input.type = "file"
   input.multiple = true
   if (options.directory) input.webkitdirectory = true
-  input.addEventListener("change", () => {
-    const files = Array.from(input.files ?? [])
-    enqueueUpload({
-      folder: options.folder,
-      files,
-      relativePaths: options.directory
-        ? files.map((file) => file.webkitRelativePath)
-        : undefined,
-    })
-  })
+  input.tabIndex = -1
+  input.setAttribute("aria-hidden", "true")
+  input.style.cssText =
+    "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none"
+  const settle = () => {
+    input.remove()
+    if (openPicker === input) openPicker = null
+  }
+  input.addEventListener(
+    "change",
+    () => {
+      const files = Array.from(input.files ?? [])
+      settle()
+      enqueueUpload({
+        folder: options.folder,
+        files,
+        relativePaths: options.directory
+          ? files.map((file) => file.webkitRelativePath)
+          : undefined,
+      })
+    },
+    { once: true }
+  )
+  input.addEventListener("cancel", settle, { once: true })
+  document.body.append(input)
+  openPicker = input
   input.click()
 }
 
