@@ -336,6 +336,20 @@ describe("Settings → Sign-in & security", () => {
 })
 
 describe("Settings → WebDAV, Integrations, About", () => {
+  it("marks only the open section as current in the section list", async () => {
+    routeFetch(base)
+    renderApp("/settings/webdav")
+    const nav = await screen.findByRole("navigation", { name: "Settings" })
+    await waitFor(() =>
+      expect(
+        within(nav)
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("aria-current") === "page")
+          .map((link) => link.textContent)
+      ).toEqual(["WebDAV"])
+    )
+  })
+
   it("shows the address, the owner username and picks a client guide", async () => {
     const user = userEvent.setup()
     routeFetch(base)

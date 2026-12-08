@@ -62,11 +62,8 @@ export function SettingsPage() {
     (sections as readonly string[]).includes(section)
       ? section
       : "appearance"
-  // On phones the section list scrolls sideways: keep the current one in view.
   const activeRef = React.useRef<HTMLAnchorElement>(null)
-  React.useEffect(() => {
-    activeRef.current?.scrollIntoView?.({ inline: "center", block: "nearest" })
-  }, [active])
+  const listRef = useCenteredItem(activeRef, active)
 
   return (
     <PageContainer>
@@ -77,7 +74,10 @@ export function SettingsPage() {
 
       <div className="flex flex-col gap-8 md:flex-row md:gap-10">
         <nav aria-label={t("settings.title")} className="md:w-52 md:shrink-0">
-          <ul className="-mx-4 no-scrollbar flex gap-1 overflow-x-auto px-4 md:sticky md:top-6 md:mx-0 md:flex-col md:overflow-visible md:px-0">
+          <ul
+            ref={listRef}
+            className="-mx-4 no-scrollbar flex gap-1 overflow-x-auto px-4 md:sticky md:top-6 md:mx-0 md:flex-col md:overflow-visible md:px-0"
+          >
             {sections.map((id) => {
               const { label, icon: Icon } = SECTIONS[id]
               const current = id === active
@@ -87,6 +87,8 @@ export function SettingsPage() {
                     ref={current ? activeRef : undefined}
                     to="/settings/{-$section}"
                     params={{ section: id === "appearance" ? undefined : id }}
+                    // "/settings" is a prefix of every section: only the exact match is current.
+                    activeOptions={{ exact: true }}
                     aria-current={current ? "page" : undefined}
                     className={cn(
                       "flex h-9 items-center gap-2.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors outline-none md:rounded-2xl",
@@ -114,6 +116,38 @@ export function SettingsPage() {
       <TokenWizard />
     </PageContainer>
   )
+}
+
+/**
+ * On phones the section list scrolls sideways: keep the current section centred in it, on load, when
+ * it changes and whenever the list is resized (rotation, a window crossing the phone breakpoint).
+ * Only the list scrolls: `scrollIntoView` would also move the page to the list.
+ */
+function useCenteredItem(
+  itemRef: React.RefObject<HTMLElement | null>,
+  key: string
+): React.RefObject<HTMLUListElement | null> {
+  const listRef = React.useRef<HTMLUListElement>(null)
+  const center = React.useCallback(() => {
+    const list = listRef.current
+    const item = itemRef.current
+    if (!list || !item || list.scrollWidth <= list.clientWidth) return
+    const box = list.getBoundingClientRect()
+    const target = item.getBoundingClientRect()
+    list.scrollLeft +=
+      target.left +
+      target.width / 2 -
+      (box.left + list.clientLeft + list.clientWidth / 2)
+  }, [itemRef])
+  React.useLayoutEffect(center, [center, key])
+  React.useEffect(() => {
+    const list = listRef.current
+    if (!list || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(center)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [center])
+  return listRef
 }
 
 const BODIES: Record<SettingsSection, React.ComponentType> = {
