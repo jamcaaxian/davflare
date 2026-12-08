@@ -2,7 +2,7 @@
 
 2026-12-01: phase 5b done (87c580fe); v2.0.0 is released: merge `915291c` on `main` of
 jamcaaxian/davflare, tag `v2.0.0`; v2.0.1 (extension fixes, local release flow) released the same day with
-`npm run release` (merge `36f23e6`, Worker version b489fd5c); development continues on `develop`. 2026-12-08: the open follow-ups were worked through on `develop` in a cloud session (Node 26; deploy and release still run on the Mac, which holds the Cloudflare sign-in). This file is the single place to pick the work up again; delete it when the refactor is
+`npm run release` (merge `36f23e6`, Worker version b489fd5c); development continues on `develop`. 2026-12-08: the open follow-ups were worked through on `develop` in a cloud session (Node 26; deploy and release still run on the Mac, which holds the Cloudflare sign-in). They shipped as **v2.1.0** the same day (merge `d2cbf2b` on `main`, Worker version 1deac0f9; `release.sh` now fast-forwards `develop` to the release merge). This file is the single place to pick the work up again; delete it when the refactor is
 merged.
 
 - **Contract:** [`docs/architecture.md`](../architecture.md) (ground rules, layout, auth, R2 layout,
@@ -44,6 +44,7 @@ The user asked for a deploy after every phase so they can use the new version ea
 | 5a | Extension embed: `drive.js` loader + iframe app (`drive-frame.html`, `drive-app.js/css`), Basic auth from `chrome.storage`, blob media, login form | merged; web app deployed 2026-11-24 (version 33cf6a4a); extension built by `npm run build:extension` (not packaged) |
 | fix | Transfers: progress dock (desktop) / bar above the tab bar (phones), 60 s stall watchdog, concentric 28 px ring; wrangler 4.169.1 | deployed 2026-12-01 (version a17f9636) |
 | 5b | Docs + README (semi-independent, screenshots), vendor chunks, Prettier pass + format check in CI, links to jamcaaxian/davflare, `legacy/` removed, photo-index fix for copies | deployed 2026-12-01 (version 87c580fe) |
+| v2.1.0 | Follow-up pass: signed file links (extension media streams), shares `target`, MCP read-only list / protocol header, bundle −13.5%, upload abort 499, fixes | released and deployed 2026-12-08 (version 1deac0f9) |
 
 ## Branches
 

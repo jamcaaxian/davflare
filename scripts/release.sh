@@ -8,7 +8,7 @@
 # On a clean `develop` that matches origin:
 #   1. sets the version (package.json, package-lock.json, extension/manifest.json) and commits it;
 #   2. runs the full gate (scripts/check.sh) and packages the extension for the tag;
-#   3. merges develop into main (--no-ff) and tags vX.Y.Z;
+#   3. merges develop into main (--no-ff), tags vX.Y.Z and fast-forwards develop to that merge;
 #   4. pushes develop, main and the tag together;
 #   5. creates a draft GitHub Release with davflare-extension-vX.Y.Z.zip (gh, not Actions);
 #   6. deploys the release to Cloudflare (npm run deploy; same tree as main), unless SKIP_DEPLOY=1.
@@ -96,6 +96,8 @@ git checkout -q develop
 [ "$(git rev-parse "main^{tree}")" = "$(git rev-parse "develop^{tree}")" ] ||
   die "the merge into main differs from develop; inspect main before pushing"
 git tag -a "$TAG" -m "Davflare $TAG" main
+# Bring develop up to the release merge, so the next release finds main inside develop's history.
+git merge -q --ff-only main
 
 step "push"
 git push --atomic origin develop main "refs/tags/$TAG"
